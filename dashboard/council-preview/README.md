@@ -16,7 +16,7 @@ python -I -B export_counts.py --run-dir RUN_DIR --out data/counts.json \
     --snapshot-date 2026-11-17 --run-date 2026-11-18
 
 # 2. The page
-python -I -B build.py            # writes dist/index.html
+python -I -B build.py            # writes dist/index.html (warns if opening.md is missing)
 
 # Tests (made-up data in a temporary folder only)
 python -I -B -m unittest discover -s tests -v
@@ -45,14 +45,33 @@ the results summary's provenance (snapshot of 2026-11-17; runs on 2026-11-18, UT
 
 ### What `build.py` reads
 
-Only `data/counts.json` and `prose-sources.md`, both in this folder. It writes
-`dist/index.html`. The page has no script, loads no font, image or style from anywhere (a
+Only `data/counts.json`, `prose-sources.md` and, when it is there, `opening.md`, all in this
+folder. It writes `dist/index.html`. The page has no script, loads no font, image or style from anywhere (a
 content security policy in the page forbids it), carries `noindex, nofollow` and shows
 "Preview. Not yet published." Two builds from the same `counts.json` are identical byte for
 byte.
 
 All prose on the page comes from the blocks in `prose-sources.md`, which lists each with its
-source. A build fails if a block is unused.
+source, and from `opening.md`. A build fails if a block is unused.
+
+### The opening (`opening.md`)
+
+The page's opening paragraphs, shown directly under the header, come from `opening.md` in this
+folder. It holds plain paragraphs separated by blank lines. The build shows each paragraph
+unchanged and in order; it escapes HTML and does no other markdown processing (a `#` or `*` is
+shown as typed). An `opening.md` with no text stops the build.
+
+`opening.md` is not committed. **Without it, the page shows "Opening text to come." in a
+dashed, amber placeholder box, and the build prints a warning to stderr: the page must not be
+deployed without the opening.** The build still exits 0, so check its output.
+
+### Page order
+
+Header (preview line, dates); the opening; Table 1, District 7 one change at a time; Wards
+(Table 2, wards and pieces; Table 3, wards by council district); "How we tested this" (the
+result, the chart, Table 4 the nine districts, what the test asks, at 95% only, how wards are
+assigned and split, cautions and limits, rental units against the hearing figure); footer (the
+two dates, the engine commit, and the data sources as named in the analysis plan).
 
 ## `data/counts.json`
 
@@ -62,7 +81,7 @@ source. A build fails if a block is unused.
 | `boston` | `complaints`, `rental_units`, `rate` (baseline, citywide) |
 | `districts` | nine entries: `district`, `complaints`, `rental_units`, `rate`, `lower_95`, `upper_95`, `class_95`, `lower_99_8`, `upper_99_8`, `class_99_8`, `bar_share`, `full_grid_share`, `full_grid_cells` |
 | `district_7_variants` | 22 entries in the results summary's Table 2 order: `variant`, `district_7`, `boston`, `upper_95`, `upper_99_8`, `width_99_8` (the last three absent when District 7 is under the minimum) |
-| `wards` | 22 entries, ward 1 to 22: `ward`, `complaints`, `rental_units`, `rate`, `pieces`, and `district` on an unsplit ward only; each piece: `district`, `complaints`, `rental_units`, `rate`. A ward is split when `pieces` is not empty |
+| `wards` | 22 entries, ward 1 to 22: `ward`, `complaints`, `rental_units`, `rate`, `pieces`, and `district` on an unsplit ward only; each piece: `district`, `complaints`, `rental_units`, `rate`. A ward is split when `pieces` is not empty. `rate` is absent on a ward or piece with fewer than 20 complaints; `complaints` and `rental_units` are always whole numbers |
 
 `full_grid_cells` is the number of full-grid cells behind `full_grid_share` (cells where the
 district has 20 or more complaints), as in the results summary's "100% of 2,452".
@@ -74,16 +93,25 @@ its whole wards both equal the district's baseline totals exactly. There must be
 assignment; if there is none, or more than one, the export stops with an error. Pieces with no
 district count towards no district.
 
-Baseline is calendar 2025, rate per 1,000 rental units. A district, variant, ward or piece with
-fewer than 20 complaints carries `"under the minimum"` in place of its complaint count and rate
-(rental units are kept). Wards carry no class, limit, verdict or rank.
+Baseline is calendar 2025, rate per 1,000 rental units. A district or variant with fewer than
+20 complaints carries `"under the minimum"` in place of its complaint count and rate (a
+district keeps its rental units). A ward or piece with fewer than 20 complaints keeps its
+complaint count and rental units and has no `rate` key; the page shows the count and the rental
+units and, in the rate cell, "not shown (fewer than 20 complaints)". The export keeps its check
+that the run's suppression flag agrees with the 20-complaint minimum, and the build refuses a
+ward or piece whose rate does not follow that minimum. Wards carry no class, limit, verdict or
+rank.
+
+The page shows the district of an unsplit ward in Table 2 and Table 3, each time with the
+sentence that it is worked out from the totals, not read from a source file.
 
 ### Fixed vocabulary
 
 Every text value outside `provenance` is one of:
 
 - classes: `within`, `above`, `below`
-- markers: `under the minimum`, `no district` (a piece of a ward whose lots have no district)
+- markers: `under the minimum` (districts and District 7 variants only), `no district` (a piece
+  of a ward whose lots have no district)
 - variant labels: `Baseline`, `One per issue per building per 7 days`, `Share of buildings with
   a complaint (%)`, `Per 100 rental buildings`, `Adding lots without a usable unit count`,
   `Private owners only`, `Private owners, lots added`, `Private, not subsidized or nonprofit`,
@@ -102,7 +130,11 @@ suppression, piece order, ward placement (a case that resolves, one with no assi
 with two, both of which stop the export), refusals for a changed file, an off-list name, an unexpected area, a
 bad class, a wrong suppression flag, an output inside the run folder, and the command line's
 pinned hashes); files opened by each script; byte-identical builds; page safeguards; table
-captions and header scopes; the minimum count; no class, limit or verdict in the ward section;
+captions and header scopes; the minimum count (wards and pieces under 20 show the count and
+no rate; the build refuses a rate that disagrees); no class, limit or verdict in the ward section;
 District 7 marked by shape and text; limits in every row with a class; every prose block used
-once; and a scan of the page and every file here for excluded terms, held as SHA-256 digests so
-that this folder never spells them out.
+once; page order, the "On this page" list and table numbering; the opening shown unchanged
+when present and the placeholder and warning when absent; the placement sentence beside every
+unsplit ward's district; one font weight for whole-ward rows; the footer's eight source names;
+and a scan of the page and every file here for excluded terms, held as SHA-256 digests so that
+this folder never spells them out.

@@ -263,6 +263,7 @@ def build_counts(run_dir, pins=PINNED, snapshot_date=None, run_date=None):
         d7.append(entry)
 
     # Wards and the pieces of split wards, baseline only. Counts only: no class, limit or rank.
+    # Under 20 complaints: complaints and rental units, no rate (see _ward_entry).
     split = docs["descriptive.json"]["split_wards_rental_unit_share_by_district"]
     listed_pieces = set(split["pieces"])
     wards = []
@@ -400,12 +401,17 @@ def place_unsplit_wards(totals, piece_sums, unsplit):
 
 
 def _ward_entry(r, head):
+    """A ward or piece: complaints and rental units always; the rate only at 20 complaints or more.
+
+    _area_counts has already refused a suppression flag that disagrees with the minimum, so a
+    suppressed row here is exactly a row with fewer than 20 complaints. Such a row gets no
+    "rate" key at all.
+    """
     c, u, rate, sup = _area_counts(r, "ward")
     e = dict(head)
-    if sup:
-        e.update({"complaints": UNDER_MINIMUM, "rental_units": u, "rate": UNDER_MINIMUM})
-    else:
-        e.update({"complaints": c, "rental_units": u, "rate": rate})
+    e.update({"complaints": c, "rental_units": u})
+    if not sup:
+        e["rate"] = rate
     return e
 
 

@@ -12,8 +12,15 @@ Sources:
 - **MA**: the methods appendix, `git show robustness-methods:docs/analysis/robustness/2026-11-18-methods-appendix.md`
   (branch tip a588184).
 - **Own**: written for this page. These blocks state no finding: they name what is shown, mark
-  the preview, or define the limits by quoting RS. Text in `{braces}` is filled from
-  `data/counts.json` when the page is built.
+  the preview, define the limits by quoting RS, carry a sentence whose wording the coordinator
+  gave word for word (marked "coordinator's wording"), or name a data source as the analysis
+  plan names it. Text in `{braces}` is filled from `data/counts.json` when the page is built.
+
+The page's tables are numbered in page order: Table 1 District 7 one change at a time, Table 2
+wards, Table 3 wards by council district, Table 4 the nine districts. (Where a `Source:` line
+says "Table 1" or "Table 2" of RS, it means the results summary's own tables.)
+
+The opening paragraphs are not in this file: they come from `opening.md` (see README.md).
 
 Copied blocks are word for word. Markdown emphasis in the source (bold) is not carried over;
 no word is changed, added or left out inside a copied sentence. Where a source paragraph held
@@ -59,22 +66,22 @@ Kind: own, caption
 > district's rate is a dot, its 95% limits are the shaded bar and its 99.8% limits are the thin line with end
 > marks; the limits are, in the results summary's words, "the range a district's rate can reach from chance
 > and the normal spread between districts". The dashed line is Boston's rate, {boston_rate}. District 7 is
-> drawn as a diamond and labelled. The same numbers are in Table 1.
+> drawn as a diamond and labelled. The same numbers are in Table 4.
 
 ### chart-desc
 Source: Own. Text alternative for the chart image; names what it shows.
 Kind: own, caption
 
 > Rates, 95% limits and 99.8% limits for council districts 1 to 9, with Boston's rate as a dashed line and
-> District 7 marked. The numbers are in Table 1.
+> District 7 marked. The numbers are in Table 4.
 
-## Table 1
+## The nine districts (Table 4, under "How we tested this")
 
 ### table1-caption
 Source: Own. Names the table.
 Kind: own, caption
 
-> Table 1. The nine districts at baseline (calendar 2025): complaints, rental units, rate per 1,000 rental
+> Table 4. The nine districts at baseline (calendar 2025): complaints, rental units, rate per 1,000 rental
 > units, the limits each class was judged against at 95% and 99.8%, the bar share and the full-grid share.
 > The diamond marks District 7.
 
@@ -106,7 +113,7 @@ Kind: copied, finding
 Source: Own. Names the table.
 Kind: own, caption
 
-> Table 2. District 7 against Boston, one change at a time.
+> Table 1. District 7 against Boston, one change at a time.
 
 ### table2-units
 Source: RS, the line directly under the heading of Table 2.
@@ -166,31 +173,45 @@ Kind: copied, method
 > its own events and exposure and the same 20-event rule. The run found 16 of 22 wards split, in 37
 > pieces.
 
-### wards-limits
-Source: MA, section "How each area is judged", the sentence defining limits (bold marks dropped).
-Kind: copied, method
-
-> Limits are the range an area's rate could reach by chance alone if its true rate equalled Boston's; smaller areas get wider limits.
-
 ### wards-caption
 Source: Own. Names the table.
 Kind: own, caption
 
-> Table 3. Wards, calendar 2025 baseline only: complaints, rental units and rate per 1,000 rental units for
+> Table 2. Wards, calendar 2025 baseline only: complaints, rental units and rate per 1,000 rental units for
 > each whole ward, followed by the pieces of a split ward by council district.
 
 ### wards-no-limits
-Source: Own. Part of Table 3's caption, wording given by the coordinator's fix round (G5).
+Source: Own. Part of Table 2's caption, wording given by the coordinator's fix round (G5).
 Kind: own, caption
 
 > No limits or classes are shown for wards or pieces.
+
+### wards-under-20
+Source: Own, coordinator's wording (round 2, criterion PC4). Part of Table 2's caption.
+Kind: own, caption
+
+> Where a ward or a piece has fewer than 20 complaints, the count is shown and the rate is not.
+
+### wards-placement
+Source: Own, coordinator's wording (round 2, criterion PC5). Part of Table 2's caption, which shows
+the district of each ward that is not split. The same sentence is block index-placement.
+Kind: own, caption
+
+> The district shown for a ward that is not split is worked out from the totals, not read from a source file: it is the only placement in which every district's complaints and rental units add up exactly.
 
 ### wards-index-caption
 Source: Own. Names the table.
 Kind: own, caption
 
-> Table 4. Which wards and ward pieces sit in each council district (ward numbers only; the counts are in
-> Table 3).
+> Table 3. Which wards and ward pieces sit in each council district (ward numbers only; the counts are in
+> Table 2).
+
+### index-placement
+Source: Own, coordinator's wording (round 2, criterion PC5). Part of Table 3's caption. The same
+sentence as block wards-placement; it is a second block because a block is used once only.
+Kind: own, caption
+
+> The district shown for a ward that is not split is worked out from the totals, not read from a source file: it is the only placement in which every district's complaints and rental units add up exactly.
 
 ## Cautions and limits
 
@@ -254,3 +275,58 @@ Kind: copied, finding
 > hearing's 74% figure, is arithmetic on two hearing figures, not a figure said there. Possible causes of the differences were listed and not tested.
 > Inspector citations at the baseline's rental buildings were 2,618 (2023), 2,521 (2024) and 3,646 (2025).
 > The hearing's 13,030 inspections carry no stated period; no ratio is given.
+
+## Footer: data sources, as named in the analysis plan
+
+Each name is copied from a "Source" column of the analysis plan,
+`git show robustness-run:docs/analysis/robustness/2026-11-17-analysis-plan.md` (branch tip 32f8705).
+The page lists them under the label "Data sources, as named in the analysis plan" and says nothing
+else about them.
+
+### source-1
+Source: Own label; analysis plan, robustness-run 32f8705, section 3.1, line 351 (P1).
+Kind: own, label
+
+> 311 legacy yearly files; new 311 system
+
+### source-2
+Source: Own label; analysis plan, robustness-run 32f8705, section 3.1, line 352 (P2).
+Kind: own, label
+
+> ISD's list from the hearing
+
+### source-3
+Source: Own label; analysis plan, robustness-run 32f8705, section 3.1, line 354 (P4).
+Kind: own, label
+
+> RentSmart
+
+### source-4
+Source: Own label; analysis plan, robustness-run 32f8705, section 3.3, line 370 (D1); section 3.4, line 402 (O1).
+Kind: own, label
+
+> FY2026 assessment
+
+### source-5
+Source: Own label; analysis plan, robustness-run 32f8705, section 3.3, line 370 (D1).
+Kind: own, label
+
+> SAM
+
+### source-6
+Source: Own label; analysis plan, robustness-run 32f8705, section 3.4, line 404 (O3).
+Kind: own, label
+
+> Short-Term Rental Eligibility (income-restricted flags)
+
+### source-7
+Source: Own label; analysis plan, robustness-run 32f8705, section 3.5, line 432 (G1).
+Kind: own, label
+
+> Council districts GeoJSON
+
+### source-8
+Source: Own label; analysis plan, robustness-run 32f8705, section 3.5, line 433 (G2).
+Kind: own, label
+
+> ward boundaries

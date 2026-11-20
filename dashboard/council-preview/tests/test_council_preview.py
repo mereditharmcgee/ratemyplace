@@ -6,6 +6,7 @@ Run from dashboard/council-preview:
 """
 
 import builtins
+import contextlib
 import csv
 import hashlib
 import json
@@ -15,6 +16,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import io as _io
 
 FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, FOLDER)
@@ -150,6 +152,11 @@ def make_run(folder, tie=False, broken=False):
     return pins
 
 
+def html_text(s):
+    import html as _html
+    return _html.escape(s, quote=False)
+
+
 def string_values(o, path=""):
     if isinstance(o, dict):
         for k, v in o.items():
@@ -168,8 +175,16 @@ PROV_KEYS = {"engine_commit", "snapshot_date", "run_date", "snapshot_manifest_sh
 DISTRICT_KEYS = {"district", "complaints", "rental_units", "rate", "lower_95", "upper_95", "class_95",
                  "lower_99_8", "upper_99_8", "class_99_8", "bar_share", "full_grid_share", "full_grid_cells"}
 D7_KEYS = {"variant", "district_7", "boston", "upper_95", "upper_99_8", "width_99_8"}
-WARD_KEYS = {"ward", "complaints", "rental_units", "rate", "pieces"}  # plus "district" on an unsplit ward
+# "rate" only at 20 complaints or more; "district" on an unsplit ward only
+WARD_KEYS = {"ward", "complaints", "rental_units", "rate", "pieces"}
 PIECE_KEYS = {"district", "complaints", "rental_units", "rate"}
+
+
+def expected_keys(base, entry):
+    keys = set(base)
+    if entry["complaints"] < ex.MIN_COMPLAINTS:
+        keys.discard("rate")
+    return keys
 
 
 def check_closed_list(tc, counts):
@@ -181,11 +196,15 @@ def check_closed_list(tc, counts):
     for v in counts["district_7_variants"]:
         tc.assertLessEqual(set(v), D7_KEYS)
     for w in counts["wards"]:
-        tc.assertEqual(set(w), WARD_KEYS if w["pieces"] else WARD_KEYS | {"district"})
+        keys = expected_keys(WARD_KEYS, w)
+        tc.assertEqual(set(w), keys if w["pieces"] else keys | {"district"})
         if not w["pieces"]:
             tc.assertIn(w["district"], range(1, 10))
+        for p in [w] + w["pieces"]:
+            tc.assertIsInstance(p["complaints"], int)
+            tc.assertIsInstance(p["rental_units"], int)
         for p in w["pieces"]:
-            tc.assertEqual(set(p), PIECE_KEYS)
+            tc.assertEqual(set(p), expected_keys(PIECE_KEYS, p))
     for path, s in string_values(counts):
         if path.startswith(".provenance"):
             ok = bool(ex.DATE_RE.match(s) or ex.HEX64_RE.match(s) or ex.HEX40_RE.match(s))
@@ -219,12 +238,14 @@ class Export(unittest.TestCase):
         o4d = c["district_7_variants"][ex.VARIANT_LABELS.index("50 or more units")]
         self.assertEqual(o4d, {"variant": "50 or more units", "boston": 25.0, "district_7": "under the minimum"})
         self.assertEqual([w["ward"] for w in c["wards"]], list(range(1, 23)))
-        w2 = c["wards"][1]
-        self.assertEqual((w2["complaints"], w2["rate"], w2["rental_units"]), ("under the minimum",) * 2 + (64,))
+        w2 = c["wards"][1]  # 7 complaints: count and rental units, no rate
+        self.assertEqual(w2, {"ward": 2, "complaints": 7, "rental_units": 64, "pieces": [], "district": 3})
         w3 = c["wards"][2]
         self.assertNotIn("district", w3)
         self.assertEqual([p["district"] for p in w3["pieces"]], [1, 8, "no district"])
-        self.assertEqual(w3["pieces"][1]["complaints"], "under the minimum")
+        self.assertEqual(w3["pieces"][1], {"district": 8, "complaints": 4, "rental_units": 900})
+        self.assertEqual(w3["pieces"][0]["rate"], 1000.0 * 30 / 900)
+        self.assertEqual(c["wards"][20]["pieces"][0], {"district": 8, "complaints": 2, "rental_units": 900})
         self.assertEqual([p["district"] for p in c["wards"][20]["pieces"]], [8, 9])
         self.assertEqual({w["ward"]: w["district"] for w in c["wards"] if "district" in w}, MADE_UP_PLACEMENT)
         self.assertEqual(c["provenance"]["input_files_sha256"], dict(sorted(self.pins.items())))
@@ -338,6 +359,15 @@ class Export(unittest.TestCase):
         with self.assertRaises(ex.Refused):
             self.counts()
 
+    def test_a_suppressed_ward_flag_must_agree_with_the_minimum(self):
+        def change(rows):
+            for r in rows:
+                if r["geography"] == "G2" and r["area"] == "2":
+                    r["suppressed"] = "False"  # 7 complaints but not flagged
+        self._rewrite_results(change)
+        with self.assertRaisesRegex(ex.Refused, "20-complaint minimum"):
+            self.counts()
+
     def test_committed_counts_are_on_the_closed_list(self):
         with open(os.path.join(FOLDER, "data", "counts.json"), encoding="utf-8") as f:
             check_closed_list(self, json.load(f))
@@ -358,9 +388,18 @@ class Build(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def page(self):
-        with open(build.main(self.root), "rb") as f:
+    def page(self, stderr=None):
+        with contextlib.redirect_stderr(stderr or _io.StringIO()):
+            out = build.main(self.root)
+        with open(out, "rb") as f:
             return f.read()
+
+    def text(self):
+        return self.page().decode("utf-8")
+
+    def write_opening(self, text):
+        with open(os.path.join(self.root, "opening.md"), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
 
     def test_two_builds_are_identical(self):
         self.assertEqual(self.page(), self.page())
@@ -372,13 +411,19 @@ class Build(unittest.TestCase):
         def spy(file, *a, **k):
             opened.append(os.path.abspath(file))
             return real_open(file, *a, **k)
-        builtins.open = spy
-        try:
-            build.main(self.root)
-        finally:
-            builtins.open = real_open
-        rel = sorted(os.path.relpath(p, self.root).replace(os.sep, "/") for p in opened)
-        self.assertEqual(rel, ["data/counts.json", "dist/index.html", "prose-sources.md"])
+        for with_opening in (False, True):
+            if with_opening:
+                self.write_opening("Made-up opening.\n")
+            opened.clear()
+            builtins.open = spy
+            try:
+                with contextlib.redirect_stderr(_io.StringIO()):
+                    build.main(self.root)
+            finally:
+                builtins.open = real_open
+            rel = sorted(os.path.relpath(p, self.root).replace(os.sep, "/") for p in opened)
+            want = ["data/counts.json", "dist/index.html", "prose-sources.md"]
+            self.assertEqual(rel, sorted(want + ["opening.md"]) if with_opening else want)
 
     def test_preview_safeguards(self):
         p = self.page().decode("utf-8")
@@ -393,25 +438,46 @@ class Build(unittest.TestCase):
         p = self.page().decode("utf-8")
         self.assertEqual(p.count("<table"), 4)
         self.assertEqual(p.count("<caption"), 4)
+        self.assertEqual(re.findall(r'<table id="(t\d)">', p), ["t1", "t2", "t3", "t4"])
         for th in re.findall(r"<th\b[^>]*>", p[p.index("<table"):]):
             self.assertRegex(th, r'scope="(row|col|colgroup)"')
 
     def test_minimum_count(self):
         p = self.page().decode("utf-8")
+        # Table 1, District 7 one change at a time: unchanged, the variant stays "under the minimum"
+        t1 = p[p.index('id="t1"'):p.index('id="t2"')]
+        self.assertIn("<th scope=\"row\">50 or more units</th><td>under the minimum (fewer than 20 complaints)</td>", t1)
+        # Table 2, wards: under 20 shows the count and the rental units, and no rate
         t2 = p[p.index('id="t2"'):p.index('id="t3"')]
-        self.assertIn("<th scope=\"row\">50 or more units</th><td>under the minimum (fewer than 20 complaints)</td>", t2)
-        t3 = p[p.index('id="t3"'):p.index('id="t4"')]
-        ward2 = t3[t3.index(">Ward 2<"):t3.index(">Ward 3<")]
-        self.assertIn("fewer than 20 complaints", ward2)
-        self.assertNotIn(">7<", ward2)  # no exact count
-        self.assertIn("not shown", ward2)
+        ward2 = t2[t2.index(">Ward 2<"):t2.index(">Ward 3<")]
+        self.assertIn('<td class="n">7</td><td class="n">64</td>'
+                      '<td class="n">not shown (fewer than 20 complaints)</td>', ward2)
+        ward3 = t2[t2.index(">Ward 3<"):t2.index(">Ward 4<")]
+        self.assertIn('<td>District 8</td><td class="n">4</td><td class="n">900</td>'
+                      '<td class="n">not shown (fewer than 20 complaints)</td>', ward3)
+        self.assertIn('<td>District 1</td><td class="n">30</td><td class="n">900</td><td class="n">33.33</td>', ward3)
+        self.assertEqual(t2.count("not shown (fewer than 20 complaints)"), 3)  # ward 2, 3|8, 21|8
+        sentence = "Where a ward or a piece has fewer than 20 complaints, the count is shown and the rate is not."
+        self.assertIn(sentence, t2[:t2.index("</caption>")])
+
+    def test_build_refuses_a_ward_rate_under_the_minimum(self):
+        bad = json.loads(json.dumps(self.counts))
+        bad["wards"][1]["rate"] = 1.0  # ward 2 has 7 complaints
+        with self.assertRaisesRegex(ValueError, "20-complaint minimum"):
+            build.render(bad, build.read_prose(os.path.join(self.root, "prose-sources.md")))
+        bad = json.loads(json.dumps(self.counts))
+        del bad["wards"][0]["rate"]  # ward 1 has 51 complaints
+        with self.assertRaisesRegex(ValueError, "20-complaint minimum"):
+            build.render(bad, build.read_prose(os.path.join(self.root, "prose-sources.md")))
 
     def test_no_class_limit_or_verdict_for_wards(self):
         p = self.page().decode("utf-8")
-        wards = p[p.index('id="wards"'):p.index('id="cautions"')]
+        wards = p[p.index('id="wards"'):p.index('id="how-tested"')]
         text = re.sub(r"<[^>]+>", " ", wards)
         blocks = build.read_prose(os.path.join(self.root, "prose-sources.md"))
-        for k in ("wards-limits", "wards-no-limits"):  # the two sentences that say what limits are, and that none are shown
+        self.assertNotIn("wards-limits", blocks)
+        self.assertNotIn("by chance alone", p)
+        for k in ("wards-no-limits",):  # the sentence that says no limits are shown
             self.assertIn(blocks[k]["text"], text)
             text = text.replace(blocks[k]["text"], " ")
         self.assertIn("No limits or classes are shown for wards or pieces.", blocks["wards-no-limits"]["text"])
@@ -420,21 +486,37 @@ class Build(unittest.TestCase):
         self.assertEqual(re.findall(r'<tr class="whole"><th scope="row">Ward (\d+)<', wards),
                          [str(n) for n in range(1, 23)])
         self.assertIn('<th scope="row">Ward 6</th><td>whole ward, District 7</td>', wards)
-        t4 = wards[wards.index('id="t4"'):]
+        t3 = wards[wards.index('id="t3"'):]
         self.assertIn("<th scope=\"row\">District 7</th><td>Ward 4 (piece), Ward 6 (whole ward), "
-                      "Ward 15 (whole ward)</td>", t4)
+                      "Ward 15 (whole ward)</td>", t3)
         self.assertIn("<th scope=\"row\">District 9</th><td>Ward 8 (whole ward), Ward 17 (whole ward), "
-                      "Ward 21 (piece)</td>", t4)
-        self.assertIn("<th scope=\"row\">No district</th><td>Ward 3 (piece)</td>", t4)
+                      "Ward 21 (piece)</td>", t3)
+        self.assertIn("<th scope=\"row\">No district</th><td>Ward 3 (piece)</td>", t3)
         self.assertNotIn("owner", text)
 
-    def test_footer_holds_only_provenance(self):
+    def test_footer_holds_provenance_and_the_eight_source_names(self):
         p = self.page().decode("utf-8")
         foot = p[p.index('<footer'):]
         self.assertEqual(re.findall(r"<dt>(.*?)</dt>", foot), ["Data snapshot", "Analysis run", "Analysis engine commit"])
         self.assertEqual(re.findall(r"<dd>(.*?)</dd>", foot),
                          ["2001-02-03", "2001-02-04", "<code>%s</code>" % ("c" * 40)])
-        self.assertNotIn("<li>", foot)
+        self.assertEqual(re.findall(r"<h3[^>]*>(.*?)</h3>", foot), ["Data sources, as named in the analysis plan"])
+        self.assertEqual(re.findall(r"<li>(.*?)</li>", foot), [
+            "311 legacy yearly files; new 311 system",
+            "ISD's list from the hearing",
+            "RentSmart",
+            "FY2026 assessment",
+            "SAM",
+            "Short-Term Rental Eligibility (income-restricted flags)",
+            "Council districts GeoJSON",
+            "ward boundaries",
+        ])
+        self.assertNotRegex(foot, r"(?i)<a\b|https?:")  # no link, no publisher URL
+        blocks = build.read_prose(os.path.join(self.root, "prose-sources.md"))
+        for i in range(1, 9):
+            b = blocks["source-%d" % i]
+            self.assertEqual(b["kind"], "own, label")
+            self.assertIn("analysis plan, robustness-run 32f8705, section 3.", b["source"])
 
     def test_district_7_marked_without_colour(self):
         p = self.page().decode("utf-8")
@@ -465,6 +547,109 @@ class Build(unittest.TestCase):
 
     def test_no_excluded_terms_in_page(self):
         self.assertEqual(excluded_hits(self.page().decode("utf-8")), [])
+        self.write_opening("Made-up opening.\n")
+        self.assertEqual(excluded_hits(self.page().decode("utf-8")), [])
+
+    # ---- round 2
+
+    def test_page_order(self):
+        p = self.text()
+        marks = ['class="preview"', "<h1>", 'class="dates"', 'class="opening"', 'id="district-7"', 'id="t1"',
+                 "Per 1,000 rental units unless stated.", "District 7 is higher than Boston",
+                 'id="wards"', 'id="t2"', 'id="t3"', 'id="how-tested"',
+                 'id="result"', 'id="chart"', 'id="districts"', 'id="t4"', "(see flags below)", 'id="test"',
+                 'id="at-95"', 'id="wards-method"', 'id="cautions"', 'id="hearing"', "<footer"]
+        where = [p.index(m) for m in marks]
+        self.assertEqual(where, sorted(where))
+        # the opening sits directly under the header: nothing but the dates between the h1 and it
+        self.assertEqual(p[p.index("</dl>") + 5:p.index('class="opening"')], "\n<div ")
+        # exactly three h2 sections in main, and the eight parts are h3 inside "How we tested this"
+        main = p[p.index("<main"):p.index("</main>")]
+        self.assertEqual(re.findall(r'<h2 id="([^"]+)"', main), ["toc-h", "district-7", "wards", "how-tested"])
+        tested = main[main.index('id="how-tested"'):]
+        self.assertEqual(re.findall(r'<h3 id="([^"]+)">', tested),
+                         ["result", "chart", "districts", "test", "at-95", "wards-method", "cautions", "hearing"])
+        self.assertIn('<h3 id="wards-method">How wards are assigned and split</h3>', tested)
+        self.assertEqual(re.findall(r"<h4>(.*?)</h4>", tested), ["From the results summary", "From the methods appendix"])
+        self.assertEqual(re.findall(r"<h3", main[:main.index('id="how-tested"')]), [])
+
+    def test_wards_section_holds_only_the_two_tables(self):
+        p = self.text()
+        wards = p[p.index('<h2 id="wards">'):p.index('<section aria-labelledby="how-tested">')]
+        outside = re.sub(r'<div class="table-scroll".*?</table></div>', "", wards, flags=re.S)
+        self.assertEqual(re.sub(r"<[^>]+>|\s", "", outside), "Wards")
+        blocks = build.read_prose(os.path.join(self.root, "prose-sources.md"))
+        method = p[p.index('id="wards-method"'):p.index('id="cautions"')]
+        for k in ("wards-assign", "wards-split-1", "wards-split-2"):
+            self.assertIn(html_text(blocks[k]["text"]), method)
+
+    def test_toc_matches_the_headings(self):
+        p = self.text()
+        toc = p[p.index('<nav class="toc"'):p.index("</nav>")]
+        self.assertEqual(re.findall(r'<a href="#([^"]+)">', toc),
+                         ["district-7", "wards", "how-tested", "result", "chart", "districts", "test", "at-95",
+                          "wards-method", "cautions", "hearing"])
+        for target, title in re.findall(r'<a href="#([^"]+)">(.*?)</a>', toc):
+            self.assertRegex(p, r'<h[23] id="%s">%s</h[23]>' % (re.escape(target), re.escape(title)))
+
+    def test_opening_absent_shows_placeholder_and_warns(self):
+        err = _io.StringIO()
+        p = self.page(stderr=err).decode("utf-8")
+        self.assertIn('<div class="opening"><p class="placeholder">Opening text to come.</p></div>', p)
+        self.assertIn(".placeholder{", p)
+        self.assertIn("must not be deployed without the opening", err.getvalue())
+        self.assertIn("opening.md", err.getvalue())
+
+    def test_opening_present_is_shown_unchanged_in_order(self):
+        self.write_opening("\ufeffFirst made-up paragraph <b>& not bold</b>.\r\nIts second line.\r\n\r\n\r\n"
+                           "Second made-up *paragraph*, no markdown.\n\n# Third, not a heading\n")
+        err = _io.StringIO()
+        p = self.page(stderr=err).decode("utf-8")
+        self.assertEqual(err.getvalue(), "")
+        self.assertNotIn("Opening text to come.", p)
+        self.assertNotIn("placeholder\">", p)
+        self.assertIn('<div class="opening"><p>First made-up paragraph &lt;b&gt;&amp; not bold&lt;/b&gt;.\n'
+                      'Its second line.</p><p>Second made-up *paragraph*, no markdown.</p>'
+                      '<p># Third, not a heading</p></div>', p)
+        self.assertEqual(self.page(), self.page())  # still byte-identical with an opening
+
+    def test_empty_opening_is_refused(self):
+        self.write_opening("\n  \n")
+        with self.assertRaisesRegex(ValueError, "empty"):
+            self.page()
+
+    def test_unsplit_ward_districts_carry_the_placement_sentence(self):
+        p = self.text()
+        sentence = ("The district shown for a ward that is not split is worked out from the totals, not read from a "
+                    "source file: it is the only placement in which every district's complaints and rental units "
+                    "add up exactly.")
+        self.assertEqual(p.count(sentence), 2)
+        for tid in ("t2", "t3"):
+            box = p[p.index('<table id="%s">' % tid):]
+            self.assertIn(sentence, box[:box.index("</caption>")])
+        t2 = p[p.index('id="t2"'):p.index('id="t3"')]
+        self.assertIn("whole ward, District 3", t2)  # ward 2, unsplit
+
+    def test_whole_ward_rows_have_one_weight(self):
+        p = self.text()
+        css = p[p.index("<style>"):p.index("</style>")]
+        self.assertNotIn("tbody.split", css)
+        self.assertNotRegex(css, r"tr\.whole[^{]*\{")
+        self.assertRegex(css, r"tr\.piece th\{padding-left:16px\}")
+        self.assertNotRegex(css, r"tr\.piece[^{]*\{[^}]*font")
+
+    def test_table_numbers_in_own_captions(self):
+        p = self.text()
+        caps = re.findall(r"<caption[^>]*>(.*?)</caption>", p)
+        self.assertEqual([re.match(r"Table (\d)\.", c).group(1) for c in caps], ["1", "2", "3", "4"])
+        self.assertIn("District 7 against Boston", caps[0])
+        self.assertIn("Wards, calendar 2025", caps[1])
+        self.assertIn("the counts are in Table 2)", caps[2])
+        self.assertIn("The nine districts at baseline", caps[3])
+        fig = p[p.index("<figcaption>"):p.index("</figcaption>")]
+        self.assertEqual(re.findall(r"Table \d", fig), ["Table 4"])
+        desc = p[p.index('<desc id="chart-desc">'):p.index("</desc>")]
+        self.assertEqual(re.findall(r"Table \d", desc), ["Table 4"])
 
 
 class Folder(unittest.TestCase):
@@ -483,11 +668,15 @@ class Folder(unittest.TestCase):
             os.makedirs(os.path.join(tmp, "data"))
             shutil.copy(os.path.join(FOLDER, "data", "counts.json"), os.path.join(tmp, "data"))
             shutil.copy(os.path.join(FOLDER, "prose-sources.md"), tmp)
-            with open(build.main(tmp), "rb") as f:
-                one = f.read()
-            with open(build.main(tmp), "rb") as f:
-                two = f.read()
+            with contextlib.redirect_stderr(_io.StringIO()):
+                with open(build.main(tmp), "rb") as f:
+                    one = f.read()
+                with open(build.main(tmp), "rb") as f:
+                    two = f.read()
             self.assertEqual(one, two)
+
+    def test_no_opening_is_committed_here(self):
+        self.assertFalse(os.path.exists(os.path.join(FOLDER, "opening.md")))
 
 
 if __name__ == "__main__":

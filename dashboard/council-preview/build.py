@@ -2,9 +2,12 @@
 
     python -I -B build.py
 
-Reads only data/counts.json and prose-sources.md, both inside this folder, and writes
-dist/index.html. No network, no clock, no randomness: two builds from the same inputs are
-identical byte for byte. Standard library only.
+Reads only data/counts.json, prose-sources.md and (when it is there) opening.md, all inside
+this folder, and writes dist/index.html. No network, no clock, no randomness: two builds from
+the same inputs are identical byte for byte. Standard library only.
+
+Without opening.md the page shows a marked placeholder where the opening goes, and the build
+prints a warning to stderr: such a page must not be deployed.
 """
 
 import html
@@ -15,12 +18,18 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 COUNTS = os.path.join("data", "counts.json")
 PROSE = "prose-sources.md"
+OPENING = "opening.md"
 OUT = os.path.join("dist", "index.html")
 
 UNDER_MINIMUM = "under the minimum"
 NO_DISTRICT = "no district"
+MIN_COMPLAINTS = 20
 DISTRICT_UNDER_MIN_TEXT = "under the minimum (fewer than 20 complaints)"
-WARD_UNDER_MIN_TEXT = "fewer than 20 complaints"
+DISTRICT_COMPLAINTS_UNDER_MIN_TEXT = "fewer than 20 complaints"
+WARD_NO_RATE_TEXT = "not shown (fewer than 20 complaints)"
+OPENING_PLACEHOLDER = "Opening text to come."
+OPENING_WARNING = ("Warning: opening.md is missing, so the page shows the placeholder "
+                   "\"Opening text to come.\" The page must not be deployed without the opening.")
 MARKED = 7  # District 7 is marked in the chart and the district table
 
 
@@ -52,6 +61,30 @@ def read_prose(path):
         if not b["text"] or not b["source"] or not b["kind"]:
             raise ValueError("incomplete prose block: " + k)
     return blocks
+
+
+def read_opening(path):
+    """Paragraphs of opening.md, or None when the file is not there.
+
+    Plain paragraphs separated by blank lines. No markdown processing: the text of each paragraph
+    is kept as written (its line breaks included) and only HTML-escaped when the page is built.
+    """
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8-sig") as f:
+        lines = f.read().splitlines()
+    paras, cur = [], []
+    for line in lines:
+        if line.strip():
+            cur.append(line)
+        elif cur:
+            paras.append("\n".join(cur))
+            cur = []
+    if cur:
+        paras.append("\n".join(cur))
+    if not paras:
+        raise ValueError("opening.md is empty")
+    return paras
 
 
 class Prose:
@@ -182,7 +215,11 @@ def chart_svg(counts, prose):
 
 # ---------------------------------------------------------------- tables
 
-def table1(counts, prose):
+# Tables are numbered in page order: Table 1 District 7 one change at a time (id t1), Table 2
+# wards (t2), Table 3 wards by council district (t3), Table 4 the nine districts (t4).
+
+def table_districts(counts, prose):
+    """Table 4. The nine districts."""
     rows = []
     for d in counts["districts"]:
         num = d["district"]
@@ -195,7 +232,7 @@ def table1(counts, prose):
                           for i, c in enumerate(cells))
         else:
             tds = ('<td class="n">%s</td><td class="n">%s</td><td colspan="7">%s</td>'
-                   % (e(WARD_UNDER_MIN_TEXT), n0(d["rental_units"]), e(DISTRICT_UNDER_MIN_TEXT)))
+                   % (e(DISTRICT_COMPLAINTS_UNDER_MIN_TEXT), n0(d["rental_units"]), e(DISTRICT_UNDER_MIN_TEXT)))
         tds += '<td class="n">%s</td><td class="n">%s of %s</td>' % (
             pct(d["bar_share"]), pct(d["full_grid_share"]), n0(d["full_grid_cells"]))
         rows.append('<tr%s><th scope="row">%s</th>%s</tr>' % (cls, mark(num), tds))
@@ -212,10 +249,11 @@ def table1(counts, prose):
             '<tr><th scope="col" class="n">Lower limit</th><th scope="col" class="n">Upper limit</th><th scope="col">Class</th>'
             '<th scope="col" class="n">Lower limit</th><th scope="col" class="n">Upper limit</th><th scope="col">Class</th></tr>'
             '</thead>')
-    return table_box("t1", prose("table1-caption"), head, "<tbody>%s</tbody>" % "".join(rows))
+    return table_box("t4", prose("table1-caption"), head, "<tbody>%s</tbody>" % "".join(rows))
 
 
-def table2(counts, prose):
+def table_d7(counts, prose):
+    """Table 1. District 7 one change at a time."""
     rows = []
     for v in counts["district_7_variants"]:
         if is_num(v["district_7"]):
@@ -229,22 +267,27 @@ def table2(counts, prose):
             '<th scope="col" class="n">Boston</th><th scope="col" class="n">Upper 95%</th>'
             '<th scope="col" class="n">Upper 99.8%</th><th scope="col" class="n">99.8% width (x Boston)</th></tr></thead>')
     cap = prose("table2-caption") + ' <span class="cap-note">%s</span>' % prose("table2-units")
-    return table_box("t2", cap, head, "<tbody>%s</tbody>" % "".join(rows))
+    return table_box("t1", cap, head, "<tbody>%s</tbody>" % "".join(rows))
 
 
 def ward_cells(r):
-    if is_num(r["rate"]):
-        return '<td class="n">%s</td><td class="n">%s</td><td class="n">%s</td>' % (
-            n0(r["complaints"]), n0(r["rental_units"]), n2(r["rate"]))
-    return '<td class="n">%s</td><td class="n">%s</td><td class="n">not shown</td>' % (
-        e(WARD_UNDER_MIN_TEXT), n0(r["rental_units"]))
+    """Complaints and rental units always; the rate only when the row has 20 complaints or more."""
+    if not is_num(r["complaints"]) or not is_num(r["rental_units"]):
+        raise ValueError("a ward or piece without a complaint count or rental units")
+    has_rate = "rate" in r
+    if has_rate != (r["complaints"] >= MIN_COMPLAINTS) or (has_rate and not is_num(r["rate"])):
+        raise ValueError("a ward or piece rate disagrees with the 20-complaint minimum")
+    rate = n2(r["rate"]) if has_rate else e(WARD_NO_RATE_TEXT)
+    return '<td class="n">%s</td><td class="n">%s</td><td class="n">%s</td>' % (
+        n0(r["complaints"]), n0(r["rental_units"]), rate)
 
 
 def piece_district(p):
     return "no district" if p["district"] == NO_DISTRICT else "District %d" % p["district"]
 
 
-def table3(counts, prose):
+def table_wards(counts, prose):
+    """Table 2. Wards and the pieces of split wards."""
     bodies = []
     for w in counts["wards"]:
         where = "whole ward, District %d" % w["district"] if "district" in w else "whole ward"
@@ -259,11 +302,13 @@ def table3(counts, prose):
     head = ('<thead><tr><th scope="col">Ward</th><th scope="col">Council district</th>'
             '<th scope="col" class="n">Complaints</th><th scope="col" class="n">Rental units</th>'
             '<th scope="col" class="n">Rate per 1,000 rental units</th></tr></thead>')
-    cap = prose("wards-caption") + " " + prose("wards-no-limits")
-    return table_box("t3", cap, head, "".join(bodies))
+    cap = (prose("wards-caption") + " " + prose("wards-no-limits") + " " + prose("wards-under-20")
+           + ' <span class="cap-note">%s</span>' % prose("wards-placement"))
+    return table_box("t2", cap, head, "".join(bodies))
 
 
-def table4(counts, prose):
+def table_index(counts, prose):
+    """Table 3. Wards and ward pieces by council district."""
     by_d = {}
     for w in counts["wards"]:
         if "district" in w:
@@ -279,7 +324,8 @@ def table4(counts, prose):
         rows.append('<tr><th scope="row">%s</th><td>%s</td></tr>'
                     % (label, ", ".join(t for _, t in sorted(by_d[k]))))
     head = '<thead><tr><th scope="col">Council district</th><th scope="col">Wards and ward pieces in it</th></tr></thead>'
-    return table_box("t4", prose("wards-index-caption"), head, "<tbody>%s</tbody>" % "".join(rows))
+    cap = prose("wards-index-caption") + ' <span class="cap-note">%s</span>' % prose("index-placement")
+    return table_box("t3", cap, head, "<tbody>%s</tbody>" % "".join(rows))
 
 
 def table_box(tid, caption, head, body, tall=False):
@@ -319,7 +365,8 @@ p{margin:0 0 12px;max-width:70ch}
 .dates dd{margin:0}
 nav.toc{background:var(--paper);border-radius:var(--radius);padding:12px 16px;margin:16px 0 8px;font-size:15px}
 nav.toc h2{font:600 14px/1.3 var(--sans);margin:0 0 6px;color:var(--ink-2)}
-nav.toc ol{margin:0;padding-left:20px;columns:2 220px}
+nav.toc ol{margin:0;padding-left:20px}
+nav.toc ol ol{margin:2px 0 4px;columns:2 220px}
 nav.toc li{margin:2px 0}
 figure{margin:16px 0 8px}
 .chart{max-width:560px}
@@ -351,13 +398,17 @@ thead th.n{white-space:normal}
 tr.marked th,tr.marked td{background:var(--paper);font-weight:600}
 .mark{font-size:12px}
 tr.boston th,tr.boston td{border-top:2px solid #cbd5e1}
-tbody.split tr.whole th,tbody.split tr.whole td{font-weight:600}
-tr.piece th{font-weight:400;padding-left:16px}
+tr.piece th{padding-left:16px}
 tbody + tbody tr:first-child th,tbody + tbody tr:first-child td{border-top:2px solid #cbd5e1}
 .note{font-size:15px}
 ul.plain{margin:0 0 12px;padding-left:20px;max-width:70ch}
 ul.plain li{margin-bottom:8px}
-h3{font:600 15px/1.35 var(--sans);margin:18px 0 6px}
+h3{font:400 clamp(22px,4vw,25px)/1.2 var(--display);margin:32px 0 8px;scroll-margin-top:12px}
+h4{font:600 15px/1.35 var(--sans);margin:18px 0 6px}
+.opening p{font-size:17px}
+.placeholder{margin:16px 0;padding:12px 16px;border:2px dashed #d97706;border-radius:var(--radius);background:var(--warn-wash);color:var(--warn);font-weight:600;max-width:70ch}
+footer.site h3{font:600 14px/1.3 var(--sans);margin:16px 0 4px;color:var(--ink)}
+footer.site ol{margin:2px 0 0;padding-left:20px}
 footer.site{border-top:1px solid var(--line);margin-top:40px;padding:20px 0 32px;font-size:14px;color:var(--ink-2)}
 footer.site h2{font:600 15px/1.3 var(--sans);margin:0 0 8px;color:var(--ink)}
 footer.site dl{margin:0}
@@ -367,22 +418,53 @@ footer.site ul{margin:2px 0 0;padding-left:20px}
 code{font-size:13px;overflow-wrap:anywhere;word-break:break-all}
 """
 
+# Top-level sections, then the parts of "How we tested this" (one heading level down), in page order.
 SECTIONS = (
+    ("district-7", "District 7 one change at a time"),
+    ("wards", "Wards"),
+    ("how-tested", "How we tested this"),
+)
+TESTED_PARTS = (
     ("result", "The result"),
     ("chart", "Districts against Boston"),
     ("districts", "The nine districts"),
     ("test", "What the test asks"),
-    ("district-7", "District 7 one change at a time"),
     ("at-95", "At 95% only"),
-    ("wards", "Wards"),
+    ("wards-method", "How wards are assigned and split"),
     ("cautions", "Cautions and limits"),
     ("hearing", "Rental units against the hearing figure"),
 )
+FOOTER_SOURCES_LABEL = "Data sources, as named in the analysis plan"
+FOOTER_SOURCES = tuple("source-%d" % i for i in range(1, 9))
 
 
-def render(counts, blocks):
+def toc():
+    items = []
+    for i, t in SECTIONS:
+        sub = ""
+        if i == "how-tested":
+            sub = "<ol>%s</ol>" % "".join('<li><a href="#%s">%s</a></li>' % (j, e(u)) for j, u in TESTED_PARTS)
+        items.append('<li><a href="#%s">%s</a>%s</li>' % (i, e(t), sub))
+    return ('<nav class="toc" aria-labelledby="toc-h"><h2 id="toc-h">On this page</h2><ol>%s</ol></nav>\n'
+            % "".join(items))
+
+
+def opening_html(opening):
+    """The opening paragraphs unchanged, or the marked placeholder when there is no opening.md."""
+    if opening is None:
+        return '<div class="opening"><p class="placeholder">%s</p></div>\n' % e(OPENING_PLACEHOLDER)
+    return '<div class="opening">%s</div>\n' % "".join(
+        "<p>%s</p>" % html.escape(t, quote=False) for t in opening)
+
+
+def part(pid, title):
+    return '<section aria-labelledby="%s"><h3 id="%s">%s</h3>\n' % (pid, pid, e(title))
+
+
+def render(counts, blocks, opening=None):
     prose = Prose(blocks)
     pv = counts["provenance"]
+    parts = dict(TESTED_PARTS)
     p = []
     a = p.append
     a("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
@@ -402,53 +484,60 @@ def render(counts, blocks):
     a('<dl class="dates"><div><dt>Complaints</dt><dd>calendar 2025</dd></div>'
       '<div><dt>Data snapshot</dt><dd>%s</dd></div><div><dt>Analysis run</dt><dd>%s</dd></div></dl>\n'
       % (e(pv["snapshot_date"]), e(pv["run_date"])))
-    a('<nav class="toc" aria-labelledby="toc-h"><h2 id="toc-h">On this page</h2><ol>%s</ol></nav>\n'
-      % "".join('<li><a href="#%s">%s</a></li>' % (i, e(t)) for i, t in SECTIONS))
+    a(opening_html(opening))
+    a(toc())
 
-    a('<section aria-labelledby="result"><h2 id="result">The result</h2>\n')
+    a('<section aria-labelledby="district-7"><h2 id="district-7">District 7 one change at a time</h2>\n')
+    a(table_d7(counts, prose))
+    a('\n<p class="note">%s</p>\n</section>\n' % prose("table2-note"))
+
+    a('<section aria-labelledby="wards"><h2 id="wards">Wards</h2>\n')
+    a(table_wards(counts, prose))
+    a("\n")
+    a(table_index(counts, prose))
+    a("\n</section>\n")
+
+    a('<section aria-labelledby="how-tested"><h2 id="how-tested">How we tested this</h2>\n')
+
+    a(part("result", parts["result"]))
     a("<p>%s</p>\n<p>%s</p>\n</section>\n" % (prose("result-1"), prose("result-2")))
 
-    a('<section aria-labelledby="chart"><h2 id="chart">Districts against Boston</h2>\n')
+    a(part("chart", parts["chart"]))
     a('<figure class="chart">%s<figcaption>%s</figcaption></figure>\n</section>\n'
       % (chart_svg(counts, prose), prose("chart-caption", boston_rate=n2(counts["boston"]["rate"]))))
 
-    a('<section aria-labelledby="districts"><h2 id="districts">The nine districts</h2>\n')
-    a(table1(counts, prose))
+    a(part("districts", parts["districts"]))
+    a(table_districts(counts, prose))
     a('\n<p class="note">%s</p>\n</section>\n' % prose("table1-note"))
 
-    a('<section aria-labelledby="test"><h2 id="test">What the test asks</h2>\n')
+    a(part("test", parts["test"]))
     a("<p>%s</p>\n</section>\n" % prose("test-asks"))
 
-    a('<section aria-labelledby="district-7"><h2 id="district-7">District 7 one change at a time</h2>\n')
-    a(table2(counts, prose))
-    a('\n<p class="note">%s</p>\n</section>\n' % prose("table2-note"))
-
-    a('<section aria-labelledby="at-95"><h2 id="at-95">At 95% only</h2>\n')
+    a(part("at-95", parts["at-95"]))
     a("<p>%s</p>\n<p>%s</p>\n</section>\n" % (prose("at95-1"), prose("at95-2")))
 
-    a('<section aria-labelledby="wards"><h2 id="wards">Wards</h2>\n')
-    a("<p>%s</p>\n<p>%s %s</p>\n<p>%s</p>\n" % (prose("wards-assign"), prose("wards-split-1"),
-                                               prose("wards-split-2"), prose("wards-limits")))
-    a(table3(counts, prose))
-    a("\n")
-    a(table4(counts, prose))
-    a("\n</section>\n")
+    a(part("wards-method", parts["wards-method"]))
+    a("<p>%s</p>\n<p>%s %s</p>\n</section>\n" % (prose("wards-assign"), prose("wards-split-1"),
+                                                prose("wards-split-2")))
 
-    a('<section aria-labelledby="cautions"><h2 id="cautions">Cautions and limits</h2>\n')
-    a('<h3>From the results summary</h3><ul class="plain">%s</ul>\n'
+    a(part("cautions", parts["cautions"]))
+    a('<h4>From the results summary</h4><ul class="plain">%s</ul>\n'
       % "".join("<li>%s</li>" % prose(k) for k in ("caution-1", "caution-2", "caution-3")))
-    a('<h3>From the methods appendix</h3><ul class="plain">%s</ul>\n</section>\n'
+    a('<h4>From the methods appendix</h4><ul class="plain">%s</ul>\n</section>\n'
       % "".join("<li>%s</li>" % prose(k) for k in ("limit-1", "limit-2", "limit-3", "limit-4")))
 
-    a('<section aria-labelledby="hearing"><h2 id="hearing">Rental units against the hearing figure</h2>\n')
+    a(part("hearing", parts["hearing"]))
     a("<p>%s</p>\n</section>\n" % prose("hearing-1"))
-    a("</main>\n")
+    a("</section>\n</main>\n")
 
     a('<footer class="site"><div class="wrap"><h2>Sources</h2><dl>')
     a("<dt>Data snapshot</dt><dd>%s</dd>" % e(pv["snapshot_date"]))
     a("<dt>Analysis run</dt><dd>%s</dd>" % e(pv["run_date"]))
     a("<dt>Analysis engine commit</dt><dd><code>%s</code></dd>" % e(pv["engine_commit"]))
-    a("</dl></div></footer>\n</body>\n</html>\n")
+    a("</dl>")
+    a('<h3 id="data-sources">%s</h3><ol aria-labelledby="data-sources">%s</ol>'
+      % (e(FOOTER_SOURCES_LABEL), "".join("<li>%s</li>" % prose(k) for k in FOOTER_SOURCES)))
+    a("</div></footer>\n</body>\n</html>\n")
 
     unused = sorted(set(blocks) - set(prose.used))
     if unused:
@@ -457,10 +546,14 @@ def render(counts, blocks):
 
 
 def main(root=HERE):
+    """Build dist/index.html under root. Without opening.md, print a warning to stderr."""
     with open(os.path.join(root, COUNTS), encoding="utf-8") as f:
         counts = json.load(f)
     blocks = read_prose(os.path.join(root, PROSE))
-    page = render(counts, blocks)
+    opening = read_opening(os.path.join(root, OPENING))
+    if opening is None:
+        print(OPENING_WARNING, file=sys.stderr)
+    page = render(counts, blocks, opening)
     out = os.path.join(root, OUT)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
