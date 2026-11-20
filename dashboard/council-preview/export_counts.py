@@ -292,12 +292,35 @@ def build_counts(run_dir, pins=PINNED, snapshot_date=None, run_date=None):
         by_ward[int(m.group(1))].setdefault("pieces", []).append(_ward_entry(r, {"district": district}))
     if seen_pieces != listed_pieces:
         raise Refused("pieces in results.csv differ from the run's split-ward list")
+    split_wards = sorted(str(e["ward"]) for e in wards if "pieces" in e)
+    if split_wards != sorted(split["split_wards"]):
+        raise Refused("split wards differ from the run's split-ward list")
     for e in wards:
-        e["split"] = "pieces" in e
         e.setdefault("pieces", [])
         e["pieces"].sort(key=lambda p: (p["district"] == NO_DISTRICT, p["district"] if p["district"] != NO_DISTRICT else 0))
-    if sorted(str(e["ward"]) for e in wards if e["split"]) != sorted(split["split_wards"]):
-        raise Refused("split wards differ from the run's split-ward list")
+
+    # Place each unsplit ward in its council district (see place_unsplit_wards).
+    totals = {}
+    for d in DISTRICTS:
+        c, u, _, _ = _area_counts(_row(rows, BASELINE_G1, "G1", d), "district")
+        totals[int(d)] = (c, u)
+    piece_sums = {k: [0, 0] for k in totals}
+    unsplit = {}
+    for (sid, geo, area), r in rows.items():
+        if sid != BASELINE_G2:
+            continue
+        c, u, _, _ = _area_counts(r, "ward")
+        if geo == "G2 ward-by-district piece":
+            dist = area.split("|")[1]
+            if dist != NO_DISTRICT:
+                piece_sums[int(dist)][0] += c
+                piece_sums[int(dist)][1] += u
+        elif area in WARDS and area not in split_wards:
+            unsplit[int(area)] = (c, u)
+    placed = place_unsplit_wards(totals, piece_sums, unsplit)
+    for e in wards:
+        if e["ward"] in placed:
+            e["district"] = placed[e["ward"]]
 
     return {
         "provenance": {
@@ -313,6 +336,67 @@ def build_counts(run_dir, pins=PINNED, snapshot_date=None, run_date=None):
         "district_7_variants": d7,
         "wards": wards,
     }
+
+
+def place_unsplit_wards(totals, piece_sums, unsplit):
+    """Assign each unsplit ward to one council district.
+
+    The rule: for every district, the baseline complaints and the baseline rental units of its
+    ward pieces plus its whole (unsplit) wards must both equal the district's baseline totals
+    exactly. There must be exactly one such assignment; none, or more than one, is refused.
+    totals: district -> (complaints, units); piece_sums: district -> [complaints, units] of its
+    pieces; unsplit: ward -> (complaints, units). Returns ward -> district.
+    """
+    need = {}
+    for d, (c, u) in totals.items():
+        rc, ru = c - piece_sums[d][0], u - piece_sums[d][1]
+        if rc < 0 or ru < 0:
+            raise Refused("ward placement: a district's pieces exceed its totals")
+        need[d] = [rc, ru]
+    order = sorted(unsplit)
+    n = len(order)
+    if n > 22:
+        raise Refused("ward placement: too many unsplit wards")
+    # Every subset of unsplit wards by its (complaints, units) sum, as bit masks.
+    sums_c = [0] * (1 << n)
+    sums_u = [0] * (1 << n)
+    for m in range(1, 1 << n):
+        low = m & -m
+        i = low.bit_length() - 1
+        sums_c[m] = sums_c[m ^ low] + unsplit[order[i]][0]
+        sums_u[m] = sums_u[m ^ low] + unsplit[order[i]][1]
+    wanted = {tuple(v) for v in need.values()}
+    by_sum = {}
+    for m in range(1 << n):
+        key = (sums_c[m], sums_u[m])
+        if key in wanted:
+            by_sum.setdefault(key, []).append(m)
+    districts = sorted(need)
+    full = (1 << n) - 1
+    solutions = []
+    chosen = {}
+
+    def walk(k, used):
+        if len(solutions) > 1:
+            return
+        if k == len(districts):
+            if used == full:
+                solutions.append(dict(chosen))
+            return
+        d = districts[k]
+        for m in by_sum.get(tuple(need[d]), []):
+            if m & used == 0:
+                chosen[d] = m
+                walk(k + 1, used | m)
+                del chosen[d]
+
+    walk(0, 0)
+    solutions = [{order[i]: d for d, m in s.items() for i in range(n) if m >> i & 1} for s in solutions]
+    if not solutions:
+        raise Refused("ward placement: no assignment of unsplit wards matches the district totals")
+    if len(solutions) > 1:
+        raise Refused("ward placement: more than one assignment of unsplit wards matches the district totals")
+    return solutions[0]
 
 
 def _ward_entry(r, head):

@@ -335,16 +335,16 @@
       "complaints": 178,
       "rental_units": 9789,
       "rate": 18.18367555419348,
-      "split": false,
-      "pieces": []
+      "pieces": [],
+      "district": 1
     },
     {
       "ward": 2,
       "complaints": 34,
       "rental_units": 2427,
       "rate": 14.009064688916357,
-      "split": false,
-      "pieces": []
+      "pieces": [],
+      "district": 1
     },
     {
       "ward": 3,
@@ -376,8 +376,7 @@
           "rental_units": 1417,
           "rate": "under the minimum"
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 4,
@@ -403,8 +402,7 @@
           "rental_units": 871,
           "rate": "under the minimum"
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 5,
@@ -424,16 +422,15 @@
           "rental_units": 10213,
           "rate": 15.960050915499853
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 6,
       "complaints": 96,
       "rental_units": 5995,
       "rate": 16.013344453711426,
-      "split": false,
-      "pieces": []
+      "pieces": [],
+      "district": 2
     },
     {
       "ward": 7,
@@ -453,8 +450,7 @@
           "rental_units": 1564,
           "rate": 26.214833759590793
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 8,
@@ -480,8 +476,7 @@
           "rental_units": 1169,
           "rate": 31.65098374679213
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 9,
@@ -501,8 +496,7 @@
           "rental_units": 1676,
           "rate": 32.81622911694511
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 10,
@@ -522,8 +516,7 @@
           "rental_units": 1930,
           "rate": 41.45077720207254
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 11,
@@ -543,16 +536,15 @@
           "rental_units": 860,
           "rate": 44.18604651162791
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 12,
       "complaints": 120,
       "rental_units": 3042,
       "rate": 39.447731755424066,
-      "split": false,
-      "pieces": []
+      "pieces": [],
+      "district": 7
     },
     {
       "ward": 13,
@@ -572,8 +564,7 @@
           "rental_units": 987,
           "rate": 36.474164133738604
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 14,
@@ -593,8 +584,7 @@
           "rental_units": 529,
           "rate": 86.95652173913044
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 15,
@@ -614,16 +604,15 @@
           "rental_units": 1531,
           "rate": 44.41541476159373
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 16,
       "complaints": 184,
       "rental_units": 5143,
       "rate": 35.776783978222824,
-      "split": false,
-      "pieces": []
+      "pieces": [],
+      "district": 3
     },
     {
       "ward": 17,
@@ -643,8 +632,7 @@
           "rental_units": 4877,
           "rate": 40.803772811154396
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 18,
@@ -664,8 +652,7 @@
           "rental_units": 7520,
           "rate": 31.51595744680851
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 19,
@@ -691,8 +678,7 @@
           "rental_units": 2827,
           "rate": 25.11496285815352
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 20,
@@ -712,8 +698,7 @@
           "rental_units": 3679,
           "rate": 17.1242185376461
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 21,
@@ -733,16 +718,15 @@
           "rental_units": 10581,
           "rate": 30.620924298270484
         }
-      ],
-      "split": true
+      ]
     },
     {
       "ward": 22,
       "complaints": 241,
       "rental_units": 7801,
       "rate": 30.893475195487756,
-      "split": false,
-      "pieces": []
+      "pieces": [],
+      "district": 9
     }
   ]
 }

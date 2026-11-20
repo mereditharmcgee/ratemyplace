@@ -84,23 +84,47 @@ def row(sid, geo, area, events, exposure, cls=("within", "within"), limits=True)
     return r
 
 
-def make_run(folder):
-    """A made-up full-run folder. Returns its pins."""
+SPLIT_WARDS = (3, 4, 21)
+# Where the made-up run's unsplit wards lie: ward w in district 1 + (w mod 9).
+MADE_UP_PLACEMENT = {w: 1 + w % 9 for w in range(1, 23) if w not in SPLIT_WARDS}
+
+
+def make_run(folder, tie=False, broken=False):
+    """A made-up full-run folder. Returns its pins. tie: two placements fit; broken: none fits."""
     rows = []
     slots = {slot: (ex.BASELINE_G1 if slot == "BASE" else "MADEUP.%s.G1" % slot) for slot, _ in ex.VARIANTS}
     slots["D3"] = "MADEUP.D3.G1"
+    # Wards: counts, with rental units as distinct powers of two so the placement is unique.
+    ward_counts = {w: (7 if w == 2 else 50 + w, 2 ** (w + 4)) for w in range(1, 23)}
+    if tie:
+        ward_counts[6] = ward_counts[5]  # wards 5 and 6 interchangeable: two placements
+    pieces = {"3|1": 30, "3|8": 4, "3|no district": 21, "21|9": 60, "21|8": 2, "4|7": 25, "4|2": 26}
+    # Baseline district totals = its pieces plus its unsplit wards (MADE_UP_PLACEMENT).
+    base_totals = {d: [0, 0] for d in range(1, 10)}
+    for p, ev in pieces.items():
+        dist = p.split("|")[1]
+        if dist != "no district":
+            base_totals[int(dist)][0] += ev
+            base_totals[int(dist)][1] += 900
+    for w, d in MADE_UP_PLACEMENT.items():
+        base_totals[d][0] += ward_counts[w][0]
+        base_totals[d][1] += ward_counts[w][1]
+    if broken:
+        base_totals[5][0] += 1  # no placement can match
     for slot, sid in slots.items():
         if slot == "D3":
             continue
         rows.append(row(sid, "G1", "citywide", 3000, 120000, limits=False))
         for d in range(1, 10):
-            ev = 5 if (slot == "O4d" and d == 7) else 100 + 10 * d
-            rows.append(row(sid, "G1", str(d), ev, 10000 + d, cls=("above", "within") if d == 4 else ("within", "within")))
+            if slot == "BASE":
+                ev, units = base_totals[d]
+            else:
+                ev, units = (5 if (slot == "O4d" and d == 7) else 100 + 10 * d), 10000 + d
+            rows.append(row(sid, "G1", str(d), ev, units, cls=("above", "within") if d == 4 else ("within", "within")))
     rows.append(row(ex.BASELINE_G2, "G2", "citywide", 3000, 120000, limits=False))
     for w in range(1, 23):
-        rows.append(row(ex.BASELINE_G2, "G2", str(w), 7 if w == 2 else 50 + w, 3000 + w,
+        rows.append(row(ex.BASELINE_G2, "G2", str(w), ward_counts[w][0], ward_counts[w][1],
                         cls=("above", "within") if w == 14 else ("within", "within")))
-    pieces = {"3|1": 30, "3|8": 4, "3|no district": 21, "21|9": 60, "21|8": 2, "4|7": 25, "4|2": 26}
     for p, ev in pieces.items():
         rows.append(row(ex.BASELINE_G2, "G2 ward-by-district piece", p, ev, 900, limits=False))
     with open(os.path.join(folder, "results.csv"), "w", newline="", encoding="utf-8") as f:
@@ -144,7 +168,7 @@ PROV_KEYS = {"engine_commit", "snapshot_date", "run_date", "snapshot_manifest_sh
 DISTRICT_KEYS = {"district", "complaints", "rental_units", "rate", "lower_95", "upper_95", "class_95",
                  "lower_99_8", "upper_99_8", "class_99_8", "bar_share", "full_grid_share", "full_grid_cells"}
 D7_KEYS = {"variant", "district_7", "boston", "upper_95", "upper_99_8", "width_99_8"}
-WARD_KEYS = {"ward", "complaints", "rental_units", "rate", "split", "pieces"}
+WARD_KEYS = {"ward", "complaints", "rental_units", "rate", "pieces"}  # plus "district" on an unsplit ward
 PIECE_KEYS = {"district", "complaints", "rental_units", "rate"}
 
 
@@ -157,7 +181,9 @@ def check_closed_list(tc, counts):
     for v in counts["district_7_variants"]:
         tc.assertLessEqual(set(v), D7_KEYS)
     for w in counts["wards"]:
-        tc.assertEqual(set(w), WARD_KEYS)
+        tc.assertEqual(set(w), WARD_KEYS if w["pieces"] else WARD_KEYS | {"district"})
+        if not w["pieces"]:
+            tc.assertIn(w["district"], range(1, 10))
         for p in w["pieces"]:
             tc.assertEqual(set(p), PIECE_KEYS)
     for path, s in string_values(counts):
@@ -194,14 +220,41 @@ class Export(unittest.TestCase):
         self.assertEqual(o4d, {"variant": "50 or more units", "boston": 25.0, "district_7": "under the minimum"})
         self.assertEqual([w["ward"] for w in c["wards"]], list(range(1, 23)))
         w2 = c["wards"][1]
-        self.assertEqual((w2["complaints"], w2["rate"], w2["rental_units"]), ("under the minimum",) * 2 + (3002,))
+        self.assertEqual((w2["complaints"], w2["rate"], w2["rental_units"]), ("under the minimum",) * 2 + (64,))
         w3 = c["wards"][2]
-        self.assertTrue(w3["split"])
+        self.assertNotIn("district", w3)
         self.assertEqual([p["district"] for p in w3["pieces"]], [1, 8, "no district"])
         self.assertEqual(w3["pieces"][1]["complaints"], "under the minimum")
         self.assertEqual([p["district"] for p in c["wards"][20]["pieces"]], [8, 9])
-        self.assertFalse(c["wards"][0]["split"])
+        self.assertEqual({w["ward"]: w["district"] for w in c["wards"] if "district" in w}, MADE_UP_PLACEMENT)
         self.assertEqual(c["provenance"]["input_files_sha256"], dict(sorted(self.pins.items())))
+
+    def _remake(self, **kw):
+        shutil.rmtree(self.run)
+        os.makedirs(self.run)
+        self.pins = make_run(self.run, **kw)
+
+    def test_placement_with_no_assignment_stops_the_export(self):
+        self._remake(broken=True)
+        with self.assertRaisesRegex(ex.Refused, "no assignment"):
+            self.counts()
+
+    def test_placement_with_two_assignments_stops_the_export(self):
+        self._remake(tie=True)
+        with self.assertRaisesRegex(ex.Refused, "more than one assignment"):
+            self.counts()
+
+    def test_placement_rule_directly(self):
+        totals = {1: (30, 300), 2: (15, 150)}
+        pieces = {1: [10, 100], 2: [0, 0]}
+        self.assertEqual(ex.place_unsplit_wards(totals, pieces, {5: (20, 200), 6: (15, 150)}), {5: 1, 6: 2})
+        with self.assertRaises(ex.Refused):  # none
+            ex.place_unsplit_wards(totals, pieces, {5: (20, 201), 6: (15, 150)})
+        with self.assertRaises(ex.Refused):  # two
+            ex.place_unsplit_wards({1: (10, 100), 2: (10, 100)}, {1: [0, 0], 2: [0, 0]},
+                                   {5: (10, 100), 6: (10, 100)})
+        with self.assertRaises(ex.Refused):  # complaints match but units do not
+            ex.place_unsplit_wards({1: (10, 100)}, {1: [0, 0]}, {5: (10, 99)})
 
     def test_reads_only_pinned_files(self):
         opened = []
@@ -357,14 +410,31 @@ class Build(unittest.TestCase):
         p = self.page().decode("utf-8")
         wards = p[p.index('id="wards"'):p.index('id="cautions"')]
         text = re.sub(r"<[^>]+>", " ", wards)
-        self.assertNotRegex(text, r"(?i)\b(within|above|below|limit|limits|class|rank|verdict)\b")
+        blocks = build.read_prose(os.path.join(self.root, "prose-sources.md"))
+        for k in ("wards-limits", "wards-no-limits"):  # the two sentences that say what limits are, and that none are shown
+            self.assertIn(blocks[k]["text"], text)
+            text = text.replace(blocks[k]["text"], " ")
+        self.assertIn("No limits or classes are shown for wards or pieces.", blocks["wards-no-limits"]["text"])
+        self.assertNotRegex(text, r"(?i)\b(within|above|below|limit|limits|class|classes|rank|verdict)\b")
         self.assertNotIn("<svg", wards)
         self.assertEqual(re.findall(r'<tr class="whole"><th scope="row">Ward (\d+)<', wards),
                          [str(n) for n in range(1, 23)])
+        self.assertIn('<th scope="row">Ward 6</th><td>whole ward, District 7</td>', wards)
         t4 = wards[wards.index('id="t4"'):]
-        self.assertIn("<th scope=\"row\">District 7</th><td>Ward 4</td>", t4)
-        self.assertIn("<th scope=\"row\">District 9</th><td>Ward 21</td>", t4)
-        self.assertIn("<th scope=\"row\">No district</th><td>Ward 3</td>", t4)
+        self.assertIn("<th scope=\"row\">District 7</th><td>Ward 4 (piece), Ward 6 (whole ward), "
+                      "Ward 15 (whole ward)</td>", t4)
+        self.assertIn("<th scope=\"row\">District 9</th><td>Ward 8 (whole ward), Ward 17 (whole ward), "
+                      "Ward 21 (piece)</td>", t4)
+        self.assertIn("<th scope=\"row\">No district</th><td>Ward 3 (piece)</td>", t4)
+        self.assertNotIn("owner", text)
+
+    def test_footer_holds_only_provenance(self):
+        p = self.page().decode("utf-8")
+        foot = p[p.index('<footer'):]
+        self.assertEqual(re.findall(r"<dt>(.*?)</dt>", foot), ["Data snapshot", "Analysis run", "Analysis engine commit"])
+        self.assertEqual(re.findall(r"<dd>(.*?)</dd>", foot),
+                         ["2001-02-03", "2001-02-04", "<code>%s</code>" % ("c" * 40)])
+        self.assertNotIn("<li>", foot)
 
     def test_district_7_marked_without_colour(self):
         p = self.page().decode("utf-8")

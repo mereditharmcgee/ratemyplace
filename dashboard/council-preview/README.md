@@ -62,7 +62,17 @@ source. A build fails if a block is unused.
 | `boston` | `complaints`, `rental_units`, `rate` (baseline, citywide) |
 | `districts` | nine entries: `district`, `complaints`, `rental_units`, `rate`, `lower_95`, `upper_95`, `class_95`, `lower_99_8`, `upper_99_8`, `class_99_8`, `bar_share`, `full_grid_share`, `full_grid_cells` |
 | `district_7_variants` | 22 entries in the results summary's Table 2 order: `variant`, `district_7`, `boston`, `upper_95`, `upper_99_8`, `width_99_8` (the last three absent when District 7 is under the minimum) |
-| `wards` | 22 entries, ward 1 to 22: `ward`, `complaints`, `rental_units`, `rate`, `split`, `pieces`; each piece: `district`, `complaints`, `rental_units`, `rate` |
+| `wards` | 22 entries, ward 1 to 22: `ward`, `complaints`, `rental_units`, `rate`, `pieces`, and `district` on an unsplit ward only; each piece: `district`, `complaints`, `rental_units`, `rate`. A ward is split when `pieces` is not empty |
+
+`full_grid_cells` is the number of full-grid cells behind `full_grid_share` (cells where the
+district has 20 or more complaints), as in the results summary's "100% of 2,452".
+
+**`district` on an unsplit ward is derived by the export**, because the run's files do not state
+it. The rule (`place_unsplit_wards`): assign each unsplit ward to one council district such that,
+for every district, the baseline complaints and the baseline rental units of its ward pieces plus
+its whole wards both equal the district's baseline totals exactly. There must be exactly one such
+assignment; if there is none, or more than one, the export stops with an error. Pieces with no
+district count towards no district.
 
 Baseline is calendar 2025, rate per 1,000 rental units. A district, variant, ward or piece with
 fewer than 20 complaints carries `"under the minimum"` in place of its complaint count and rate
@@ -88,7 +98,8 @@ lists against the committed file.
 ## Tests
 
 `tests/test_council_preview.py`: the export on a made-up run (closed key list, vocabulary,
-suppression, piece order, refusals for a changed file, an off-list name, an unexpected area, a
+suppression, piece order, ward placement (a case that resolves, one with no assignment and one
+with two, both of which stop the export), refusals for a changed file, an off-list name, an unexpected area, a
 bad class, a wrong suppression flag, an output inside the run folder, and the command line's
 pinned hashes); files opened by each script; byte-identical builds; page safeguards; table
 captions and header scopes; the minimum count; no class, limit or verdict in the ward section;

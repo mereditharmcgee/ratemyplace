@@ -23,15 +23,6 @@ DISTRICT_UNDER_MIN_TEXT = "under the minimum (fewer than 20 complaints)"
 WARD_UNDER_MIN_TEXT = "fewer than 20 complaints"
 MARKED = 7  # District 7 is marked in the chart and the district table
 
-DATASETS = (
-    "311 service requests (the older yearly files and the new 311 system)",
-    "Property Assessment, fiscal year 2026",
-    "Street Address Management (SAM) addresses",
-    "City Council districts",
-    "Ward boundaries",
-    "RentSmart",
-)
-
 
 # ---------------------------------------------------------------- inputs
 
@@ -256,8 +247,9 @@ def piece_district(p):
 def table3(counts, prose):
     bodies = []
     for w in counts["wards"]:
-        rows = ['<tr class="whole"><th scope="row">Ward %d</th><td>whole ward</td>%s</tr>'
-                % (w["ward"], ward_cells(w))]
+        where = "whole ward, District %d" % w["district"] if "district" in w else "whole ward"
+        rows = ['<tr class="whole"><th scope="row">Ward %d</th><td>%s</td>%s</tr>'
+                % (w["ward"], where, ward_cells(w))]
         for p in w["pieces"]:
             rows.append('<tr class="piece"><th scope="row"><span class="vh">Ward %d, </span>'
                         '<span class="indent" aria-hidden="true">Ward %d piece</span></th><td>%s</td>%s</tr>'
@@ -267,14 +259,17 @@ def table3(counts, prose):
     head = ('<thead><tr><th scope="col">Ward</th><th scope="col">Council district</th>'
             '<th scope="col" class="n">Complaints</th><th scope="col" class="n">Rental units</th>'
             '<th scope="col" class="n">Rate per 1,000 rental units</th></tr></thead>')
-    return table_box("t3", prose("wards-caption"), head, "".join(bodies))
+    cap = prose("wards-caption") + " " + prose("wards-no-limits")
+    return table_box("t3", cap, head, "".join(bodies))
 
 
 def table4(counts, prose):
     by_d = {}
     for w in counts["wards"]:
+        if "district" in w:
+            by_d.setdefault(w["district"], []).append((w["ward"], "Ward %d (whole ward)" % w["ward"]))
         for p in w["pieces"]:
-            by_d.setdefault(p["district"], []).append(w["ward"])
+            by_d.setdefault(p["district"], []).append((w["ward"], "Ward %d (piece)" % w["ward"]))
     keys = sorted(k for k in by_d if k != NO_DISTRICT)
     if NO_DISTRICT in by_d:
         keys.append(NO_DISTRICT)
@@ -282,8 +277,8 @@ def table4(counts, prose):
     for k in keys:
         label = "No district" if k == NO_DISTRICT else "District %d" % k
         rows.append('<tr><th scope="row">%s</th><td>%s</td></tr>'
-                    % (label, ", ".join("Ward %d" % n for n in sorted(by_d[k]))))
-    head = '<thead><tr><th scope="col">Council district</th><th scope="col">Wards with a piece in it</th></tr></thead>'
+                    % (label, ", ".join(t for _, t in sorted(by_d[k]))))
+    head = '<thead><tr><th scope="col">Council district</th><th scope="col">Wards and ward pieces in it</th></tr></thead>'
     return table_box("t4", prose("wards-index-caption"), head, "<tbody>%s</tbody>" % "".join(rows))
 
 
@@ -432,7 +427,8 @@ def render(counts, blocks):
     a("<p>%s</p>\n<p>%s</p>\n</section>\n" % (prose("at95-1"), prose("at95-2")))
 
     a('<section aria-labelledby="wards"><h2 id="wards">Wards</h2>\n')
-    a("<p>%s</p>\n<p>%s</p>\n" % (prose("wards-assign"), prose("wards-split")))
+    a("<p>%s</p>\n<p>%s %s</p>\n<p>%s</p>\n" % (prose("wards-assign"), prose("wards-split-1"),
+                                               prose("wards-split-2"), prose("wards-limits")))
     a(table3(counts, prose))
     a("\n")
     a(table4(counts, prose))
@@ -449,9 +445,8 @@ def render(counts, blocks):
     a("</main>\n")
 
     a('<footer class="site"><div class="wrap"><h2>Sources</h2><dl>')
-    a("<dt>City of Boston open data (Analyze Boston)</dt><dd><ul>%s</ul></dd>"
-      % "".join("<li>%s</li>" % e(s) for s in DATASETS))
     a("<dt>Data snapshot</dt><dd>%s</dd>" % e(pv["snapshot_date"]))
+    a("<dt>Analysis run</dt><dd>%s</dd>" % e(pv["run_date"]))
     a("<dt>Analysis engine commit</dt><dd><code>%s</code></dd>" % e(pv["engine_commit"]))
     a("</dl></div></footer>\n</body>\n</html>\n")
 

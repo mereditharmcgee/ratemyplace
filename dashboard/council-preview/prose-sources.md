@@ -148,17 +148,29 @@ Kind: copied, method
 > all its records; if tied, the ward whose boundary contains it; else the nearest tied record, or for a lot with no coordinates, the tied record with the lowest address id. Ward
 > rates are for the whole ward.
 
-### wards-split
-Source: MA, section "Where", bullet "Split wards", sentences 1 to 4. Its fifth sentence (the
-split-ward table's shares, ending "(planned change 2)") is left out whole: the page does not
+### wards-split-1
+Source: MA, section "Where", bullet "Split wards", sentence 1. The bullet's second sentence (the
+one that begins "As the owner amended the rule") is left out whole: on a public page "the owner"
+reads as a building owner. Shown in one paragraph with the next block.
+Kind: copied, method
+
+> A split ward has lots in more than one district.
+
+### wards-split-2
+Source: MA, section "Where", bullet "Split wards", sentences 3 and 4. The bullet's fifth sentence
+(the split-ward table's shares, ending "(planned change 2)") is left out whole: the page does not
 show that table and the sentence ends in a reference to a planned-change number.
 Kind: copied, method
 
-> A split ward has lots in more than one district. As the owner amended the rule,
-> this is decided once, from every lot any specification counts (the added-lots set), and used
-> everywhere. Shown inside districts, a split ward appears as pieces, one per district, each with
+> Shown inside districts, a split ward appears as pieces, one per district, each with
 > its own events and exposure and the same 20-event rule. The run found 16 of 22 wards split, in 37
 > pieces.
+
+### wards-limits
+Source: MA, section "How each area is judged", the sentence defining limits (bold marks dropped).
+Kind: copied, method
+
+> Limits are the range an area's rate could reach by chance alone if its true rate equalled Boston's; smaller areas get wider limits.
 
 ### wards-caption
 Source: Own. Names the table.
@@ -167,11 +179,18 @@ Kind: own, caption
 > Table 3. Wards, calendar 2025 baseline only: complaints, rental units and rate per 1,000 rental units for
 > each whole ward, followed by the pieces of a split ward by council district.
 
+### wards-no-limits
+Source: Own. Part of Table 3's caption, wording given by the coordinator's fix round (G5).
+Kind: own, caption
+
+> No limits or classes are shown for wards or pieces.
+
 ### wards-index-caption
 Source: Own. Names the table.
 Kind: own, caption
 
-> Table 4. Which ward pieces sit in each council district (ward numbers only; the counts are in Table 3).
+> Table 4. Which wards and ward pieces sit in each council district (ward numbers only; the counts are in
+> Table 3).
 
 ## Cautions and limits
 
