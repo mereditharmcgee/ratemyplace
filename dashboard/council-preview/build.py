@@ -30,7 +30,7 @@ WARD_NO_RATE_TEXT = "not shown (fewer than 20 complaints)"
 OPENING_PLACEHOLDER = "Opening text to come."
 OPENING_WARNING = ("Warning: opening.md is missing, so the page shows the placeholder "
                    "\"Opening text to come.\" The page must not be deployed without the opening.")
-D7_OTHER_WAYS = 21  # Table 4's caption says "21 ways of counting"
+D7_OTHER_WAYS = 21  # Table 4's caption says "the baseline and 21 other ways of counting"
 MARKED = 7  # District 7 is marked in the chart and the district table
 
 
@@ -259,7 +259,7 @@ def table_d7(counts, prose):
     others = [v for v in vs if v["variant"] != "Baseline"]
     if len(vs) - len(others) != 1 or len(others) != D7_OTHER_WAYS:
         raise ValueError("counts.json must hold the District 7 baseline and exactly %d other District 7 rows "
-                         "(the caption says 21 ways of counting); it holds %d other rows"
+                         "(the caption says: the baseline and 21 other ways of counting); it holds %d other rows"
                          % (D7_OTHER_WAYS, len(others)))
     rows = []
     for v in counts["district_7_variants"]:

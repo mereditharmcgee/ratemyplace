@@ -511,7 +511,7 @@ class Build(unittest.TestCase):
             "City Council district boundaries (Analyze Boston)",
             "Ward boundaries (Analyze Boston)",
             "BPDA neighborhood boundaries (Analyze Boston)",
-            "Rental unit and inspection figures, and the list of emergency complaint types, stated by ISD at the "
+            "Rental unit and inspection figures, and the list of emergencies, stated by ISD at the "
             "City Council hearing on November 16, 2026",
         ])
         self.assertNotRegex(foot, r"(?i)<a\b|https?:")  # no link, no publisher URL
@@ -656,8 +656,8 @@ class Build(unittest.TestCase):
         self.assertIn("The nine districts at baseline", caps[0])
         self.assertIn("Wards, calendar 2025", caps[1])
         self.assertIn("the counts are in Table 2)", caps[2])
-        self.assertEqual(caps[3], "Table 4. District 7 under 21 ways of counting: District 7 against Boston, one change "
-                                  'at a time. <span class="cap-note">Per 1,000 rental units unless stated.</span>')
+        self.assertEqual(caps[3], "Table 4. District 7: the baseline and 21 other ways of counting. "
+                                  '<span class="cap-note">Per 1,000 rental units unless stated.</span>')
         fig = p[p.index("<figcaption>"):p.index("</figcaption>")]
         self.assertEqual(re.findall(r"Table \d", fig), ["Table 1"])
         desc = p[p.index('<desc id="chart-desc">'):p.index("</desc>")]
@@ -713,7 +713,8 @@ class Folder(unittest.TestCase):
             with contextlib.redirect_stderr(_io.StringIO()):
                 with open(build.main(tmp), encoding="utf-8") as f:
                     p = f.read()
-        line = "Limits, \u2018within\u2019, Bar and Full grid are explained below under How we tested this."
+        line = ('Limits and "within" are explained below under How we tested this; '
+                'Bar and Full grid in the note that follows.')
         self.assertIn('</table></div>\n<p class="note">%s</p>\n<p class="note">"Bar"' % line, p)
         self.assertLess(p.index('<table id="t1">'), p.index(line))
         self.assertLess(p.index(line), p.index('<h2 id="wards">'))

@@ -90,7 +90,7 @@ Kind: own, caption
 Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> Limits, ‘within’, Bar and Full grid are explained below under How we tested this.
+> Limits and "within" are explained below under How we tested this; Bar and Full grid in the note that follows.
 
 ### table1-note
 Source: RS, the paragraph directly under Table 1 (all three sentences).
@@ -120,7 +120,7 @@ Kind: copied, finding
 Source: Own. Names the table.
 Kind: own, caption
 
-> Table 4. District 7 under 21 ways of counting: District 7 against Boston, one change at a time.
+> Table 4. District 7: the baseline and 21 other ways of counting.
 
 ### table2-units
 Source: RS, the line directly under the heading of Table 2.
@@ -340,4 +340,4 @@ Kind: own, label
 Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> Rental unit and inspection figures, and the list of emergency complaint types, stated by ISD at the City Council hearing on November 16, 2026
+> Rental unit and inspection figures, and the list of emergencies, stated by ISD at the City Council hearing on November 16, 2026
