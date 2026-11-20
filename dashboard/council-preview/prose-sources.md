@@ -330,3 +330,9 @@ Source: Own label; analysis plan, robustness-run 32f8705, section 3.5, line 433 
 Kind: own, label
 
 > ward boundaries
+
+### source-9
+Source: Own label; analysis plan, robustness-run 32f8705, section 3.5, line 434 (G3).
+Kind: own, label
+
+> BPDA neighborhoods GeoJSON

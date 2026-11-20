@@ -135,6 +135,6 @@ no rate; the build refuses a rate that disagrees); no class, limit or verdict in
 District 7 marked by shape and text; limits in every row with a class; every prose block used
 once; page order, the "On this page" list and table numbering; the opening shown unchanged
 when present and the placeholder and warning when absent; the placement sentence beside every
-unsplit ward's district; one font weight for whole-ward rows; the footer's eight source names;
+unsplit ward's district; one font weight for whole-ward rows; the footer's nine source names;
 and a scan of the page and every file here for excluded terms, held as SHA-256 digests so that
 this folder never spells them out.

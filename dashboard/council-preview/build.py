@@ -435,7 +435,7 @@ TESTED_PARTS = (
     ("hearing", "Rental units against the hearing figure"),
 )
 FOOTER_SOURCES_LABEL = "Data sources, as named in the analysis plan"
-FOOTER_SOURCES = tuple("source-%d" % i for i in range(1, 9))
+FOOTER_SOURCES = tuple("source-%d" % i for i in range(1, 10))
 
 
 def toc():

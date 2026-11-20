@@ -494,7 +494,7 @@ class Build(unittest.TestCase):
         self.assertIn("<th scope=\"row\">No district</th><td>Ward 3 (piece)</td>", t3)
         self.assertNotIn("owner", text)
 
-    def test_footer_holds_provenance_and_the_eight_source_names(self):
+    def test_footer_holds_provenance_and_the_nine_source_names(self):
         p = self.page().decode("utf-8")
         foot = p[p.index('<footer'):]
         self.assertEqual(re.findall(r"<dt>(.*?)</dt>", foot), ["Data snapshot", "Analysis run", "Analysis engine commit"])
@@ -510,10 +510,11 @@ class Build(unittest.TestCase):
             "Short-Term Rental Eligibility (income-restricted flags)",
             "Council districts GeoJSON",
             "ward boundaries",
+            "BPDA neighborhoods GeoJSON",
         ])
         self.assertNotRegex(foot, r"(?i)<a\b|https?:")  # no link, no publisher URL
         blocks = build.read_prose(os.path.join(self.root, "prose-sources.md"))
-        for i in range(1, 9):
+        for i in range(1, 10):
             b = blocks["source-%d" % i]
             self.assertEqual(b["kind"], "own, label")
             self.assertIn("analysis plan, robustness-run 32f8705, section 3.", b["source"])
