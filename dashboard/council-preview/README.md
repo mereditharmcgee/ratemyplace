@@ -67,11 +67,12 @@ deployed without the opening.** The build still exits 0, so check its output.
 
 ### Page order
 
-Header (preview line, dates); the opening; Table 1, District 7 one change at a time; Wards
-(Table 2, wards and pieces; Table 3, wards by council district); "How we tested this" (the
-result, the chart, Table 4 the nine districts, what the test asks, at 95% only, how wards are
-assigned and split, cautions and limits, rental units against the hearing figure); footer (the
-two dates, the engine commit, and the data sources as named in the analysis plan).
+Header (preview line, dates); the opening; Table 1, the nine districts, with its note; Wards
+(Table 2, wards and pieces; Table 3, wards by council district); "How we tested this" (Table 4,
+District 7 one change at a time, with its note; the result, the chart, what the test asks, at
+95% only, how wards are assigned and split, cautions and limits, rental units against the
+hearing figure); footer (the two dates, the engine commit, and the nine "Data sources" lines in
+the owner's wording of 2026-11-20, blocks `source-1` to `source-9` in `prose-sources.md`).
 
 ## `data/counts.json`
 
@@ -135,6 +136,6 @@ no rate; the build refuses a rate that disagrees); no class, limit or verdict in
 District 7 marked by shape and text; limits in every row with a class; every prose block used
 once; page order, the "On this page" list and table numbering; the opening shown unchanged
 when present and the placeholder and warning when absent; the placement sentence beside every
-unsplit ward's district; one font weight for whole-ward rows; the footer's nine source names;
+unsplit ward's district; one font weight for whole-ward rows; the footer's nine data sources;
 and a scan of the page and every file here for excluded terms, held as SHA-256 digests so that
 this folder never spells them out.

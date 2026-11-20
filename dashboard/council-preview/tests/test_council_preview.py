@@ -444,9 +444,10 @@ class Build(unittest.TestCase):
 
     def test_minimum_count(self):
         p = self.page().decode("utf-8")
-        # Table 1, District 7 one change at a time: unchanged, the variant stays "under the minimum"
-        t1 = p[p.index('id="t1"'):p.index('id="t2"')]
-        self.assertIn("<th scope=\"row\">50 or more units</th><td>under the minimum (fewer than 20 complaints)</td>", t1)
+        # Table 4, District 7 one change at a time: unchanged, the variant stays "under the minimum"
+        t4 = p[p.index('id="t4"'):]
+        t4 = t4[:t4.index("</table>")]
+        self.assertIn("<th scope=\"row\">50 or more units</th><td>under the minimum (fewer than 20 complaints)</td>", t4)
         # Table 2, wards: under 20 shows the count and the rental units, and no rate
         t2 = p[p.index('id="t2"'):p.index('id="t3"')]
         ward2 = t2[t2.index(">Ward 2<"):t2.index(">Ward 3<")]
@@ -494,30 +495,31 @@ class Build(unittest.TestCase):
         self.assertIn("<th scope=\"row\">No district</th><td>Ward 3 (piece)</td>", t3)
         self.assertNotIn("owner", text)
 
-    def test_footer_holds_provenance_and_the_nine_source_names(self):
+    def test_footer_holds_provenance_and_the_nine_data_sources(self):
         p = self.page().decode("utf-8")
         foot = p[p.index('<footer'):]
         self.assertEqual(re.findall(r"<dt>(.*?)</dt>", foot), ["Data snapshot", "Analysis run", "Analysis engine commit"])
         self.assertEqual(re.findall(r"<dd>(.*?)</dd>", foot),
                          ["2001-02-03", "2001-02-04", "<code>%s</code>" % ("c" * 40)])
-        self.assertEqual(re.findall(r"<h3[^>]*>(.*?)</h3>", foot), ["Data sources, as named in the analysis plan"])
+        self.assertEqual(re.findall(r"<h3[^>]*>(.*?)</h3>", foot), ["Data sources"])
         self.assertEqual(re.findall(r"<li>(.*?)</li>", foot), [
-            "311 legacy yearly files; new 311 system",
-            "ISD's list from the hearing",
-            "RentSmart",
-            "FY2026 assessment",
-            "SAM",
-            "Short-Term Rental Eligibility (income-restricted flags)",
-            "Council districts GeoJSON",
-            "ward boundaries",
-            "BPDA neighborhoods GeoJSON",
+            "Boston 311 service requests, legacy system and new 311 system (Analyze Boston)",
+            "Boston property assessment, fiscal year 2026 (Analyze Boston)",
+            "Boston address list, SAM (Analyze Boston)",
+            "RentSmart housing violations and citations (Analyze Boston)",
+            "Short-Term Rental Eligibility, income-restricted flags (Analyze Boston)",
+            "City Council district boundaries",
+            "Ward boundaries",
+            "BPDA neighborhood boundaries",
+            "Rental unit and inspection figures stated by ISD at the City Council hearing on November 16, 2026",
         ])
         self.assertNotRegex(foot, r"(?i)<a\b|https?:")  # no link, no publisher URL
         blocks = build.read_prose(os.path.join(self.root, "prose-sources.md"))
         for i in range(1, 10):
             b = blocks["source-%d" % i]
             self.assertEqual(b["kind"], "own, label")
-            self.assertIn("analysis plan, robustness-run 32f8705, section 3.", b["source"])
+            self.assertEqual(b["source"], "the owner's wording, 2026-11-20")
+        self.assertNotIn("source-10", blocks)
 
     def test_district_7_marked_without_colour(self):
         p = self.page().decode("utf-8")
@@ -529,10 +531,15 @@ class Build(unittest.TestCase):
 
     def test_limits_beside_every_class(self):
         p = self.page().decode("utf-8")
-        t1 = p[p.index('id="t1"'):p.index('id="t2"')]
+        t1 = p[p.index('<table id="t1">'):]
+        t1 = t1[:t1.index("</table>")]
+        self.assertIn("The nine districts at baseline", t1)
+        checked = 0
         for tr in re.findall(r"<tr[^>]*><th scope=\"row\">District.*?</tr>", t1):
             if re.search(r">(within|above|below)<", tr):
                 self.assertEqual(len(re.findall(r'<td class="n">-?\d+\.\d\d</td>', tr)), 5)
+                checked += 1
+        self.assertEqual(checked, 9)
 
     def test_every_prose_block_is_used_once(self):
         blocks = build.read_prose(os.path.join(self.root, "prose-sources.md"))
@@ -555,10 +562,10 @@ class Build(unittest.TestCase):
 
     def test_page_order(self):
         p = self.text()
-        marks = ['class="preview"', "<h1>", 'class="dates"', 'class="opening"', 'id="district-7"', 'id="t1"',
-                 "Per 1,000 rental units unless stated.", "District 7 is higher than Boston",
-                 'id="wards"', 'id="t2"', 'id="t3"', 'id="how-tested"',
-                 'id="result"', 'id="chart"', 'id="districts"', 'id="t4"', "(see flags below)", 'id="test"',
+        marks = ['class="preview"', "<h1>", 'class="dates"', 'class="opening"', '<h2 id="districts"', 'id="t1"',
+                 "(see flags below)", 'id="wards"', 'id="t2"', 'id="t3"', 'id="how-tested"',
+                 '<h3 id="district-7"', 'id="t4"', "Per 1,000 rental units unless stated.",
+                 "District 7 is higher than Boston", 'id="result"', 'id="chart"', 'id="test"',
                  'id="at-95"', 'id="wards-method"', 'id="cautions"', 'id="hearing"', "<footer"]
         where = [p.index(m) for m in marks]
         self.assertEqual(where, sorted(where))
@@ -566,10 +573,12 @@ class Build(unittest.TestCase):
         self.assertEqual(p[p.index("</dl>") + 5:p.index('class="opening"')], "\n<div ")
         # exactly three h2 sections in main, and the eight parts are h3 inside "How we tested this"
         main = p[p.index("<main"):p.index("</main>")]
-        self.assertEqual(re.findall(r'<h2 id="([^"]+)"', main), ["toc-h", "district-7", "wards", "how-tested"])
+        self.assertEqual(re.findall(r'<h2 id="([^"]+)"', main), ["toc-h", "districts", "wards", "how-tested"])
         tested = main[main.index('id="how-tested"'):]
         self.assertEqual(re.findall(r'<h3 id="([^"]+)">', tested),
-                         ["result", "chart", "districts", "test", "at-95", "wards-method", "cautions", "hearing"])
+                         ["district-7", "result", "chart", "test", "at-95", "wards-method", "cautions", "hearing"])
+        # the nine-district note sits under its table, before Wards
+        self.assertLess(main.index("(see flags below)"), main.index('id="wards"'))
         self.assertIn('<h3 id="wards-method">How wards are assigned and split</h3>', tested)
         self.assertEqual(re.findall(r"<h4>(.*?)</h4>", tested), ["From the results summary", "From the methods appendix"])
         self.assertEqual(re.findall(r"<h3", main[:main.index('id="how-tested"')]), [])
@@ -588,7 +597,7 @@ class Build(unittest.TestCase):
         p = self.text()
         toc = p[p.index('<nav class="toc"'):p.index("</nav>")]
         self.assertEqual(re.findall(r'<a href="#([^"]+)">', toc),
-                         ["district-7", "wards", "how-tested", "result", "chart", "districts", "test", "at-95",
+                         ["districts", "wards", "how-tested", "district-7", "result", "chart", "test", "at-95",
                           "wards-method", "cautions", "hearing"])
         for target, title in re.findall(r'<a href="#([^"]+)">(.*?)</a>', toc):
             self.assertRegex(p, r'<h[23] id="%s">%s</h[23]>' % (re.escape(target), re.escape(title)))
@@ -643,14 +652,15 @@ class Build(unittest.TestCase):
         p = self.text()
         caps = re.findall(r"<caption[^>]*>(.*?)</caption>", p)
         self.assertEqual([re.match(r"Table (\d)\.", c).group(1) for c in caps], ["1", "2", "3", "4"])
-        self.assertIn("District 7 against Boston", caps[0])
+        self.assertIn("The nine districts at baseline", caps[0])
         self.assertIn("Wards, calendar 2025", caps[1])
         self.assertIn("the counts are in Table 2)", caps[2])
-        self.assertIn("The nine districts at baseline", caps[3])
+        self.assertEqual(caps[3], "Table 4. How District 7's result was checked: District 7 against Boston, one change "
+                                  'at a time. <span class="cap-note">Per 1,000 rental units unless stated.</span>')
         fig = p[p.index("<figcaption>"):p.index("</figcaption>")]
-        self.assertEqual(re.findall(r"Table \d", fig), ["Table 4"])
+        self.assertEqual(re.findall(r"Table \d", fig), ["Table 1"])
         desc = p[p.index('<desc id="chart-desc">'):p.index("</desc>")]
-        self.assertEqual(re.findall(r"Table \d", desc), ["Table 4"])
+        self.assertEqual(re.findall(r"Table \d", desc), ["Table 1"])
 
 
 class Folder(unittest.TestCase):

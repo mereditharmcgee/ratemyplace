@@ -16,8 +16,9 @@ Sources:
   gave word for word (marked "coordinator's wording"), or name a data source as the analysis
   plan names it. Text in `{braces}` is filled from `data/counts.json` when the page is built.
 
-The page's tables are numbered in page order: Table 1 District 7 one change at a time, Table 2
-wards, Table 3 wards by council district, Table 4 the nine districts. (Where a `Source:` line
+The page's tables are numbered in page order: Table 1 the nine districts, Table 2 wards,
+Table 3 wards by council district, Table 4 District 7 one change at a time (under "How we
+tested this"). (Where a `Source:` line
 says "Table 1" or "Table 2" of RS, it means the results summary's own tables.)
 
 The opening paragraphs are not in this file: they come from `opening.md` (see README.md).
@@ -66,22 +67,22 @@ Kind: own, caption
 > district's rate is a dot, its 95% limits are the shaded bar and its 99.8% limits are the thin line with end
 > marks; the limits are, in the results summary's words, "the range a district's rate can reach from chance
 > and the normal spread between districts". The dashed line is Boston's rate, {boston_rate}. District 7 is
-> drawn as a diamond and labelled. The same numbers are in Table 4.
+> drawn as a diamond and labelled. The same numbers are in Table 1.
 
 ### chart-desc
 Source: Own. Text alternative for the chart image; names what it shows.
 Kind: own, caption
 
 > Rates, 95% limits and 99.8% limits for council districts 1 to 9, with Boston's rate as a dashed line and
-> District 7 marked. The numbers are in Table 4.
+> District 7 marked. The numbers are in Table 1.
 
-## The nine districts (Table 4, under "How we tested this")
+## The nine districts (Table 1)
 
 ### table1-caption
 Source: Own. Names the table.
 Kind: own, caption
 
-> Table 4. The nine districts at baseline (calendar 2025): complaints, rental units, rate per 1,000 rental
+> Table 1. The nine districts at baseline (calendar 2025): complaints, rental units, rate per 1,000 rental
 > units, the limits each class was judged against at 95% and 99.8%, the bar share and the full-grid share.
 > The diamond marks District 7.
 
@@ -113,7 +114,7 @@ Kind: copied, finding
 Source: Own. Names the table.
 Kind: own, caption
 
-> Table 1. District 7 against Boston, one change at a time.
+> Table 4. How District 7's result was checked: District 7 against Boston, one change at a time.
 
 ### table2-units
 Source: RS, the line directly under the heading of Table 2.
@@ -276,63 +277,61 @@ Kind: copied, finding
 > Inspector citations at the baseline's rental buildings were 2,618 (2023), 2,521 (2024) and 3,646 (2025).
 > The hearing's 13,030 inspections carry no stated period; no ratio is given.
 
-## Footer: data sources, as named in the analysis plan
+## Footer: data sources
 
-Each name is copied from a "Source" column of the analysis plan,
-`git show robustness-run:docs/analysis/robustness/2026-11-17-analysis-plan.md` (branch tip 32f8705).
-The page lists them under the label "Data sources, as named in the analysis plan" and says nothing
-else about them.
+The page lists these under the label "Data sources", in this order, and says nothing else
+about them. The wording is the owner's (2026-11-20), word for word.
 
 ### source-1
-Source: Own label; analysis plan, robustness-run 32f8705, section 3.1, line 351 (P1).
+Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> 311 legacy yearly files; new 311 system
+> Boston 311 service requests, legacy system and new 311 system (Analyze Boston)
 
 ### source-2
-Source: Own label; analysis plan, robustness-run 32f8705, section 3.1, line 352 (P2).
+Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> ISD's list from the hearing
+> Boston property assessment, fiscal year 2026 (Analyze Boston)
 
 ### source-3
-Source: Own label; analysis plan, robustness-run 32f8705, section 3.1, line 354 (P4).
+Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> RentSmart
+> Boston address list, SAM (Analyze Boston)
 
 ### source-4
-Source: Own label; analysis plan, robustness-run 32f8705, section 3.3, line 370 (D1); section 3.4, line 402 (O1).
+Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> FY2026 assessment
+> RentSmart housing violations and citations (Analyze Boston)
 
 ### source-5
-Source: Own label; analysis plan, robustness-run 32f8705, section 3.3, line 370 (D1).
+Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> SAM
+> Short-Term Rental Eligibility, income-restricted flags (Analyze Boston)
 
 ### source-6
-Source: Own label; analysis plan, robustness-run 32f8705, section 3.4, line 404 (O3).
+Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> Short-Term Rental Eligibility (income-restricted flags)
+> City Council district boundaries
 
 ### source-7
-Source: Own label; analysis plan, robustness-run 32f8705, section 3.5, line 432 (G1).
+Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> Council districts GeoJSON
+> Ward boundaries
 
 ### source-8
-Source: Own label; analysis plan, robustness-run 32f8705, section 3.5, line 433 (G2).
+Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> ward boundaries
+> BPDA neighborhood boundaries
 
 ### source-9
-Source: Own label; analysis plan, robustness-run 32f8705, section 3.5, line 434 (G3).
+Source: the owner's wording, 2026-11-20
 Kind: own, label
 
-> BPDA neighborhoods GeoJSON
+> Rental unit and inspection figures stated by ISD at the City Council hearing on November 16, 2026

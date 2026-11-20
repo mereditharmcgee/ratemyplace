@@ -215,11 +215,11 @@ def chart_svg(counts, prose):
 
 # ---------------------------------------------------------------- tables
 
-# Tables are numbered in page order: Table 1 District 7 one change at a time (id t1), Table 2
-# wards (t2), Table 3 wards by council district (t3), Table 4 the nine districts (t4).
+# Tables are numbered in page order: Table 1 the nine districts (id t1), Table 2 wards (t2),
+# Table 3 wards by council district (t3), Table 4 District 7 one change at a time (t4).
 
 def table_districts(counts, prose):
-    """Table 4. The nine districts."""
+    """Table 1. The nine districts."""
     rows = []
     for d in counts["districts"]:
         num = d["district"]
@@ -249,11 +249,11 @@ def table_districts(counts, prose):
             '<tr><th scope="col" class="n">Lower limit</th><th scope="col" class="n">Upper limit</th><th scope="col">Class</th>'
             '<th scope="col" class="n">Lower limit</th><th scope="col" class="n">Upper limit</th><th scope="col">Class</th></tr>'
             '</thead>')
-    return table_box("t4", prose("table1-caption"), head, "<tbody>%s</tbody>" % "".join(rows))
+    return table_box("t1", prose("table1-caption"), head, "<tbody>%s</tbody>" % "".join(rows))
 
 
 def table_d7(counts, prose):
-    """Table 1. District 7 one change at a time."""
+    """Table 4. District 7 one change at a time."""
     rows = []
     for v in counts["district_7_variants"]:
         if is_num(v["district_7"]):
@@ -267,7 +267,7 @@ def table_d7(counts, prose):
             '<th scope="col" class="n">Boston</th><th scope="col" class="n">Upper 95%</th>'
             '<th scope="col" class="n">Upper 99.8%</th><th scope="col" class="n">99.8% width (x Boston)</th></tr></thead>')
     cap = prose("table2-caption") + ' <span class="cap-note">%s</span>' % prose("table2-units")
-    return table_box("t1", cap, head, "<tbody>%s</tbody>" % "".join(rows))
+    return table_box("t4", cap, head, "<tbody>%s</tbody>" % "".join(rows))
 
 
 def ward_cells(r):
@@ -420,21 +420,21 @@ code{font-size:13px;overflow-wrap:anywhere;word-break:break-all}
 
 # Top-level sections, then the parts of "How we tested this" (one heading level down), in page order.
 SECTIONS = (
-    ("district-7", "District 7 one change at a time"),
+    ("districts", "The nine districts"),
     ("wards", "Wards"),
     ("how-tested", "How we tested this"),
 )
 TESTED_PARTS = (
+    ("district-7", "District 7 one change at a time"),
     ("result", "The result"),
     ("chart", "Districts against Boston"),
-    ("districts", "The nine districts"),
     ("test", "What the test asks"),
     ("at-95", "At 95% only"),
     ("wards-method", "How wards are assigned and split"),
     ("cautions", "Cautions and limits"),
     ("hearing", "Rental units against the hearing figure"),
 )
-FOOTER_SOURCES_LABEL = "Data sources, as named in the analysis plan"
+FOOTER_SOURCES_LABEL = "Data sources"
 FOOTER_SOURCES = tuple("source-%d" % i for i in range(1, 10))
 
 
@@ -487,9 +487,9 @@ def render(counts, blocks, opening=None):
     a(opening_html(opening))
     a(toc())
 
-    a('<section aria-labelledby="district-7"><h2 id="district-7">District 7 one change at a time</h2>\n')
-    a(table_d7(counts, prose))
-    a('\n<p class="note">%s</p>\n</section>\n' % prose("table2-note"))
+    a('<section aria-labelledby="districts"><h2 id="districts">The nine districts</h2>\n')
+    a(table_districts(counts, prose))
+    a('\n<p class="note">%s</p>\n</section>\n' % prose("table1-note"))
 
     a('<section aria-labelledby="wards"><h2 id="wards">Wards</h2>\n')
     a(table_wards(counts, prose))
@@ -499,16 +499,16 @@ def render(counts, blocks, opening=None):
 
     a('<section aria-labelledby="how-tested"><h2 id="how-tested">How we tested this</h2>\n')
 
+    a(part("district-7", parts["district-7"]))
+    a(table_d7(counts, prose))
+    a('\n<p class="note">%s</p>\n</section>\n' % prose("table2-note"))
+
     a(part("result", parts["result"]))
     a("<p>%s</p>\n<p>%s</p>\n</section>\n" % (prose("result-1"), prose("result-2")))
 
     a(part("chart", parts["chart"]))
     a('<figure class="chart">%s<figcaption>%s</figcaption></figure>\n</section>\n'
       % (chart_svg(counts, prose), prose("chart-caption", boston_rate=n2(counts["boston"]["rate"]))))
-
-    a(part("districts", parts["districts"]))
-    a(table_districts(counts, prose))
-    a('\n<p class="note">%s</p>\n</section>\n' % prose("table1-note"))
 
     a(part("test", parts["test"]))
     a("<p>%s</p>\n</section>\n" % prose("test-asks"))
