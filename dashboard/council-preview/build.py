@@ -30,6 +30,7 @@ WARD_NO_RATE_TEXT = "not shown (fewer than 20 complaints)"
 OPENING_PLACEHOLDER = "Opening text to come."
 OPENING_WARNING = ("Warning: opening.md is missing, so the page shows the placeholder "
                    "\"Opening text to come.\" The page must not be deployed without the opening.")
+D7_OTHER_WAYS = 21  # Table 4's caption says "21 ways of counting"
 MARKED = 7  # District 7 is marked in the chart and the district table
 
 
@@ -253,7 +254,13 @@ def table_districts(counts, prose):
 
 
 def table_d7(counts, prose):
-    """Table 4. District 7 one change at a time."""
+    """Table 4. District 7 one change at a time: the baseline and exactly 21 other ways of counting."""
+    vs = counts["district_7_variants"]
+    others = [v for v in vs if v["variant"] != "Baseline"]
+    if len(vs) - len(others) != 1 or len(others) != D7_OTHER_WAYS:
+        raise ValueError("counts.json must hold the District 7 baseline and exactly %d other District 7 rows "
+                         "(the caption says 21 ways of counting); it holds %d other rows"
+                         % (D7_OTHER_WAYS, len(others)))
     rows = []
     for v in counts["district_7_variants"]:
         if is_num(v["district_7"]):
@@ -489,7 +496,8 @@ def render(counts, blocks, opening=None):
 
     a('<section aria-labelledby="districts"><h2 id="districts">The nine districts</h2>\n')
     a(table_districts(counts, prose))
-    a('\n<p class="note">%s</p>\n</section>\n' % prose("table1-note"))
+    a('\n<p class="note">%s</p>\n<p class="note">%s</p>\n</section>\n'
+      % (prose("districts-explained"), prose("table1-note")))
 
     a('<section aria-labelledby="wards"><h2 id="wards">Wards</h2>\n')
     a(table_wards(counts, prose))

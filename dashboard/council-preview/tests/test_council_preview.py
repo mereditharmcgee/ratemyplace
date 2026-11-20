@@ -506,12 +506,13 @@ class Build(unittest.TestCase):
             "Boston 311 service requests, legacy system and new 311 system (Analyze Boston)",
             "Boston property assessment, fiscal year 2026 (Analyze Boston)",
             "Boston address list, SAM (Analyze Boston)",
-            "RentSmart housing violations and citations (Analyze Boston)",
+            "RentSmart housing violation citations (Analyze Boston)",
             "Short-Term Rental Eligibility, income-restricted flags (Analyze Boston)",
-            "City Council district boundaries",
-            "Ward boundaries",
-            "BPDA neighborhood boundaries",
-            "Rental unit and inspection figures stated by ISD at the City Council hearing on November 16, 2026",
+            "City Council district boundaries (Analyze Boston)",
+            "Ward boundaries (Analyze Boston)",
+            "BPDA neighborhood boundaries (Analyze Boston)",
+            "Rental unit and inspection figures, and the list of emergency complaint types, stated by ISD at the "
+            "City Council hearing on November 16, 2026",
         ])
         self.assertNotRegex(foot, r"(?i)<a\b|https?:")  # no link, no publisher URL
         blocks = build.read_prose(os.path.join(self.root, "prose-sources.md"))
@@ -655,7 +656,7 @@ class Build(unittest.TestCase):
         self.assertIn("The nine districts at baseline", caps[0])
         self.assertIn("Wards, calendar 2025", caps[1])
         self.assertIn("the counts are in Table 2)", caps[2])
-        self.assertEqual(caps[3], "Table 4. How District 7's result was checked: District 7 against Boston, one change "
+        self.assertEqual(caps[3], "Table 4. District 7 under 21 ways of counting: District 7 against Boston, one change "
                                   'at a time. <span class="cap-note">Per 1,000 rental units unless stated.</span>')
         fig = p[p.index("<figcaption>"):p.index("</figcaption>")]
         self.assertEqual(re.findall(r"Table \d", fig), ["Table 1"])
@@ -685,6 +686,39 @@ class Folder(unittest.TestCase):
                 with open(build.main(tmp), "rb") as f:
                     two = f.read()
             self.assertEqual(one, two)
+
+    def test_build_needs_exactly_21_district_7_rows_besides_the_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = os.path.join(tmp, "run")
+            os.makedirs(run)
+            counts = ex.build_counts(run, make_run(run), "2001-02-03", "2001-02-04")
+            blocks = build.read_prose(os.path.join(FOLDER, "prose-sources.md"))
+            self.assertEqual(len(counts["district_7_variants"]), 22)
+            build.render(counts, blocks)  # 21 plus the baseline: builds
+            for change in (lambda v: v.pop(), lambda v: v.append(dict(v[-1], variant="2024"))):
+                bad = json.loads(json.dumps(counts))
+                change(bad["district_7_variants"])
+                with self.assertRaisesRegex(ValueError, "exactly 21 other District 7 rows"):
+                    build.render(bad, blocks)
+            bad = json.loads(json.dumps(counts))
+            bad["district_7_variants"][0]["variant"] = "2025"  # no baseline row
+            with self.assertRaisesRegex(ValueError, "District 7 baseline"):
+                build.render(bad, blocks)
+
+    def test_explanation_line_sits_between_the_nine_district_table_and_its_note(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "data"))
+            shutil.copy(os.path.join(FOLDER, "data", "counts.json"), os.path.join(tmp, "data"))
+            shutil.copy(os.path.join(FOLDER, "prose-sources.md"), tmp)
+            with contextlib.redirect_stderr(_io.StringIO()):
+                with open(build.main(tmp), encoding="utf-8") as f:
+                    p = f.read()
+        line = "Limits, \u2018within\u2019, Bar and Full grid are explained below under How we tested this."
+        self.assertIn('</table></div>\n<p class="note">%s</p>\n<p class="note">"Bar"' % line, p)
+        self.assertLess(p.index('<table id="t1">'), p.index(line))
+        self.assertLess(p.index(line), p.index('<h2 id="wards">'))
+        b = build.read_prose(os.path.join(FOLDER, "prose-sources.md"))["districts-explained"]
+        self.assertEqual((b["source"], b["kind"], b["text"]), ("the owner's wording, 2026-11-20", "own, label", line))
 
     def test_committed_opening_is_one_plain_paragraph(self):
         with open(os.path.join(FOLDER, "opening.md"), "rb") as f:
