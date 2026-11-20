@@ -61,7 +61,7 @@ folder. It holds plain paragraphs separated by blank lines. The build shows each
 unchanged and in order; it escapes HTML and does no other markdown processing (a `#` or `*` is
 shown as typed). An `opening.md` with no text stops the build.
 
-`opening.md` is not committed. **Without it, the page shows "Opening text to come." in a
+`opening.md` is committed: it holds the owner's opening text. **Without it, the page shows "Opening text to come." in a
 dashed, amber placeholder box, and the build prints a warning to stderr: the page must not be
 deployed without the opening.** The build still exits 0, so check its output.
 

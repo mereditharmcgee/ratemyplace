@@ -13,8 +13,8 @@ Sources:
   (branch tip a588184).
 - **Own**: written for this page. These blocks state no finding: they name what is shown, mark
   the preview, define the limits by quoting RS, carry a sentence whose wording the coordinator
-  gave word for word (marked "coordinator's wording"), or name a data source as the analysis
-  plan names it. Text in `{braces}` is filled from `data/counts.json` when the page is built.
+  gave word for word (marked "coordinator's wording"), or name a data source in the owner's
+  wording (marked "the owner's wording"). Text in `{braces}` is filled from `data/counts.json` when the page is built.
 
 The page's tables are numbered in page order: Table 1 the nine districts, Table 2 wards,
 Table 3 wards by council district, Table 4 District 7 one change at a time (under "How we

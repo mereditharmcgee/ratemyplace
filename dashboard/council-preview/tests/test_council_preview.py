@@ -686,8 +686,12 @@ class Folder(unittest.TestCase):
                     two = f.read()
             self.assertEqual(one, two)
 
-    def test_no_opening_is_committed_here(self):
-        self.assertFalse(os.path.exists(os.path.join(FOLDER, "opening.md")))
+    def test_committed_opening_is_one_plain_paragraph(self):
+        with open(os.path.join(FOLDER, "opening.md"), "rb") as f:
+            raw = f.read()
+        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"))  # UTF-8 without BOM
+        self.assertTrue(raw.endswith(b"\n") and not raw.endswith(b"\n\n"))
+        self.assertEqual(len(build.read_opening(os.path.join(FOLDER, "opening.md"))), 1)
 
 
 if __name__ == "__main__":
