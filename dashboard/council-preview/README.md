@@ -1,0 +1,97 @@
+# Council preview
+
+A small static page: the district complaint-rate results for council staff, in preview. It is
+separate from the dashboard app in `dashboard/web` and shares no code or data with it.
+
+**Nothing here deploys.** No workflow, scheduled job, wrangler or Pages configuration refers to
+this folder. The page is built by hand into `dist/`, which git ignores.
+
+## The two steps
+
+Use any Python 3.10 or later; standard library only. Run from this folder.
+
+```
+# 1. Counts from the verified main-run output folder (read-only)
+python -I -B export_counts.py --run-dir RUN_DIR --out data/counts.json \
+    --snapshot-date 2026-11-17 --run-date 2026-11-18
+
+# 2. The page
+python -I -B build.py            # writes dist/index.html
+
+# Tests (made-up data in a temporary folder only)
+python -I -B -m unittest discover -s tests -v
+```
+
+The run's output files carry no snapshot date and no run date, so the export takes both as
+arguments and writes them into `counts.json` as given. The values above are the ones stated in
+the results summary's provenance (snapshot of 2026-11-17; runs on 2026-11-18, UTC).
+
+### What `export_counts.py` reads and refuses
+
+- It reads only the four files pinned in `PINNED`: `results.csv`, `verdicts.json`,
+  `descriptive.json`, `run_info.json`. A name outside `PINNED`, or outside the ceiling of five
+  (`results.csv`, `verdicts.json`, `funnels.json`, `descriptive.json`, `run_info.json`), is
+  refused before anything is opened. `funnels.json` is not needed and is not pinned.
+- Each file's SHA-256 is checked against its pinned value (equal to the run's checksum list)
+  before it is parsed; a mismatch, a missing file or a link is refused.
+- It refuses a run that is not a full run, has open decisions, failed its baseline pre-flight,
+  or whose files disagree on the snapshot manifest, ward-layer manifest, engine commit or scope.
+- It refuses any area that is not district 1 to 9, ward 1 to 22, `citywide` or a
+  `ward|district` piece on the run's own split-ward list; any class outside the vocabulary; and
+  any suppression flag that disagrees with the 20-complaint minimum.
+- It will not write its output inside the run folder.
+- It computes nothing new: every number is copied from the outputs at full precision. The page
+  rounds for display only (rates, limits and widths to two decimals; shares as percentages).
+
+### What `build.py` reads
+
+Only `data/counts.json` and `prose-sources.md`, both in this folder. It writes
+`dist/index.html`. The page has no script, loads no font, image or style from anywhere (a
+content security policy in the page forbids it), carries `noindex, nofollow` and shows
+"Preview. Not yet published." Two builds from the same `counts.json` are identical byte for
+byte.
+
+All prose on the page comes from the blocks in `prose-sources.md`, which lists each with its
+source. A build fails if a block is unused.
+
+## `data/counts.json`
+
+| Key | Contents |
+|---|---|
+| `provenance` | `engine_commit`, `snapshot_date`, `run_date`, `snapshot_manifest_sha256`, `ward_layer_manifest_sha256`, `input_files_sha256` (one per file read) |
+| `boston` | `complaints`, `rental_units`, `rate` (baseline, citywide) |
+| `districts` | nine entries: `district`, `complaints`, `rental_units`, `rate`, `lower_95`, `upper_95`, `class_95`, `lower_99_8`, `upper_99_8`, `class_99_8`, `bar_share`, `full_grid_share`, `full_grid_cells` |
+| `district_7_variants` | 22 entries in the results summary's Table 2 order: `variant`, `district_7`, `boston`, `upper_95`, `upper_99_8`, `width_99_8` (the last three absent when District 7 is under the minimum) |
+| `wards` | 22 entries, ward 1 to 22: `ward`, `complaints`, `rental_units`, `rate`, `split`, `pieces`; each piece: `district`, `complaints`, `rental_units`, `rate` |
+
+Baseline is calendar 2025, rate per 1,000 rental units. A district, variant, ward or piece with
+fewer than 20 complaints carries `"under the minimum"` in place of its complaint count and rate
+(rental units are kept). Wards carry no class, limit, verdict or rank.
+
+### Fixed vocabulary
+
+Every text value outside `provenance` is one of:
+
+- classes: `within`, `above`, `below`
+- markers: `under the minimum`, `no district` (a piece of a ward whose lots have no district)
+- variant labels: `Baseline`, `One per issue per building per 7 days`, `Share of buildings with
+  a complaint (%)`, `Per 100 rental buildings`, `Adding lots without a usable unit count`,
+  `Private owners only`, `Private owners, lots added`, `Private, not subsidized or nonprofit`,
+  `Same, lots added`, `1 to 3 units`, `4 to 6 units`, `7 to 49 units`, `50 or more units`,
+  `Emergencies only`, `Without general living conditions`, `Inspector citations only`,
+  `Complaint followed by a citation within 60 days`, `Older address matching`, `Without old
+  records still open`, `Without invalid or no-violation closures`, `2023`, `2024`
+
+`provenance` values are dates (`YYYY-MM-DD`) and hexadecimal hashes only. The tests check both
+lists against the committed file.
+
+## Tests
+
+`tests/test_council_preview.py`: the export on a made-up run (closed key list, vocabulary,
+suppression, piece order, refusals for a changed file, an off-list name, an unexpected area, a
+bad class, a wrong suppression flag, an output inside the run folder, and the command line's
+pinned hashes); files opened by each script; byte-identical builds; page safeguards; table
+captions and header scopes; the minimum count; no class, limit or verdict in the ward section;
+District 7 marked by shape and text; limits in every row with a class; every prose block used
+once; and a scan of the page and every file here for excluded terms, held as SHA-256 digests so
+that this folder never spells them out.
