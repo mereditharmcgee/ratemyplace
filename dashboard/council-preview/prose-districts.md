@@ -341,3 +341,117 @@ Source: copied, prose-sources.md block preview-line (own, required by the first 
 Kind: copied
 
 > Preview. Not yet published.
+
+## Labels
+
+Every visible string on the pages that is not a number, a date, a commit hash, or the text of a
+block above (the page title in the browser tab included) is one of the labels below. The build
+fails when a page shows a string that is neither a block's text nor on this list. `{n}` stands
+for a number filled in when the page is built. Format: a `- ` line, the label in backticks, ` — `
+and its source. Sources: **older page** (the existing council preview, `build.py`, named part),
+**run** (the run's own label or class), **brief** (the owner's approved copy), or **T13f**
+(label written for this page, T13f).
+
+Header, pickers and page titles:
+
+- `RateMyPlace` — older page, the header wordmark
+- `Skip to content` — older page, the skip link
+- `Council district` — T13f (picker label and eyebrow)
+- `Council districts` — T13f (the picker page's heading)
+- `Council districts | RateMyPlace` — T13f (the picker page's title)
+- `Housing complaints` — T13f (the picker page's eyebrow)
+- `District {n}` — older page, Table 1 row label
+- `District {n}: housing complaints | RateMyPlace` — T13f (a district page's title)
+- `How to use this page | RateMyPlace` — T13f (the how-to file's title)
+- `Wards in District {n}` — T13f (ward picker label and heading)
+- `Ward {n} (whole ward)` — older page, Table 3 ("Ward %d (whole ward)")
+- `Ward {n} (piece)` — older page, Table 3 ("Ward %d (piece)")
+- `· Ward {n} (whole ward), District {n}` — T13f (print only: the picked ward on the printout)
+- `· Ward {n} (piece), District {n}` — T13f (print only: the picked ward on the printout)
+- `#ward-{n}` — T13f (print only: the picked ward's anchor after the page link)
+- `#ward-{n}-piece` — T13f (print only: the picked ward's anchor after the page link)
+- `ratemyplace.org/districts/{n}` — T13f (the page link; the brief's "ratemyplace.org/districts/7")
+- `ratemyplace.org/districts` — T13f (the how-to file's page link)
+- `Page link:` — T13f
+- `Print` — T13f (the button the brief's "How to use this page" item 5 names)
+
+Headings:
+
+- `Complaints` — T13f (the brief's page structure, item 4; also a column header, older page Table 1)
+- `One change at a time` — T13f (the brief's "one-change-at-a-time table")
+- `Rental buildings` — T13f (the brief's page structure, item 5)
+- `How to use this page` — brief, the first line of the approved "How to use this page" text
+- `Methods and sources` — T13f (the brief's page structure, item 11)
+- `Limits` — T13f
+- `Data sources` — older page, the footer's label ("Data sources")
+
+Column headers and table labels:
+
+- `Area` — T13f
+- `Rental units` — older page, Table 1 header
+- `Rate per 1,000 rental units` — older page, Table 1 header
+- `Boston’s limits, 95%` — T13f (the coordinator's "Boston's limits for the district")
+- `Boston’s limits, 99.8%` — T13f
+- `Class, 95%` — T13f (older page, Table 1's "Class" under "At 95%")
+- `Class, 99.8%` — T13f (older page, Table 1's "Class" under "At 99.8%")
+- `Boston` — older page, Table 1 row label
+- `Way of counting` — T13f
+- `Rate` — T13f
+- `Boston’s rate` — T13f (older page, chart legend "Boston’s rate")
+- `Ward` — older page, Table 2 header
+- `Buildings` — T13f
+- `Size` — T13f
+- `Citation dates, 2023 and 2024` — T13f (the coordinator's reading: citation dates in 2023 and 2024)
+- `Type of owner` — T13f
+- `Total` — T13f
+- `calendar 2025` — older page, the dates line ("calendar 2025")
+- `Data snapshot` — older page, the dates line and footer
+- `Analysis run` — older page, the dates line and footer
+- `Analysis engine commit` — older page, the footer
+
+One-change row names (run's order):
+
+- `Baseline` — older page, Table 4 (export_counts.VARIANTS, BASE)
+- `Emergencies only` — older page, Table 4 (P2)
+- `Without general living conditions` — older page, Table 4 (P3)
+- `Inspector citations only` — older page, Table 4 (P4)
+- `Complaint followed by a citation within 60 days` — older page, Table 4 (P5)
+- `One per issue per building per 7 days` — older page, Table 4 (C2)
+- `Share of buildings with a complaint (%)` — older page, Table 4 (C3)
+- `Per 100 rental buildings` — older page, Table 4 (D2)
+- `Adding lots without a usable unit count` — older page, Table 4 (D4)
+- `Private owners only` — older page, Table 4 (O2)
+- `Private, not subsidized or nonprofit` — older page, Table 4 (O3)
+- `Private owners, lots added` — older page, Table 4 (O2-D4)
+- `Private, not subsidized or nonprofit, lots added` — T13f (O3-D4; written out in full, accepted by the coordinator 2026-11-22)
+- `1 to 3 units` — older page, Table 4 (O4a); also a size band
+- `4 to 6 units` — older page, Table 4 (O4b); also a size band
+- `7 to 49 units` — older page, Table 4 (O4c); also a size band
+- `50 or more units` — older page, Table 4 (O4d); also a size band
+- `2023` — older page, Table 4 (Y2023)
+- `2024` — older page, Table 4 (Y2024)
+- `Older address matching` — older page, Table 4 (Q1)
+- `Without old records still open` — older page, Table 4 (Q2)
+- `Without invalid or no-violation closures` — older page, Table 4 (Q3)
+- `2026 so far (part year)` — T13f (the run's Y2026p row; accepted by the coordinator 2026-11-22)
+
+Building bands:
+
+- `None` — T13f (no citation date)
+- `2 or 3` — T13f
+- `4 or more` — T13f
+- `Company` — T13f (the buildings file's band "company")
+- `Individual` — T13f (band "individual")
+- `Public` — T13f (band "public")
+- `Subsidized or nonprofit` — T13f (band "subsidized or nonprofit")
+- `Trust` — T13f (band "trust")
+
+Cell words:
+
+- `within` — run (class)
+- `above` — run (class)
+- `below` — run (class)
+- `fewer than 20 complaints` — older page, the district table's under-minimum words
+- `fewer than 5` — T13f (the brief's small-count rule: "show 1 to 4 as 'fewer than 5'")
+- `not shown` — T13f (a further cell withheld so a small count cannot be worked out)
+- `{n} buildings` — T13f (the count in the two rows that count buildings, not rental units)

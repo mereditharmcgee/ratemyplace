@@ -470,7 +470,7 @@ class Pages(unittest.TestCase):
             finally:
                 builtins.open = real_open
             reads = [p for p in opened if not p.startswith(os.path.join(os.path.abspath(tmp), "dist"))]
-            self.assertEqual(sorted(os.path.basename(p) for p in reads), ["districts.json", "prose-districts.md"])
+            self.assertEqual(sorted({os.path.basename(p) for p in reads}), ["districts.json", "prose-districts.md"])
 
     def test_approved_copy_word_for_word(self):
         t = " ".join(text_of(self.off["7/index.html"]).split())
@@ -633,6 +633,11 @@ class Pages(unittest.TestCase):
         self.assertGreaterEqual(min(sizes), 8)
         self.assertIn("table{font-size:8pt", css)
         self.assertIn("body{font-size:9pt", css)
+        self.assertIn(".preview{font-size:9pt", css)
+        self.assertIn(".eyebrow{margin:6px 0 0;font-size:9pt}", css)
+        running = [float(x) for x in re.findall(r"(?:body|\.preview|\.eyebrow|\.headline|\.label-line|\.context|h2|h3|"
+                                                r"\.main-only|\.methods h3[^{]*|\.methods dl)\{[^}]*font-size:([0-9.]+)pt", css)]
+        self.assertGreaterEqual(min(running), 9)
         for n in range(1, 10):
             p = self.on["%d/index.html" % n]
             self.assertIn('<section class="how-sec"', p)
@@ -645,6 +650,36 @@ class Pages(unittest.TestCase):
             sources = re.search(r'<ol aria-labelledby="data-sources">(.*?)</ol>', p).group(0)
             self.assertNotIn("no-print", sources)
             self.assertEqual(p.count('<p class="no-print">'), 4)
+
+    def test_every_visible_label_is_listed(self):
+        labels = bd.read_labels(os.path.join(FOLDER, bd.PROSE))
+        self.assertGreaterEqual(len(labels), 80)
+        for text, source in labels.items():
+            self.assertTrue(source.startswith(("older page", "run", "brief", "T13f")), text)
+        d = committed()
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston"):
+            short = dict(labels)
+            del short[gone]
+            with self.assertRaisesRegex(ValueError, "not listed in prose-districts.md"):
+                bd.render_all(d, blocks, True, short)
+        with self.assertRaisesRegex(ValueError, "not listed"):
+            bd.check_labels("<p>Made-up heading</p>", [], bd.label_patterns(labels))
+        bd.check_labels("<p>12.34</p><p>1,234</p><p>-0.73 to 53.05</p>", [], bd.label_patterns(labels))
+
+    def test_brand_tokens(self):
+        p = self.on["7/index.html"]
+        self.assertNotIn("#cbd5e1", p.lower())
+        self.assertIn("--line-2:#64748b;", p)
+        self.assertIn("h2{font:700 clamp(24px,4vw,28px)/1.2", p)
+        self.assertIn("caption{caption-side:top;font-size:13px;font-weight:500;", p)
+
+    def test_ward_print_link(self):
+        d = committed()
+        for n in range(1, 10):
+            p = self.on["%d/index.html" % n]
+            for wid, _, _, _ in bd.ward_rows(d, n):
+                self.assertEqual(p.count('<span class="pw pw-%s">#%s</span>' % (wid, wid)), 2)
 
     def test_how_to_file(self):
         p = self.on["how-to-use.html"]

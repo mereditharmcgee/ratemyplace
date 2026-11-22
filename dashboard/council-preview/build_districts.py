@@ -17,6 +17,7 @@ import hashlib
 import html
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -95,12 +96,57 @@ def read_prose(path):
     return blocks
 
 
+LABEL_LINE_RE = re.compile(r"^- `(.+)` — (.+)$")
+NUM = r"-?[0-9][0-9,]*(?:\.[0-9]+)?"
+SKIP_RE = re.compile(r"^(?:%s%%?(?: to %s)?|\d{4}-\d\d-\d\d|[0-9a-f]{40}|\W*)$" % (NUM, NUM))
+
+
+def read_labels(path):
+    """The "Labels" part of prose-districts.md: label text -> source."""
+    labels, on = {}, False
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            if line.startswith("## "):
+                on = line.strip() == "## Labels"
+                continue
+            m = LABEL_LINE_RE.match(line) if on else None
+            if m:
+                if m.group(1) in labels or not m.group(2).strip():
+                    raise ValueError("duplicate or unsourced label: " + m.group(1))
+                labels[m.group(1)] = m.group(2).strip()
+    if not labels:
+        raise ValueError("no labels listed")
+    return labels
+
+
+def label_patterns(labels):
+    return [re.compile("^" + re.escape(t).replace(re.escape("{n}"), NUM) + "$") for t in labels]
+
+
+def check_labels(page, outputs, patterns):
+    """Every visible string must be a number, a block's text, or a listed label. Refuse otherwise."""
+    body = re.sub(r"<style>.*?</style>|<script>.*?</script>", " ", page, flags=re.S)
+    outs = sorted(set(outputs), key=len, reverse=True)
+    for node in re.split(r"<[^>]+>", body):
+        rest = html.unescape(node).strip()
+        if not rest or SKIP_RE.match(rest) or any(p.match(rest) for p in patterns):
+            continue
+        while rest:  # one or more block texts in a row, or a piece of one (a bold title, say)
+            o = next((o for o in outs if rest.startswith(o)), None)
+            if o is None:
+                if len(rest) >= 30 and any(o.startswith(rest) or o.endswith(rest) for o in outs):
+                    break  # the bold title of why-counted, or the text after it
+                raise ValueError("a visible label is not listed in prose-districts.md: %r" % rest)
+            rest = rest[len(o):].strip()
+
+
 class Prose:
     """Hands out prose blocks, escaped, and records which were used."""
 
     def __init__(self, blocks):
         self.blocks = blocks
         self.used = set()
+        self.outputs = []
 
     def __call__(self, block_id, **fill):
         b = self.blocks[block_id]
@@ -112,6 +158,7 @@ class Prose:
             text = text.format(**fill)
         elif "{" in text:
             raise ValueError("unfilled value in prose block: " + block_id)
+        self.outputs.append(text)
         return html.escape(text, quote=False)
 
 
@@ -396,7 +443,7 @@ def building_tables(data, n, prose):
 # ---------------------------------------------------------------- page
 
 CSS = """
-:root{--ink:#0f172a;--ink-2:#334155;--ink-3:#475569;--line:#e2e8f0;--line-2:#cbd5e1;--paper:#f6f4ee;--surface:#ffffff;
+:root{--ink:#0f172a;--ink-2:#334155;--ink-3:#475569;--line:#e2e8f0;--line-2:#64748b;--paper:#f6f4ee;--surface:#ffffff;
 --teal:#0f766e;--teal-deep:#115e59;--warn:#92400e;--warn-wash:#fffbeb;--radius:6px;--radius-input:4px;
 --sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
 --display:"Instrument Serif",Georgia,"Times New Roman",serif}
@@ -425,7 +472,7 @@ ul.pick a[aria-current="page"]{background:var(--teal);border-color:var(--teal);c
 h1{font:400 clamp(40px,8vw,56px)/1.05 var(--display);margin:0 0 12px;letter-spacing:-0.01em}
 .headline{font-size:19px;line-height:1.5;margin:0 0 10px;max-width:68ch}
 .label-line{margin:0 0 16px;font-size:14px;color:var(--ink-3);font-weight:500}
-h2{font:700 clamp(22px,4vw,26px)/1.2 var(--sans);letter-spacing:-0.01em;margin:40px 0 10px;scroll-margin-top:12px}
+h2{font:700 clamp(24px,4vw,28px)/1.2 var(--sans);letter-spacing:-0.01em;margin:40px 0 10px;scroll-margin-top:12px}
 h3{font:600 18px/1.3 var(--sans);margin:24px 0 6px}
 p{margin:0 0 12px;max-width:70ch}
 .count-box{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:8px 0 8px}
@@ -437,7 +484,7 @@ p{margin:0 0 12px;max-width:70ch}
 .context{font-size:15px;color:var(--ink-2);margin:0 0 8px;max-width:75ch}
 .context:last-child{margin-bottom:0}
 .main-only{font-weight:600;color:var(--ink-2);border-left:3px solid var(--teal);padding-left:10px}
-caption{caption-side:top;font-size:14px;color:var(--ink-3);text-align:left;padding:0 0 8px;max-width:70ch}
+caption{caption-side:top;font-size:13px;font-weight:500;color:var(--ink-3);text-align:left;padding:0 0 8px;max-width:70ch}
 .cap-note{display:block;margin-top:2px}
 .table-scroll{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px 4px;background:var(--surface)}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -481,8 +528,8 @@ main{display:flex;flex-direction:column}
 header.site{border-bottom:1px solid var(--line-2)}
 .head-row{padding:0 0 3px;gap:2px 10px}
 .wordmark{font-size:10pt}
-.preview{font-size:8pt;padding:0 6px}
-.eyebrow{margin:6px 0 0;font-size:8pt}
+.preview{font-size:9pt;padding:0 6px}
+.eyebrow{margin:6px 0 0;font-size:9pt}
 h1{font-size:18pt;margin:0 0 1px}
 .headline{font-size:10pt;line-height:1.25;margin:0 0 2px;max-width:none}
 .label-line{font-size:9pt;margin:0 0 3px}
@@ -549,11 +596,16 @@ def head(title, script, robots=True):
     return "".join(out)
 
 
-def site_header(prose, link):
+def site_header(prose, link, anchors=""):
     return ('<a class="skip" href="#main">Skip to content</a>\n'
             '<header class="site"><div class="wrap head-row"><span class="wordmark">RateMyPlace</span>'
-            '<span class="print-only page-link">%s</span>'
-            '<p class="preview">%s</p></div></header>\n' % (e(link), prose("preview-line")))
+            '<span class="print-only page-link">%s%s</span>'
+            '<p class="preview">%s</p></div></header>\n' % (e(link), anchors, prose("preview-line")))
+
+
+def ward_anchors(data, n):
+    """Print only: the picked ward's #anchor after the page link, so the printed link opens that ward view."""
+    return "".join('<span class="pw pw-%s">#%s</span>' % (wid, wid) for wid, _, _, _ in ward_rows(data, n))
 
 
 def district_picker(current, prefix):
@@ -579,7 +631,7 @@ def ward_print_names(data, n):
     return spans, "<style>.pw{display:none}@media print{%s}</style>\n" % css
 
 
-def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED):
+def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None):
     prose = Prose(blocks)
     view = View(wider)
     pv = data["provenance"]
@@ -594,7 +646,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED):
 
     p = [head("%s: housing complaints | RateMyPlace" % name, script)]
     a = p.append
-    a(site_header(prose, link))
+    a(site_header(prose, link, ward_anchors(data, n)))
     a('<main id="main" class="wrap">\n')
     # 1. pickers
     a(district_picker(n, "../"))
@@ -656,7 +708,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED):
     a('<div class="print-block"><h3 id="data-sources">Data sources</h3><ol aria-labelledby="data-sources">%s</ol></div>\n'
       % "".join("<li>%s</li>" % prose(k) for k in SOURCES))
     a('<p class="no-print">Analysis engine commit <code>%s</code></p>\n' % e(pv["engine_commit"]))
-    a('<p>Page link: <span class="page-link">%s</span></p>\n' % e(link))
+    a('<p>Page link: <span class="page-link">%s%s</span></p>\n' % (e(link), ward_anchors(data, n)))
     a("</section>\n</div>\n")
     # 8. print
     a('<p class="actions" id="actions" hidden><button type="button" class="btn" id="print-button">Print</button></p>\n')
@@ -671,10 +723,10 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED):
         used -= set(WIDER_ONLY_BLOCKS)
     if used != expected:
         raise ValueError("prose blocks used and expected differ: %s" % ", ".join(sorted(used ^ expected)))
-    return "".join(p)
+    return checked("".join(p), prose, labels)
 
 
-def render_index(data, blocks):
+def render_index(data, blocks, labels=None):
     prose = Prose(blocks)
     p = [head("Council districts | RateMyPlace", None)]
     a = p.append
@@ -682,10 +734,10 @@ def render_index(data, blocks):
     a('<main id="main" class="wrap">\n<p class="eyebrow">Housing complaints</p>\n<h1>Council districts</h1>\n')
     a(district_picker(None, ""))
     a("</main>\n</body>\n</html>\n")
-    return "".join(p)
+    return checked("".join(p), prose, labels)
 
 
-def render_how_to(blocks):
+def render_how_to(blocks, labels=None):
     """The owner's "How to use this page" text on its own, to attach: one printed page."""
     prose = Prose(blocks)
     link = "%s/districts" % SITE
@@ -697,14 +749,23 @@ def render_how_to(blocks):
     a('<p>Page link: <span class="page-link">%s</span></p>\n</main>\n</body>\n</html>\n' % e(link))
     if prose.used != {"preview-line"} | {"how-%d" % i for i in range(1, 6)}:
         raise ValueError("the how-to file holds other text")
-    return "".join(p)
+    return checked("".join(p), prose, labels)
 
 
-def render_all(data, blocks, wider=WIDER_COUNT_ENABLED):
+def checked(page, prose, labels):
+    """The page, after checking that every visible label is listed (labels: text -> source;
+    None reads the list in this folder's prose-districts.md)."""
+    if labels is None:
+        labels = read_labels(os.path.join(HERE, PROSE))
+    check_labels(page, prose.outputs, label_patterns(labels))
+    return page
+
+
+def render_all(data, blocks, wider=WIDER_COUNT_ENABLED, labels=None):
     """path relative to dist/districts -> page text."""
-    pages = {"index.html": render_index(data, blocks), "how-to-use.html": render_how_to(blocks)}
+    pages = {"index.html": render_index(data, blocks, labels), "how-to-use.html": render_how_to(blocks, labels)}
     for n in DISTRICTS:
-        pages["%d/index.html" % n] = render_district(data, blocks, n, wider)
+        pages["%d/index.html" % n] = render_district(data, blocks, n, wider, labels)
     return pages
 
 
@@ -712,7 +773,7 @@ def main(root=HERE, wider=WIDER_COUNT_ENABLED):
     with open(os.path.join(root, DATA), encoding="utf-8") as f:
         data = json.load(f)
     blocks = read_prose(os.path.join(root, PROSE))
-    pages = render_all(data, blocks, wider)
+    pages = render_all(data, blocks, wider, read_labels(os.path.join(root, PROSE)))
     out_dir = os.path.join(root, OUT_DIR)
     for rel, text in pages.items():
         path = os.path.join(out_dir, *rel.split("/"))
