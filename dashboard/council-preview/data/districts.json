@@ -2512,7 +2512,7 @@
       },
       {
         "label": "O3-D4",
-        "name": "Same, lots added",
+        "name": "Private, not subsidized or nonprofit, lots added",
         "spec": "P1.C1.D4.O3.G1.Y2025.Q0",
         "choices_changed": 2,
         "part_year": false,
@@ -3666,7 +3666,7 @@
       },
       {
         "label": "Y2026p (descriptive)",
-        "name": null,
+        "name": "2026 so far (part year)",
         "spec": "P1.C1.D1.O1.G1.Y2026p.Q0",
         "choices_changed": 1,
         "part_year": true,

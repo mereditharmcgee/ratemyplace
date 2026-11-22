@@ -55,6 +55,10 @@ HIDDEN_CLASS = "suppressed"  # the run's class on a row under the minimum; never
 # The run's label -> the plain-language name used on the existing preview page (its District 7
 # table, export_counts.VARIANTS). A label with no existing name keeps the run's own label.
 EXISTING_NAMES = dict(ec.VARIANTS)
+# Names written out in full where the existing name pointed at the row above it in that page's
+# order, and the part-year row's name (both accepted by the coordinator, 2026-11-22).
+EXISTING_NAMES.update({"O3-D4": "Private, not subsidized or nonprofit, lots added",
+                       "Y2026p (descriptive)": "2026 so far (part year)"})
 ONE_CHANGE_LABELS = (
     "D3", "BASE", "P2", "P3", "P4", "P5", "C2", "C3", "D2", "D4", "O2", "O3", "O2-D4", "O3-D4",
     "O4a", "O4b", "O4c", "O4d", "Y2023", "Y2024", "Q1", "Q2", "Q3", "Y2026p (descriptive)",
