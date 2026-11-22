@@ -1,0 +1,4688 @@
+{
+  "provenance": {
+    "engine_commit": "447a56079f5d6e2cf6f3cf670007ccbff391094b",
+    "snapshot_date": "2026-11-17",
+    "run_date": "2026-11-18",
+    "snapshot_manifest_sha256": "88da0cf92decafc72c2dada1f137f7cc1a23556a6cb0a584229f54d0a55d7b46",
+    "ward_layer_manifest_sha256": "bccb43e89e5775952f0f97a61bddddab8745d8d5b0545975d9ecd50f0068263a",
+    "buildings_code_commit": "f043b4d6635bf93c68a83e3e9e9ddad81de6d266",
+    "input_files_sha256": {
+      "descriptive.json": "e005794b5ca47cfecd7a2bb36bd5e375fc23f35ca2a52586e992c814837a790e",
+      "district_buildings_by_band.json": "f47cd66cb26e7dce1b3dfc834e01f31a2478bdd7a1350b58386285fa05f5c259",
+      "results.csv": "c154904cc21be85d01b756982675fe63de8f465947ec2bd5aa3223160795e3a5",
+      "run_info.json": "422e83ba073b2f93a287cb8faa1620ccd8025672a97ccba17ddc8d3c24590ae5",
+      "verdicts.json": "b8fdc3a6a267b8a02c8828bac3d0e9f9f98fb32eaa8ad08248e64812c0f1d3dd"
+    }
+  },
+  "counts": [
+    {
+      "count": "main",
+      "spec": "P1.C1.D1.O1.G1.Y2025.Q0",
+      "boston": {
+        "complaints": 3290,
+        "rental_units": 125776,
+        "rate": 26.157613535173642
+      },
+      "districts": [
+        {
+          "district": 1,
+          "complaints": 284,
+          "rental_units": 17291,
+          "rate": 16.42472962813024,
+          "lower_95": 9.218019095812286,
+          "upper_95": 43.097207974534996,
+          "class_95": "within",
+          "lower_99_8": -0.5481756574929817,
+          "upper_99_8": 52.86340272784027,
+          "class_99_8": "within"
+        },
+        {
+          "district": 2,
+          "complaints": 239,
+          "rental_units": 14902,
+          "rate": 16.03811568916924,
+          "lower_95": 9.190541631720711,
+          "upper_95": 43.12468543862658,
+          "class_95": "within",
+          "lower_99_8": -0.5914947207802113,
+          "upper_99_8": 52.906721791127495,
+          "class_99_8": "within"
+        },
+        {
+          "district": 3,
+          "complaints": 419,
+          "rental_units": 13891,
+          "rate": 30.163415160895543,
+          "lower_95": 9.176085187843158,
+          "upper_95": 43.13914188250413,
+          "class_95": "within",
+          "lower_99_8": -0.6142857470973727,
+          "upper_99_8": 52.92951281744465,
+          "class_99_8": "within"
+        },
+        {
+          "district": 4,
+          "complaints": 553,
+          "rental_units": 13304,
+          "rate": 41.56644618159952,
+          "lower_95": 9.166689994471014,
+          "upper_95": 43.14853707587626,
+          "class_95": "within",
+          "lower_99_8": -0.629097557056521,
+          "upper_99_8": 52.9443246274038,
+          "class_99_8": "within"
+        },
+        {
+          "district": 5,
+          "complaints": 324,
+          "rental_units": 10943,
+          "rate": 29.607968564379053,
+          "lower_95": 9.118801736180508,
+          "upper_95": 43.196425334166776,
+          "class_95": "within",
+          "lower_99_8": -0.7045948622185945,
+          "upper_99_8": 53.01982193256588,
+          "class_99_8": "within"
+        },
+        {
+          "district": 6,
+          "complaints": 278,
+          "rental_units": 10984,
+          "rate": 25.309541150764748,
+          "lower_95": 9.119807603533339,
+          "upper_95": 43.195419466813945,
+          "class_95": "within",
+          "lower_99_8": -0.7030090815449974,
+          "upper_99_8": 53.01823615189228,
+          "class_99_8": "within"
+        },
+        {
+          "district": 7,
+          "complaints": 336,
+          "rental_units": 10262,
+          "rate": 32.74215552523874,
+          "lower_95": 9.100928962883167,
+          "upper_95": 43.21429810746412,
+          "class_95": "within",
+          "lower_99_8": -0.7327718364475642,
+          "upper_99_8": 53.047998906794845,
+          "class_99_8": "within"
+        },
+        {
+          "district": 8,
+          "complaints": 292,
+          "rental_units": 15453,
+          "rate": 18.8960072477836,
+          "lower_95": 9.197628564445624,
+          "upper_95": 43.11759850590166,
+          "class_95": "within",
+          "lower_99_8": -0.580321954392466,
+          "upper_99_8": 52.89554902473975,
+          "class_99_8": "within"
+        },
+        {
+          "district": 9,
+          "complaints": 565,
+          "rental_units": 18382,
+          "rate": 30.736590142530737,
+          "lower_95": 9.22820312659891,
+          "upper_95": 43.08702394374837,
+          "class_95": "within",
+          "lower_99_8": -0.5321202212018317,
+          "upper_99_8": 52.84734729154911,
+          "class_99_8": "within"
+        }
+      ],
+      "wards": [
+        {
+          "ward": 1,
+          "complaints": 178,
+          "rental_units": 9789,
+          "rate": 18.18367555419348,
+          "pieces": [],
+          "district": 1,
+          "split": false
+        },
+        {
+          "ward": 2,
+          "complaints": 34,
+          "rental_units": 2427,
+          "rate": 14.009064688916357,
+          "pieces": [],
+          "district": 1,
+          "split": false
+        },
+        {
+          "ward": 3,
+          "complaints": 108,
+          "rental_units": 9419,
+          "rate": 11.466185369996815,
+          "pieces": [
+            {
+              "district": 1,
+              "complaints": 72,
+              "rental_units": 5075,
+              "rate": 14.187192118226601
+            },
+            {
+              "district": 2,
+              "complaints": 15,
+              "rental_units": 2285
+            },
+            {
+              "district": 3,
+              "complaints": 6,
+              "rental_units": 642
+            },
+            {
+              "district": 8,
+              "complaints": 15,
+              "rental_units": 1417
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 4,
+          "complaints": 75,
+          "rental_units": 4920,
+          "rate": 15.24390243902439,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 16,
+              "rental_units": 1521
+            },
+            {
+              "district": 7,
+              "complaints": 50,
+              "rental_units": 2528,
+              "rate": 19.77848101265823
+            },
+            {
+              "district": 8,
+              "complaints": 9,
+              "rental_units": 871
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 5,
+          "complaints": 182,
+          "rental_units": 11448,
+          "rate": 15.897973445143256,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 19,
+              "rental_units": 1235
+            },
+            {
+              "district": 8,
+              "complaints": 163,
+              "rental_units": 10213,
+              "rate": 15.960050915499853
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 6,
+          "complaints": 96,
+          "rental_units": 5995,
+          "rate": 16.013344453711426,
+          "pieces": [],
+          "district": 2,
+          "split": false
+        },
+        {
+          "ward": 7,
+          "complaints": 123,
+          "rental_units": 4993,
+          "rate": 24.634488283597037,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 82,
+              "rental_units": 3429,
+              "rate": 23.913677456984544
+            },
+            {
+              "district": 3,
+              "complaints": 41,
+              "rental_units": 1564,
+              "rate": 26.214833759590793
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 8,
+          "complaints": 67,
+          "rental_units": 1973,
+          "rate": 33.95843892549417,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 5,
+              "rental_units": 161
+            },
+            {
+              "district": 3,
+              "complaints": 25,
+              "rental_units": 643,
+              "rate": 38.88024883359253
+            },
+            {
+              "district": 7,
+              "complaints": 37,
+              "rental_units": 1169,
+              "rate": 31.65098374679213
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 9,
+          "complaints": 61,
+          "rental_units": 1952,
+          "rate": 31.25,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 6,
+              "rental_units": 276
+            },
+            {
+              "district": 7,
+              "complaints": 55,
+              "rental_units": 1676,
+              "rate": 32.81622911694511
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 10,
+          "complaints": 156,
+          "rental_units": 3767,
+          "rate": 41.41226440138041,
+          "pieces": [
+            {
+              "district": 6,
+              "complaints": 76,
+              "rental_units": 1837,
+              "rate": 41.37180185084377
+            },
+            {
+              "district": 8,
+              "complaints": 80,
+              "rental_units": 1930,
+              "rate": 41.45077720207254
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 11,
+          "complaints": 106,
+          "rental_units": 3501,
+          "rate": 30.27706369608683,
+          "pieces": [
+            {
+              "district": 6,
+              "complaints": 68,
+              "rental_units": 2641,
+              "rate": 25.74782279439606
+            },
+            {
+              "district": 7,
+              "complaints": 38,
+              "rental_units": 860,
+              "rate": 44.18604651162791
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 12,
+          "complaints": 120,
+          "rental_units": 3042,
+          "rate": 39.447731755424066,
+          "pieces": [],
+          "district": 7,
+          "split": false
+        },
+        {
+          "ward": 13,
+          "complaints": 115,
+          "rental_units": 3915,
+          "rate": 29.374201787994892,
+          "pieces": [
+            {
+              "district": 3,
+              "complaints": 79,
+              "rental_units": 2928,
+              "rate": 26.98087431693989
+            },
+            {
+              "district": 7,
+              "complaints": 36,
+              "rental_units": 987,
+              "rate": 36.474164133738604
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 14,
+          "complaints": 310,
+          "rental_units": 6408,
+          "rate": 48.37702871410737,
+          "pieces": [
+            {
+              "district": 4,
+              "complaints": 264,
+              "rental_units": 5879,
+              "rate": 44.9055961898282
+            },
+            {
+              "district": 5,
+              "complaints": 46,
+              "rental_units": 529,
+              "rate": 86.95652173913044
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 15,
+          "complaints": 144,
+          "rental_units": 4228,
+          "rate": 34.058656575212865,
+          "pieces": [
+            {
+              "district": 3,
+              "complaints": 76,
+              "rental_units": 2697,
+              "rate": 28.17945865776789
+            },
+            {
+              "district": 4,
+              "complaints": 68,
+              "rental_units": 1531,
+              "rate": 44.41541476159373
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 16,
+          "complaints": 184,
+          "rental_units": 5143,
+          "rate": 35.776783978222824,
+          "pieces": [],
+          "district": 3,
+          "split": false
+        },
+        {
+          "ward": 17,
+          "complaints": 207,
+          "rental_units": 5151,
+          "rate": 40.1863715783343,
+          "pieces": [
+            {
+              "district": 3,
+              "complaints": 8,
+              "rental_units": 274
+            },
+            {
+              "district": 4,
+              "complaints": 199,
+              "rental_units": 4877,
+              "rate": 40.803772811154396
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 18,
+          "complaints": 254,
+          "rental_units": 8331,
+          "rate": 30.488536790301286,
+          "pieces": [
+            {
+              "district": 4,
+              "complaints": 17,
+              "rental_units": 811
+            },
+            {
+              "district": 5,
+              "complaints": 237,
+              "rental_units": 7520,
+              "rate": 31.51595744680851
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 19,
+          "complaints": 97,
+          "rental_units": 4148,
+          "rate": 23.3847637415622,
+          "pieces": [
+            {
+              "district": 4,
+              "complaints": 5,
+              "rental_units": 206
+            },
+            {
+              "district": 5,
+              "complaints": 21,
+              "rental_units": 1115,
+              "rate": 18.83408071748879
+            },
+            {
+              "district": 6,
+              "complaints": 71,
+              "rental_units": 2827,
+              "rate": 25.11496285815352
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 20,
+          "complaints": 83,
+          "rental_units": 5458,
+          "rate": 15.207035544155369,
+          "pieces": [
+            {
+              "district": 5,
+              "complaints": 20,
+              "rental_units": 1779,
+              "rate": 11.242270938729623
+            },
+            {
+              "district": 6,
+              "complaints": 63,
+              "rental_units": 3679,
+              "rate": 17.1242185376461
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 21,
+          "complaints": 349,
+          "rental_units": 11603,
+          "rate": 30.078427992760492,
+          "pieces": [
+            {
+              "district": 8,
+              "complaints": 25,
+              "rental_units": 1022,
+              "rate": 24.461839530332682
+            },
+            {
+              "district": 9,
+              "complaints": 324,
+              "rental_units": 10581,
+              "rate": 30.620924298270484
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 22,
+          "complaints": 241,
+          "rental_units": 7801,
+          "rate": 30.893475195487756,
+          "pieces": [],
+          "district": 9,
+          "split": false
+        }
+      ]
+    },
+    {
+      "count": "wider",
+      "spec": "P1.C1.D4.O1.G1.Y2025.Q0",
+      "boston": {
+        "complaints": 5261,
+        "rental_units": 183233,
+        "rate": 28.712076973034332
+      },
+      "districts": [
+        {
+          "district": 1,
+          "complaints": 488,
+          "rental_units": 24341,
+          "rate": 20.048477876833328,
+          "lower_95": 9.096651019142318,
+          "upper_95": 48.32750292692635,
+          "class_95": "within",
+          "lower_99_8": -2.212242515499511,
+          "upper_99_8": 59.63639646156818,
+          "class_99_8": "within"
+        },
+        {
+          "district": 2,
+          "complaints": 449,
+          "rental_units": 24652,
+          "rate": 18.213532370598735,
+          "lower_95": 9.098108272146508,
+          "upper_95": 48.32604567392216,
+          "class_95": "within",
+          "lower_99_8": -2.2099451115286177,
+          "upper_99_8": 59.63409905759728,
+          "class_99_8": "within"
+        },
+        {
+          "district": 3,
+          "complaints": 521,
+          "rental_units": 18802,
+          "rate": 27.70981810445697,
+          "lower_95": 9.062652366698387,
+          "upper_95": 48.36150157937028,
+          "class_95": "within",
+          "lower_99_8": -2.265842431852436,
+          "upper_99_8": 59.689996377921105,
+          "class_99_8": "within"
+        },
+        {
+          "district": 4,
+          "complaints": 795,
+          "rental_units": 17239,
+          "rate": 46.11636405824004,
+          "lower_95": 9.049122600665923,
+          "upper_95": 48.375031345402746,
+          "class_95": "within",
+          "lower_99_8": -2.287172522179127,
+          "upper_99_8": 59.7113264682478,
+          "class_99_8": "within"
+        },
+        {
+          "district": 5,
+          "complaints": 501,
+          "rental_units": 13417,
+          "rate": 37.34068718789595,
+          "lower_95": 9.002830141752128,
+          "upper_95": 48.421323804316536,
+          "class_95": "within",
+          "lower_99_8": -2.3601540007728157,
+          "upper_99_8": 59.78430794684148,
+          "class_99_8": "within"
+        },
+        {
+          "district": 6,
+          "complaints": 542,
+          "rental_units": 14824,
+          "rate": 36.56233135456017,
+          "lower_95": 9.022634841073643,
+          "upper_95": 48.401519104995025,
+          "class_95": "within",
+          "lower_99_8": -2.328931286026143,
+          "upper_99_8": 59.75308523209481,
+          "class_99_8": "within"
+        },
+        {
+          "district": 7,
+          "complaints": 772,
+          "rental_units": 19975,
+          "rate": 38.64831038798498,
+          "lower_95": 9.07142037599681,
+          "upper_95": 48.35273357007186,
+          "class_95": "within",
+          "lower_99_8": -2.252019396785026,
+          "upper_99_8": 59.67617334285369,
+          "class_99_8": "within"
+        },
+        {
+          "district": 8,
+          "complaints": 459,
+          "rental_units": 24638,
+          "rate": 18.629758909002355,
+          "lower_95": 9.098043460808572,
+          "upper_95": 48.326110485260095,
+          "class_95": "within",
+          "lower_99_8": -2.2100472885868903,
+          "upper_99_8": 59.634201234655556,
+          "class_99_8": "within"
+        },
+        {
+          "district": 9,
+          "complaints": 733,
+          "rental_units": 24638,
+          "rate": 29.75079146034581,
+          "lower_95": 9.098043460808572,
+          "upper_95": 48.326110485260095,
+          "class_95": "within",
+          "lower_99_8": -2.2100472885868903,
+          "upper_99_8": 59.634201234655556,
+          "class_99_8": "within"
+        }
+      ],
+      "wards": [
+        {
+          "ward": 1,
+          "complaints": 245,
+          "rental_units": 12354,
+          "rate": 19.83163347903513,
+          "pieces": [],
+          "district": 1,
+          "split": false
+        },
+        {
+          "ward": 2,
+          "complaints": 105,
+          "rental_units": 4438,
+          "rate": 23.65930599369085,
+          "pieces": [],
+          "district": 1,
+          "split": false
+        },
+        {
+          "ward": 3,
+          "complaints": 213,
+          "rental_units": 17502,
+          "rate": 12.170037709976002,
+          "pieces": [
+            {
+              "district": 1,
+              "complaints": 138,
+              "rental_units": 7549,
+              "rate": 18.280566962511593
+            },
+            {
+              "district": 2,
+              "complaints": 37,
+              "rental_units": 4693,
+              "rate": 7.884082676326444
+            },
+            {
+              "district": 3,
+              "complaints": 10,
+              "rental_units": 1854
+            },
+            {
+              "district": 8,
+              "complaints": 28,
+              "rental_units": 3406,
+              "rate": 8.220786846741046
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 4,
+          "complaints": 160,
+          "rental_units": 10249,
+          "rate": 15.611279149185286,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 34,
+              "rental_units": 2437,
+              "rate": 13.951579811243333
+            },
+            {
+              "district": 7,
+              "complaints": 95,
+              "rental_units": 5398,
+              "rate": 17.599110781771028
+            },
+            {
+              "district": 8,
+              "complaints": 31,
+              "rental_units": 2414,
+              "rate": 12.84175642087821
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 5,
+          "complaints": 266,
+          "rental_units": 16704,
+          "rate": 15.92432950191571,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 37,
+              "rental_units": 2766,
+              "rate": 13.376717281272596
+            },
+            {
+              "district": 8,
+              "complaints": 229,
+              "rental_units": 13938,
+              "rate": 16.429903859951214
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 6,
+          "complaints": 135,
+          "rental_units": 8245,
+          "rate": 16.373559733171618,
+          "pieces": [],
+          "district": 2,
+          "split": false
+        },
+        {
+          "ward": 7,
+          "complaints": 214,
+          "rental_units": 6916,
+          "rate": 30.942741469057257,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 162,
+              "rental_units": 5085,
+              "rate": 31.858407079646017
+            },
+            {
+              "district": 3,
+              "complaints": 52,
+              "rental_units": 1831,
+              "rate": 28.399781540141998
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 8,
+          "complaints": 143,
+          "rental_units": 3603,
+          "rate": 39.68914793227866,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 26,
+              "rental_units": 773,
+              "rate": 33.63518758085382
+            },
+            {
+              "district": 3,
+              "complaints": 28,
+              "rental_units": 828,
+              "rate": 33.81642512077295
+            },
+            {
+              "district": 7,
+              "complaints": 89,
+              "rental_units": 2002,
+              "rate": 44.455544455544455
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 9,
+          "complaints": 199,
+          "rental_units": 5509,
+          "rate": 36.122708295516425,
+          "pieces": [
+            {
+              "district": 2,
+              "complaints": 18,
+              "rental_units": 653
+            },
+            {
+              "district": 7,
+              "complaints": 181,
+              "rental_units": 4856,
+              "rate": 37.27347611202636
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 10,
+          "complaints": 298,
+          "rental_units": 6140,
+          "rate": 48.534201954397396,
+          "pieces": [
+            {
+              "district": 6,
+              "complaints": 156,
+              "rental_units": 2998,
+              "rate": 52.03468979319546
+            },
+            {
+              "district": 8,
+              "complaints": 142,
+              "rental_units": 3142,
+              "rate": 45.19414385741566
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 11,
+          "complaints": 272,
+          "rental_units": 5321,
+          "rate": 51.11821086261981,
+          "pieces": [
+            {
+              "district": 6,
+              "complaints": 205,
+              "rental_units": 4185,
+              "rate": 48.98446833930705
+            },
+            {
+              "district": 7,
+              "complaints": 67,
+              "rental_units": 1136,
+              "rate": 58.978873239436616
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 12,
+          "complaints": 266,
+          "rental_units": 5257,
+          "rate": 50.59920106524634,
+          "pieces": [],
+          "district": 7,
+          "split": false
+        },
+        {
+          "ward": 13,
+          "complaints": 176,
+          "rental_units": 5621,
+          "rate": 31.31115459882583,
+          "pieces": [
+            {
+              "district": 3,
+              "complaints": 102,
+              "rental_units": 4295,
+              "rate": 23.748544819557626
+            },
+            {
+              "district": 7,
+              "complaints": 74,
+              "rental_units": 1326,
+              "rate": 55.80693815987934
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 14,
+          "complaints": 464,
+          "rental_units": 8918,
+          "rate": 52.02960305001121,
+          "pieces": [
+            {
+              "district": 4,
+              "complaints": 417,
+              "rental_units": 8353,
+              "rate": 49.922183646594036
+            },
+            {
+              "district": 5,
+              "complaints": 47,
+              "rental_units": 565,
+              "rate": 83.1858407079646
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 15,
+          "complaints": 170,
+          "rental_units": 5168,
+          "rate": 32.89473684210526,
+          "pieces": [
+            {
+              "district": 3,
+              "complaints": 97,
+              "rental_units": 3325,
+              "rate": 29.172932330827066
+            },
+            {
+              "district": 4,
+              "complaints": 73,
+              "rental_units": 1843,
+              "rate": 39.6093326098752
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 16,
+          "complaints": 214,
+          "rental_units": 5886,
+          "rate": 36.357458375807,
+          "pieces": [],
+          "district": 3,
+          "split": false
+        },
+        {
+          "ward": 17,
+          "complaints": 273,
+          "rental_units": 6238,
+          "rate": 43.764026931708884,
+          "pieces": [
+            {
+              "district": 3,
+              "complaints": 18,
+              "rental_units": 783
+            },
+            {
+              "district": 4,
+              "complaints": 255,
+              "rental_units": 5455,
+              "rate": 46.74610449129239
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 18,
+          "complaints": 454,
+          "rental_units": 11063,
+          "rate": 41.03769321160625,
+          "pieces": [
+            {
+              "district": 4,
+              "complaints": 45,
+              "rental_units": 1292,
+              "rate": 34.8297213622291
+            },
+            {
+              "district": 5,
+              "complaints": 409,
+              "rental_units": 9771,
+              "rate": 41.85856104799918
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 19,
+          "complaints": 127,
+          "rental_units": 4884,
+          "rate": 26.003276003276003,
+          "pieces": [
+            {
+              "district": 4,
+              "complaints": 5,
+              "rental_units": 296
+            },
+            {
+              "district": 5,
+              "complaints": 25,
+              "rental_units": 1230,
+              "rate": 20.32520325203252
+            },
+            {
+              "district": 6,
+              "complaints": 97,
+              "rental_units": 3358,
+              "rate": 28.886241810601547
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 20,
+          "complaints": 104,
+          "rental_units": 6134,
+          "rate": 16.9546788392566,
+          "pieces": [
+            {
+              "district": 5,
+              "complaints": 20,
+              "rental_units": 1851,
+              "rate": 10.804970286331713
+            },
+            {
+              "district": 6,
+              "complaints": 84,
+              "rental_units": 4283,
+              "rate": 19.612421200093394
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 21,
+          "complaints": 483,
+          "rental_units": 17071,
+          "rate": 28.293597328803234,
+          "pieces": [
+            {
+              "district": 8,
+              "complaints": 29,
+              "rental_units": 1738,
+              "rate": 16.68584579976985
+            },
+            {
+              "district": 9,
+              "complaints": 454,
+              "rental_units": 15333,
+              "rate": 29.609339333463772
+            }
+          ],
+          "split": true
+        },
+        {
+          "ward": 22,
+          "complaints": 279,
+          "rental_units": 9305,
+          "rate": 29.98387963460505,
+          "pieces": [],
+          "district": 9,
+          "split": false
+        }
+      ]
+    }
+  ],
+  "one_change": {
+    "not_run": [
+      "D3"
+    ],
+    "rows": [
+      {
+        "label": "BASE",
+        "name": "Baseline",
+        "spec": "P1.C1.D1.O1.G1.Y2025.Q0",
+        "choices_changed": 0,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 26.157613535173642,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 284,
+            "rental_units": 17291,
+            "rate": 16.42472962813024,
+            "lower_95": 9.218019095812286,
+            "upper_95": 43.097207974534996,
+            "class_95": "within",
+            "lower_99_8": -0.5481756574929817,
+            "upper_99_8": 52.86340272784027,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 239,
+            "rental_units": 14902,
+            "rate": 16.03811568916924,
+            "lower_95": 9.190541631720711,
+            "upper_95": 43.12468543862658,
+            "class_95": "within",
+            "lower_99_8": -0.5914947207802113,
+            "upper_99_8": 52.906721791127495,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 419,
+            "rental_units": 13891,
+            "rate": 30.163415160895543,
+            "lower_95": 9.176085187843158,
+            "upper_95": 43.13914188250413,
+            "class_95": "within",
+            "lower_99_8": -0.6142857470973727,
+            "upper_99_8": 52.92951281744465,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 553,
+            "rental_units": 13304,
+            "rate": 41.56644618159952,
+            "lower_95": 9.166689994471014,
+            "upper_95": 43.14853707587626,
+            "class_95": "within",
+            "lower_99_8": -0.629097557056521,
+            "upper_99_8": 52.9443246274038,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 324,
+            "rental_units": 10943,
+            "rate": 29.607968564379053,
+            "lower_95": 9.118801736180508,
+            "upper_95": 43.196425334166776,
+            "class_95": "within",
+            "lower_99_8": -0.7045948622185945,
+            "upper_99_8": 53.01982193256588,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 278,
+            "rental_units": 10984,
+            "rate": 25.309541150764748,
+            "lower_95": 9.119807603533339,
+            "upper_95": 43.195419466813945,
+            "class_95": "within",
+            "lower_99_8": -0.7030090815449974,
+            "upper_99_8": 53.01823615189228,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 336,
+            "rental_units": 10262,
+            "rate": 32.74215552523874,
+            "lower_95": 9.100928962883167,
+            "upper_95": 43.21429810746412,
+            "class_95": "within",
+            "lower_99_8": -0.7327718364475642,
+            "upper_99_8": 53.047998906794845,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 292,
+            "rental_units": 15453,
+            "rate": 18.8960072477836,
+            "lower_95": 9.197628564445624,
+            "upper_95": 43.11759850590166,
+            "class_95": "within",
+            "lower_99_8": -0.580321954392466,
+            "upper_99_8": 52.89554902473975,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 565,
+            "rental_units": 18382,
+            "rate": 30.736590142530737,
+            "lower_95": 9.22820312659891,
+            "upper_95": 43.08702394374837,
+            "class_95": "within",
+            "lower_99_8": -0.5321202212018317,
+            "upper_99_8": 52.84734729154911,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "P2",
+        "name": "Emergencies only",
+        "spec": "P2.C1.D1.O1.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 4.587520671670271,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 31,
+            "rental_units": 17291,
+            "rate": 1.792840205887456,
+            "lower_95": -0.2915587297499488,
+            "upper_95": 9.46660007309049,
+            "class_95": "within",
+            "lower_99_8": -3.1044973642422184,
+            "upper_99_8": 12.27953870758276,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 19,
+            "rental_units": 14902,
+            "hidden": true
+          },
+          {
+            "district": 3,
+            "complaints": 62,
+            "rental_units": 13891,
+            "rate": 4.463321575120582,
+            "lower_95": -0.317057206729106,
+            "upper_95": 9.492098550069647,
+            "class_95": "within",
+            "lower_99_8": -3.1446964937654815,
+            "upper_99_8": 12.319737837106024,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 110,
+            "rental_units": 13304,
+            "rate": 8.268190018039688,
+            "lower_95": -0.3227605362159875,
+            "upper_95": 9.497801879556528,
+            "class_95": "within",
+            "lower_99_8": -3.1536879672932687,
+            "upper_99_8": 12.328729310633811,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 78,
+            "rental_units": 10943,
+            "rate": 7.12784428401718,
+            "lower_95": -0.3517773585234984,
+            "upper_95": 9.526818701864041,
+            "class_95": "within",
+            "lower_99_8": -3.1994338759311303,
+            "upper_99_8": 12.374475219271673,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 46,
+            "rental_units": 10984,
+            "rate": 4.187909686817188,
+            "lower_95": -0.3511687911878347,
+            "upper_95": 9.526210134528377,
+            "class_95": "within",
+            "lower_99_8": -3.198474450896844,
+            "upper_99_8": 12.373515794237386,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 74,
+            "rental_units": 10262,
+            "rate": 7.211069966868057,
+            "lower_95": -0.36258420068689506,
+            "upper_95": 9.537625544027437,
+            "class_95": "within",
+            "lower_99_8": -3.2164711934234234,
+            "upper_99_8": 12.391512536763965,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 47,
+            "rental_units": 15453,
+            "rate": 3.0414806186501004,
+            "lower_95": -0.30396619404171255,
+            "upper_95": 9.479007537382254,
+            "class_95": "within",
+            "lower_99_8": -3.124058111518519,
+            "upper_99_8": 12.29909945485906,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 110,
+            "rental_units": 18382,
+            "rate": 5.984114895005984,
+            "lower_95": -0.28535560755957917,
+            "upper_95": 9.460396950900122,
+            "class_95": "within",
+            "lower_99_8": -3.0947179522176045,
+            "upper_99_8": 12.269759295558146,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "P3",
+        "name": "Without general living conditions",
+        "spec": "P3.C1.D1.O1.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 17.737883220964253,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 196,
+            "rental_units": 17291,
+            "rate": 11.335376785611011,
+            "lower_95": 8.063469171792569,
+            "upper_95": 27.412297270135937,
+            "class_95": "within",
+            "lower_99_8": 2.4858733169129765,
+            "upper_99_8": 32.989893125015534,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 184,
+            "rental_units": 14902,
+            "rate": 12.347335928063346,
+            "lower_95": 8.03087201636076,
+            "upper_95": 27.444894425567746,
+            "class_95": "within",
+            "lower_99_8": 2.4344829035026234,
+            "upper_99_8": 33.04128353842589,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 295,
+            "rental_units": 13891,
+            "rate": 21.23677201065438,
+            "lower_95": 8.013744731468387,
+            "upper_95": 27.462021710460117,
+            "class_95": "within",
+            "lower_99_8": 2.40748121456516,
+            "upper_99_8": 33.06828522736335,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 317,
+            "rental_units": 13304,
+            "rate": 23.82742032471437,
+            "lower_95": 8.002622117831239,
+            "upper_95": 27.47314432409727,
+            "class_95": "within",
+            "lower_99_8": 2.3899460736780225,
+            "upper_99_8": 33.08582036825049,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 199,
+            "rental_units": 10943,
+            "rate": 18.185141186146396,
+            "lower_95": 7.946030354701258,
+            "upper_95": 27.52973608722725,
+            "class_95": "within",
+            "lower_99_8": 2.3007274267026947,
+            "upper_99_8": 33.17503901522581,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 183,
+            "rental_units": 10984,
+            "rate": 16.660597232337945,
+            "lower_95": 7.947217304402744,
+            "upper_95": 27.52854913752576,
+            "class_95": "within",
+            "lower_99_8": 2.3025986892422825,
+            "upper_99_8": 33.173167752686226,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 218,
+            "rental_units": 10262,
+            "rate": 21.243422334827518,
+            "lower_95": 7.924952297470494,
+            "upper_95": 27.550814144458016,
+            "class_95": "within",
+            "lower_99_8": 2.2674972242317444,
+            "upper_99_8": 33.20826921769676,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 213,
+            "rental_units": 15453,
+            "rate": 13.783731314307902,
+            "lower_95": 8.039273976879253,
+            "upper_95": 27.436492465049255,
+            "class_95": "within",
+            "lower_99_8": 2.4477288514629,
+            "upper_99_8": 33.0280375904656,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 426,
+            "rental_units": 18382,
+            "rate": 23.174844957023176,
+            "lower_95": 8.075565198369446,
+            "upper_95": 27.40020124355906,
+            "class_95": "within",
+            "lower_99_8": 2.5049430730979503,
+            "upper_99_8": 32.97082336883056,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "P4",
+        "name": "Inspector citations only",
+        "spec": "P4.C1.D1.O1.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 28.988042233812493,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 301,
+            "rental_units": 17291,
+            "rate": 17.40790006361691,
+            "lower_95": -2.621963784391692,
+            "upper_95": 60.598048252016675,
+            "class_95": "within",
+            "lower_99_8": -20.84609990713186,
+            "upper_99_8": 78.82218437475684,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 159,
+            "rental_units": 14902,
+            "rate": 10.669708763924305,
+            "lower_95": -2.63829113754117,
+            "upper_95": 60.61437560516615,
+            "class_95": "within",
+            "lower_99_8": -20.871840479188936,
+            "upper_99_8": 78.84792494681392,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 537,
+            "rental_units": 13891,
+            "rate": 38.658123965157294,
+            "lower_95": -2.646888520006701,
+            "upper_95": 60.622972987631684,
+            "class_95": "within",
+            "lower_99_8": -20.885394515831027,
+            "upper_99_8": 78.86147898345601,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 831,
+            "rental_units": 13304,
+            "rate": 62.46241731809982,
+            "lower_95": -2.652478601362449,
+            "upper_95": 60.62856306898744,
+            "class_95": "above",
+            "lower_99_8": -20.89420745021331,
+            "upper_99_8": 78.8702919178383,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 414,
+            "rental_units": 10943,
+            "rate": 37.83240427670657,
+            "lower_95": -2.681004480169554,
+            "upper_95": 60.657088947794534,
+            "class_95": "within",
+            "lower_99_8": -20.9391793713939,
+            "upper_99_8": 78.91526383901888,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 376,
+            "rental_units": 10984,
+            "rate": 34.23160961398398,
+            "lower_95": -2.6804047483558224,
+            "upper_95": 60.65648921598081,
+            "class_95": "within",
+            "lower_99_8": -20.938233875830413,
+            "upper_99_8": 78.9143183434554,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 352,
+            "rental_units": 10262,
+            "rate": 34.30130578834535,
+            "lower_95": -2.6916648348602292,
+            "upper_95": 60.66774930248521,
+            "class_95": "within",
+            "lower_99_8": -20.95598574690114,
+            "upper_99_8": 78.93207021452612,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 209,
+            "rental_units": 15453,
+            "rate": 13.524881899954702,
+            "lower_95": -2.6340782938135168,
+            "upper_95": 60.6101627614385,
+            "class_95": "within",
+            "lower_99_8": -20.865198802087694,
+            "upper_99_8": 78.84128326971268,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 467,
+            "rental_units": 18382,
+            "rate": 25.405287781525406,
+            "lower_95": -2.6159169249548553,
+            "upper_95": 60.59200139257984,
+            "class_95": "within",
+            "lower_99_8": -20.836566848121745,
+            "upper_99_8": 78.81265131574673,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "P5",
+        "name": "Complaint followed by a citation within 60 days",
+        "spec": "P5.C1.D1.O1.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 8.785459865157105,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 66,
+            "rental_units": 17291,
+            "rate": 3.817014631889422,
+            "lower_95": -0.6290831463202778,
+            "upper_95": 18.200002876634485,
+            "class_95": "within",
+            "lower_99_8": -6.056855392733257,
+            "upper_99_8": 23.627775123047464,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 44,
+            "rental_units": 14902,
+            "rate": 2.9526238088847134,
+            "lower_95": -0.6456872744192259,
+            "upper_95": 18.216607004733437,
+            "class_95": "within",
+            "lower_99_8": -6.0830323089708855,
+            "upper_99_8": 23.653952039285095,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 141,
+            "rental_units": 13891,
+            "rate": 10.15045713051616,
+            "lower_95": -0.6544220980956722,
+            "upper_95": 18.22534182840988,
+            "class_95": "within",
+            "lower_99_8": -6.096803025889367,
+            "upper_99_8": 23.667722756203574,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 236,
+            "rental_units": 13304,
+            "rate": 17.739025856885146,
+            "lower_95": -0.6600984835788745,
+            "upper_95": 18.231018213893087,
+            "class_95": "within",
+            "lower_99_8": -6.105752021370536,
+            "upper_99_8": 23.676671751684747,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 137,
+            "rental_units": 10943,
+            "rate": 12.519418806542996,
+            "lower_95": -0.6890273765615389,
+            "upper_95": 18.25994710687575,
+            "class_95": "within",
+            "lower_99_8": -6.151359306736061,
+            "upper_99_8": 23.72227903705027,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 96,
+            "rental_units": 10984,
+            "rate": 8.739985433357612,
+            "lower_95": -0.6884198129022169,
+            "upper_95": 18.259339543216427,
+            "class_95": "within",
+            "lower_99_8": -6.150401464028253,
+            "upper_99_8": 23.721321194342462,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 121,
+            "rental_units": 10262,
+            "rate": 11.791073864743714,
+            "lower_95": -0.6998223677352391,
+            "upper_95": 18.27074209804945,
+            "class_95": "within",
+            "lower_99_8": -6.168377940780314,
+            "upper_99_8": 23.739297671094523,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 73,
+            "rental_units": 15453,
+            "rate": 4.7240018119459,
+            "lower_95": -0.6414049953196184,
+            "upper_95": 18.212324725633827,
+            "class_95": "within",
+            "lower_99_8": -6.076281164880179,
+            "upper_99_8": 23.647200895194388,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 191,
+            "rental_units": 18382,
+            "rate": 10.39059949951039,
+            "lower_95": -0.622928526086088,
+            "upper_95": 18.193848256400294,
+            "class_95": "within",
+            "lower_99_8": -6.047152445527317,
+            "upper_99_8": 23.618072175841526,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "C2",
+        "name": "One per issue per building per 7 days",
+        "spec": "P1.C2.D1.O1.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 24.766251113089936,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 266,
+            "rental_units": 17291,
+            "rate": 15.383725637614944,
+            "lower_95": 8.655835753743737,
+            "upper_95": 40.876666472436135,
+            "class_95": "within",
+            "lower_99_8": -0.6323118768997333,
+            "upper_99_8": 50.1648141030796,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 231,
+            "rental_units": 14902,
+            "rate": 15.501274996644746,
+            "lower_95": 8.628481893496721,
+            "upper_95": 40.90402033268315,
+            "class_95": "within",
+            "lower_99_8": -0.6754360749422206,
+            "upper_99_8": 50.20793830112209,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 394,
+            "rental_units": 13891,
+            "rate": 28.363688719314663,
+            "lower_95": 8.614091309803802,
+            "upper_95": 40.918410916376075,
+            "class_95": "within",
+            "lower_99_8": -0.6981232706621855,
+            "upper_99_8": 50.23062549684205,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 527,
+            "rental_units": 13304,
+            "rate": 39.612146722790136,
+            "lower_95": 8.60473922448382,
+            "upper_95": 40.92776300169605,
+            "class_95": "within",
+            "lower_99_8": -0.7128671194574567,
+            "upper_99_8": 50.24536934563733,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 305,
+            "rental_units": 10943,
+            "rate": 27.87169880288769,
+            "lower_95": 8.557074418599383,
+            "upper_95": 40.97542780758049,
+            "class_95": "within",
+            "lower_99_8": -0.7880121450609852,
+            "upper_99_8": 50.320514371240854,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 261,
+            "rental_units": 10984,
+            "rate": 23.761835396941006,
+            "lower_95": 8.558075528617856,
+            "upper_95": 40.974426697562016,
+            "class_95": "within",
+            "lower_99_8": -0.7864338644706405,
+            "upper_99_8": 50.31893609065051,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 320,
+            "rental_units": 10262,
+            "rate": 31.183005262132138,
+            "lower_95": 8.539286630992862,
+            "upper_95": 40.99321559518701,
+            "class_95": "within",
+            "lower_99_8": -0.8160551367467767,
+            "upper_99_8": 50.34855736292665,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 276,
+            "rental_units": 15453,
+            "rate": 17.860609590370803,
+            "lower_95": 8.635536748515593,
+            "upper_95": 40.896965477664274,
+            "class_95": "within",
+            "lower_99_8": -0.6643138800400267,
+            "upper_99_8": 50.1968161062199,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 535,
+            "rental_units": 18382,
+            "rate": 29.104558807529106,
+            "lower_95": 8.665974499626875,
+            "upper_95": 40.866527726552995,
+            "class_95": "within",
+            "lower_99_8": -0.6163278336451944,
+            "upper_99_8": 50.148830059825066,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "C3",
+        "name": "Share of buildings with a complaint (%)",
+        "spec": "P1.C3.D2.O1.G1.Y2025.Q0",
+        "choices_changed": 2,
+        "part_year": false,
+        "divided_by": "buildings",
+        "boston_rate": 4.785981288217627,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 206,
+            "rental_units": 5852,
+            "rate": 3.520164046479836,
+            "lower_95": 1.4474534719366592,
+            "upper_95": 8.124509104498594,
+            "class_95": "within",
+            "lower_99_8": -0.47731001398042955,
+            "upper_99_8": 10.049272590415685,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 190,
+            "rental_units": 4841,
+            "rate": 3.9248089237760793,
+            "lower_95": 1.4381101029245336,
+            "upper_95": 8.133852473510721,
+            "class_95": "within",
+            "lower_99_8": -0.49204012124954566,
+            "upper_99_8": 10.0640026976848,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 281,
+            "rental_units": 6338,
+            "rate": 4.43357526033449,
+            "lower_95": 1.4508906527478396,
+            "upper_95": 8.121071923687415,
+            "class_95": "within",
+            "lower_99_8": -0.47189119321178197,
+            "upper_99_8": 10.043853769647036,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 365,
+            "rental_units": 6655,
+            "rate": 5.484598046581517,
+            "lower_95": 1.4528636834739164,
+            "upper_95": 8.119098892961338,
+            "class_95": "within",
+            "lower_99_8": -0.4687806498732225,
+            "upper_99_8": 10.040743226308477,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 191,
+            "rental_units": 6237,
+            "rate": 3.0623697290363956,
+            "lower_95": 1.4502201568278472,
+            "upper_95": 8.121742419607408,
+            "class_95": "within",
+            "lower_99_8": -0.47294825055503587,
+            "upper_99_8": 10.04491082699029,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 187,
+            "rental_units": 5135,
+            "rate": 3.641674780915287,
+            "lower_95": 1.4412036576126817,
+            "upper_95": 8.130758918822572,
+            "class_95": "within",
+            "lower_99_8": -0.4871630375830265,
+            "upper_99_8": 10.05912561401828,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 223,
+            "rental_units": 3837,
+            "rate": 5.81183216054209,
+            "lower_95": 1.4240081771803934,
+            "upper_95": 8.14795439925486,
+            "class_95": "within",
+            "lower_99_8": -0.5142722388767874,
+            "upper_99_8": 10.086234815312043,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 212,
+            "rental_units": 2485,
+            "rate": 8.53118712273642,
+            "lower_95": 1.387292350823279,
+            "upper_95": 8.184670225611976,
+            "class_95": "above",
+            "lower_99_8": -0.5721558630826455,
+            "upper_99_8": 10.144118439517898,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 360,
+            "rental_units": 4741,
+            "rate": 7.5933347395064335,
+            "lower_95": 1.4369711483741714,
+            "upper_95": 8.134991428061083,
+            "class_95": "within",
+            "lower_99_8": -0.49383571796414727,
+            "upper_99_8": 10.065798294399402,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "D2",
+        "name": "Per 100 rental buildings",
+        "spec": "P1.C1.D2.O1.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "buildings",
+        "boston_rate": 7.108748730580584,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 284,
+            "rental_units": 5852,
+            "rate": 4.853041695146958,
+            "lower_95": 2.0202062934685716,
+            "upper_95": 12.197291167692597,
+            "class_95": "within",
+            "lower_99_8": -0.9134941932337617,
+            "upper_99_8": 15.130991654394933,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 239,
+            "rental_units": 4841,
+            "rate": 4.936996488328858,
+            "lower_95": 2.0106390772705636,
+            "upper_95": 12.206858383890605,
+            "class_95": "within",
+            "lower_99_8": -0.9285772024438865,
+            "upper_99_8": 15.146074663605056,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 419,
+            "rental_units": 6338,
+            "rate": 6.61091827074787,
+            "lower_95": 2.0237236124043436,
+            "upper_95": 12.193773848756825,
+            "class_95": "within",
+            "lower_99_8": -0.9079490322584899,
+            "upper_99_8": 15.125446493419659,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 553,
+            "rental_units": 6655,
+            "rate": 8.30954169797145,
+            "lower_95": 2.0257421060224616,
+            "upper_95": 12.191755355138707,
+            "class_95": "within",
+            "lower_99_8": -0.904766815278904,
+            "upper_99_8": 15.122264276440072,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 324,
+            "rental_units": 6237,
+            "rate": 5.194805194805195,
+            "lower_95": 2.023037577348847,
+            "upper_95": 12.194459883812323,
+            "class_95": "within",
+            "lower_99_8": -0.9090305875245521,
+            "upper_99_8": 15.126528048685723,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 278,
+            "rental_units": 5135,
+            "rate": 5.413826679649464,
+            "lower_95": 2.01380771743826,
+            "upper_95": 12.20368974372291,
+            "class_95": "within",
+            "lower_99_8": -0.9235817442203254,
+            "upper_99_8": 15.141079205381494,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 336,
+            "rental_units": 3837,
+            "rate": 8.75684128225176,
+            "lower_95": 1.9961827604408318,
+            "upper_95": 12.221314700720336,
+            "class_95": "within",
+            "lower_99_8": -0.9513680284662707,
+            "upper_99_8": 15.16886548962744,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 292,
+            "rental_units": 2485,
+            "rate": 11.750503018108652,
+            "lower_95": 1.9584520234848544,
+            "upper_95": 12.259045437676313,
+            "class_95": "within",
+            "lower_99_8": -1.0108516902999285,
+            "upper_99_8": 15.228349151461096,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 565,
+            "rental_units": 4741,
+            "rate": 11.917317021725374,
+            "lower_95": 2.009472237016066,
+            "upper_95": 12.208025224145103,
+            "class_95": "within",
+            "lower_99_8": -0.9304167618247026,
+            "upper_99_8": 15.14791422298587,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "D4",
+        "name": "Adding lots without a usable unit count",
+        "spec": "P1.C1.D4.O1.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 28.712076973034332,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 488,
+            "rental_units": 24341,
+            "rate": 20.048477876833328,
+            "lower_95": 9.096651019142318,
+            "upper_95": 48.32750292692635,
+            "class_95": "within",
+            "lower_99_8": -2.212242515499511,
+            "upper_99_8": 59.63639646156818,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 449,
+            "rental_units": 24652,
+            "rate": 18.213532370598735,
+            "lower_95": 9.098108272146508,
+            "upper_95": 48.32604567392216,
+            "class_95": "within",
+            "lower_99_8": -2.2099451115286177,
+            "upper_99_8": 59.63409905759728,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 521,
+            "rental_units": 18802,
+            "rate": 27.70981810445697,
+            "lower_95": 9.062652366698387,
+            "upper_95": 48.36150157937028,
+            "class_95": "within",
+            "lower_99_8": -2.265842431852436,
+            "upper_99_8": 59.689996377921105,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 795,
+            "rental_units": 17239,
+            "rate": 46.11636405824004,
+            "lower_95": 9.049122600665923,
+            "upper_95": 48.375031345402746,
+            "class_95": "within",
+            "lower_99_8": -2.287172522179127,
+            "upper_99_8": 59.7113264682478,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 501,
+            "rental_units": 13417,
+            "rate": 37.34068718789595,
+            "lower_95": 9.002830141752128,
+            "upper_95": 48.421323804316536,
+            "class_95": "within",
+            "lower_99_8": -2.3601540007728157,
+            "upper_99_8": 59.78430794684148,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 542,
+            "rental_units": 14824,
+            "rate": 36.56233135456017,
+            "lower_95": 9.022634841073643,
+            "upper_95": 48.401519104995025,
+            "class_95": "within",
+            "lower_99_8": -2.328931286026143,
+            "upper_99_8": 59.75308523209481,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 772,
+            "rental_units": 19975,
+            "rate": 38.64831038798498,
+            "lower_95": 9.07142037599681,
+            "upper_95": 48.35273357007186,
+            "class_95": "within",
+            "lower_99_8": -2.252019396785026,
+            "upper_99_8": 59.67617334285369,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 459,
+            "rental_units": 24638,
+            "rate": 18.629758909002355,
+            "lower_95": 9.098043460808572,
+            "upper_95": 48.326110485260095,
+            "class_95": "within",
+            "lower_99_8": -2.2100472885868903,
+            "upper_99_8": 59.634201234655556,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 733,
+            "rental_units": 24638,
+            "rate": 29.75079146034581,
+            "lower_95": 9.098043460808572,
+            "upper_95": 48.326110485260095,
+            "class_95": "within",
+            "lower_99_8": -2.2100472885868903,
+            "upper_99_8": 59.634201234655556,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "O2",
+        "name": "Private owners only",
+        "spec": "P1.C1.D1.O2.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 26.159901403411123,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 284,
+            "rental_units": 17291,
+            "rate": 16.42472962813024,
+            "lower_95": 9.217076143260499,
+            "upper_95": 43.10272666356175,
+            "class_95": "within",
+            "lower_99_8": -0.5509812771324653,
+            "upper_99_8": 52.87078408395471,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 239,
+            "rental_units": 14902,
+            "rate": 16.03811568916924,
+            "lower_95": 9.189601509446952,
+            "upper_95": 43.1302012973753,
+            "class_95": "within",
+            "lower_99_8": -0.59429587839974,
+            "upper_99_8": 52.91409868522198,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 419,
+            "rental_units": 13880,
+            "rate": 30.187319884726225,
+            "lower_95": 9.174977767247475,
+            "upper_95": 43.14482503957477,
+            "class_95": "within",
+            "lower_99_8": -0.6173506556427927,
+            "upper_99_8": 52.93715346246504,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 553,
+            "rental_units": 13304,
+            "rate": 41.56644618159952,
+            "lower_95": 9.165752318431336,
+            "upper_95": 43.15405048839091,
+            "class_95": "within",
+            "lower_99_8": -0.6318948581131335,
+            "upper_99_8": 52.951697664935374,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 324,
+            "rental_units": 10943,
+            "rate": 29.607968564379053,
+            "lower_95": 9.117868942090945,
+            "upper_95": 43.201933864731295,
+            "class_95": "within",
+            "lower_99_8": -0.7073844667314054,
+            "upper_99_8": 53.02718727355366,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 278,
+            "rental_units": 10984,
+            "rate": 25.309541150764748,
+            "lower_95": 9.118874707304132,
+            "upper_95": 43.200928099518116,
+            "class_95": "within",
+            "lower_99_8": -0.7057988470840839,
+            "upper_99_8": 53.02560165390633,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 336,
+            "rental_units": 10262,
+            "rate": 32.74215552523874,
+            "lower_95": 9.099997980790649,
+            "upper_95": 43.2198048260316,
+            "class_95": "within",
+            "lower_99_8": -0.7355585842915637,
+            "upper_99_8": 53.05536139111381,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 292,
+            "rental_units": 15453,
+            "rate": 18.8960072477836,
+            "lower_95": 9.196687713442168,
+            "upper_95": 43.12311509338008,
+            "class_95": "within",
+            "lower_99_8": -0.5831242608766649,
+            "upper_99_8": 52.90292706769891,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 565,
+            "rental_units": 18382,
+            "rate": 30.736590142530737,
+            "lower_95": 9.227259121731533,
+            "upper_95": 43.09254368509072,
+            "class_95": "within",
+            "lower_99_8": -0.5349274998490451,
+            "upper_99_8": 52.854730306671286,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "O3",
+        "name": "Private, not subsidized or nonprofit",
+        "spec": "P1.C1.D1.O3.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 25.859977681820386,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 284,
+            "rental_units": 17196,
+            "rate": 16.51546871365434,
+            "lower_95": 9.232754187300248,
+            "upper_95": 42.48720117634053,
+            "class_95": "within",
+            "lower_99_8": -0.3533491539281994,
+            "upper_99_8": 52.07330451756897,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 239,
+            "rental_units": 14827,
+            "rate": 16.119241923517908,
+            "lower_95": 9.20502016586268,
+            "upper_95": 42.514935197778094,
+            "class_95": "within",
+            "lower_99_8": -0.3970726877251807,
+            "upper_99_8": 52.117028051365956,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 412,
+            "rental_units": 13731,
+            "rate": 30.005097953535795,
+            "lower_95": 9.188972470049624,
+            "upper_95": 42.53098289359115,
+            "class_95": "within",
+            "lower_99_8": -0.42237237143046,
+            "upper_99_8": 52.142327735071234,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 537,
+            "rental_units": 12933,
+            "rate": 41.521688703317096,
+            "lower_95": 9.175588786521825,
+            "upper_95": 42.54436657711895,
+            "class_95": "within",
+            "lower_99_8": -0.4434721582166311,
+            "upper_99_8": 52.1634275218574,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 315,
+            "rental_units": 10615,
+            "rate": 29.674988224211024,
+            "lower_95": 9.125395992010292,
+            "upper_95": 42.59455937163048,
+            "class_95": "within",
+            "lower_99_8": -0.5226026352781812,
+            "upper_99_8": 52.242557998918954,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 274,
+            "rental_units": 10937,
+            "rate": 25.052573831946603,
+            "lower_95": 9.133630543648723,
+            "upper_95": 42.58632481999206,
+            "class_95": "within",
+            "lower_99_8": -0.5096206125420853,
+            "upper_99_8": 52.22957597618286,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 312,
+            "rental_units": 9841,
+            "rate": 31.704095112285337,
+            "lower_95": 9.103417794713797,
+            "upper_95": 42.61653756892698,
+            "class_95": "within",
+            "lower_99_8": -0.5572519361180632,
+            "upper_99_8": 52.277207299758835,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 287,
+            "rental_units": 15292,
+            "rate": 18.767983259220507,
+            "lower_95": 9.21113777756952,
+            "upper_95": 42.50881758607125,
+            "class_95": "within",
+            "lower_99_8": -0.38742808559552244,
+            "upper_99_8": 52.107383449236295,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 538,
+            "rental_units": 17930,
+            "rate": 30.00557724484105,
+            "lower_95": 9.239867498356057,
+            "upper_95": 42.480087865284716,
+            "class_95": "within",
+            "lower_99_8": -0.3421348012942992,
+            "upper_99_8": 52.06209016493507,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "O2-D4",
+        "name": "Private owners, lots added",
+        "spec": "P1.C1.D4.O2.G1.Y2025.Q0",
+        "choices_changed": 2,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 27.83667327816155,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 437,
+            "rental_units": 22651,
+            "rate": 19.292746457110063,
+            "lower_95": 7.921112383484533,
+            "upper_95": 47.75223417283857,
+            "class_95": "within",
+            "lower_99_8": -3.560818132324152,
+            "upper_99_8": 59.23416468864725,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 342,
+            "rental_units": 22115,
+            "rate": 15.464616775943929,
+            "lower_95": 7.9182398434938,
+            "upper_95": 47.7551067128293,
+            "class_95": "within",
+            "lower_99_8": -3.565346779554446,
+            "upper_99_8": 59.23869333587754,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 497,
+            "rental_units": 18241,
+            "rate": 27.246313250370047,
+            "lower_95": 7.892477369716016,
+            "upper_95": 47.78086918660708,
+            "class_95": "within",
+            "lower_99_8": -3.6059621081122732,
+            "upper_99_8": 59.27930866443537,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 757,
+            "rental_units": 16768,
+            "rate": 45.145515267175576,
+            "lower_95": 7.8795706676892845,
+            "upper_95": 47.79377588863382,
+            "class_95": "within",
+            "lower_99_8": -3.6263099189605406,
+            "upper_99_8": 59.29965647528364,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 484,
+            "rental_units": 13147,
+            "rate": 36.81448239142009,
+            "lower_95": 7.835611997335609,
+            "upper_95": 47.837734558987485,
+            "class_95": "within",
+            "lower_99_8": -3.69561210844669,
+            "upper_99_8": 59.368958664769785,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 447,
+            "rental_units": 13898,
+            "rate": 32.162901136854224,
+            "lower_95": 7.846602732569663,
+            "upper_95": 47.82674382375343,
+            "class_95": "within",
+            "lower_99_8": -3.6782848778991255,
+            "upper_99_8": 59.35163143422222,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 749,
+            "rental_units": 19135,
+            "rate": 39.14293180036582,
+            "lower_95": 7.899345177598868,
+            "upper_95": 47.77400137872423,
+            "class_95": "within",
+            "lower_99_8": -3.595134798745937,
+            "upper_99_8": 59.268481355069035,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 459,
+            "rental_units": 24636,
+            "rate": 18.631271310277643,
+            "lower_95": 7.930664817336446,
+            "upper_95": 47.742681738986654,
+            "class_95": "within",
+            "lower_99_8": -3.5457584279351693,
+            "upper_99_8": 59.219104984258266,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 711,
+            "rental_units": 24154,
+            "rate": 29.436118241285087,
+            "lower_95": 7.928489215866794,
+            "upper_95": 47.744857340456306,
+            "class_95": "within",
+            "lower_99_8": -3.549188330252126,
+            "upper_99_8": 59.222534886575225,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "O3-D4",
+        "name": "Same, lots added",
+        "spec": "P1.C1.D4.O3.G1.Y2025.Q0",
+        "choices_changed": 2,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 25.12084848011049,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 370,
+            "rental_units": 21198,
+            "rate": 17.454476837437493,
+            "lower_95": 7.972894806170222,
+            "upper_95": 42.26880215405076,
+            "class_95": "within",
+            "lower_99_8": -1.9134254242137092,
+            "upper_99_8": 52.15512238443469,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 294,
+            "rental_units": 19906,
+            "rate": 14.769416256405105,
+            "lower_95": 7.964281324865707,
+            "upper_95": 42.277415635355275,
+            "class_95": "within",
+            "lower_99_8": -1.9270048411682734,
+            "upper_99_8": 52.16870180138926,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 455,
+            "rental_units": 16788,
+            "rate": 27.102692399332856,
+            "lower_95": 7.938060432894703,
+            "upper_95": 42.303636527326276,
+            "class_95": "within",
+            "lower_99_8": -1.9683428800409304,
+            "upper_99_8": 52.21003984026191,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 566,
+            "rental_units": 13404,
+            "rate": 42.22620113398985,
+            "lower_95": 7.895882324917173,
+            "upper_95": 42.3458146353038,
+            "class_95": "within",
+            "lower_99_8": -2.034837958434073,
+            "upper_99_8": 52.27653491865505,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 401,
+            "rental_units": 11561,
+            "rate": 34.68558083210795,
+            "lower_95": 7.86259842584508,
+            "upper_95": 42.3790985343759,
+            "class_95": "within",
+            "lower_99_8": -2.0873110442160976,
+            "upper_99_8": 52.32900800443708,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 340,
+            "rental_units": 12518,
+            "rate": 27.16088832081802,
+            "lower_95": 7.881096822885982,
+            "upper_95": 42.360600137335005,
+            "class_95": "within",
+            "lower_99_8": -2.0581477550036564,
+            "upper_99_8": 52.299844715224644,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 397,
+            "rental_units": 13009,
+            "rate": 30.5173341532785,
+            "lower_95": 7.889537832803925,
+            "upper_95": 42.35215912741705,
+            "class_95": "within",
+            "lower_99_8": -2.0448402444697598,
+            "upper_99_8": 52.286537204690745,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 389,
+            "rental_units": 22007,
+            "rate": 17.67619393829236,
+            "lower_95": 7.977775243563586,
+            "upper_95": 42.26392171665739,
+            "class_95": "within",
+            "lower_99_8": -1.9057312652619243,
+            "upper_99_8": 52.147428225482905,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 643,
+            "rental_units": 22421,
+            "rate": 28.678471076223182,
+            "lower_95": 7.980137038607352,
+            "upper_95": 42.26155992161363,
+            "class_95": "within",
+            "lower_99_8": -1.9020078230755773,
+            "upper_99_8": 52.143704783296556,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "O4a",
+        "name": "1 to 3 units",
+        "spec": "P1.C1.D1.O4a.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 29.64418435778053,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 164,
+            "rental_units": 9142,
+            "rate": 17.93918179829359,
+            "lower_95": 13.683349031692222,
+            "upper_95": 45.60501968386884,
+            "class_95": "within",
+            "lower_99_8": 4.481438869202537,
+            "upper_99_8": 54.80692984635853,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 170,
+            "rental_units": 7235,
+            "rate": 23.49689011748445,
+            "lower_95": 13.580820600576072,
+            "upper_95": 45.707548114984995,
+            "class_95": "within",
+            "lower_99_8": 4.319799658922482,
+            "upper_99_8": 54.96856905663858,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 338,
+            "rental_units": 11021,
+            "rate": 30.66872334633881,
+            "lower_95": 13.750020283234878,
+            "upper_95": 45.53834843232618,
+            "class_95": "within",
+            "lower_99_8": 4.586548138216209,
+            "upper_99_8": 54.70182057734485,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 474,
+            "rental_units": 11511,
+            "rate": 41.17800364868387,
+            "lower_95": 13.763863440469999,
+            "upper_95": 45.524505275091066,
+            "class_95": "within",
+            "lower_99_8": 4.608372299367499,
+            "upper_99_8": 54.67999641619356,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 223,
+            "rental_units": 8798,
+            "rate": 25.34666969765856,
+            "lower_95": 13.668098258358338,
+            "upper_95": 45.62027045720272,
+            "class_95": "within",
+            "lower_99_8": 4.457395558181258,
+            "upper_99_8": 54.83097315737981,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 180,
+            "rental_units": 7538,
+            "rate": 23.87901300079597,
+            "lower_95": 13.600526651001463,
+            "upper_95": 45.6878420645596,
+            "class_95": "within",
+            "lower_99_8": 4.350866850664551,
+            "upper_99_8": 54.93750186489652,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 206,
+            "rental_units": 5582,
+            "rate": 36.904335363668935,
+            "lower_95": 13.436382594894953,
+            "upper_95": 45.85198612066611,
+            "class_95": "within",
+            "lower_99_8": 4.092088721394598,
+            "upper_99_8": 55.19627999416647,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 80,
+            "rental_units": 2103,
+            "rate": 38.04089396100808,
+            "lower_95": 12.42666170577934,
+            "upper_95": 46.86170700978172,
+            "class_95": "within",
+            "lower_99_8": 2.5002328298806935,
+            "upper_99_8": 56.78813588568037,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 247,
+            "rental_units": 7120,
+            "rate": 34.69101123595506,
+            "lower_95": 13.572909124226065,
+            "upper_95": 45.715459591335,
+            "class_95": "within",
+            "lower_99_8": 4.307326974268645,
+            "upper_99_8": 54.981041741292415,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "O4b",
+        "name": "4 to 6 units",
+        "spec": "P1.C1.D1.O4b.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 26.361172702636118,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 39,
+            "rental_units": 3139,
+            "rate": 12.424338961452692,
+            "lower_95": 0.17694555208971896,
+            "upper_95": 52.545399853182516,
+            "class_95": "within",
+            "lower_99_8": -14.919062958174273,
+            "upper_99_8": 67.64140836344652,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 30,
+            "rental_units": 2251,
+            "rate": 13.32741003998223,
+            "lower_95": -0.06496327998630966,
+            "upper_95": 52.78730868525855,
+            "class_95": "within",
+            "lower_99_8": -15.30043963731454,
+            "upper_99_8": 68.02278504258678,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 36,
+            "rental_units": 1497,
+            "rate": 24.04809619238477,
+            "lower_95": -0.4902740763054019,
+            "upper_95": 53.21261948157764,
+            "class_95": "within",
+            "lower_99_8": -15.970955127429853,
+            "upper_99_8": 68.6933005327021,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 53,
+            "rental_units": 1124,
+            "rate": 47.15302491103203,
+            "lower_95": -0.9050926189541619,
+            "upper_95": 53.6274380242264,
+            "class_95": "within",
+            "lower_99_8": -16.62492925844244,
+            "upper_99_8": 69.34727466371469,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 46,
+            "rental_units": 897,
+            "rate": 51.282051282051285,
+            "lower_95": -1.3200430156994765,
+            "upper_95": 54.04238842097171,
+            "class_95": "within",
+            "lower_99_8": -17.279111261474586,
+            "upper_99_8": 70.00145666674682,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 43,
+            "rental_units": 1083,
+            "rate": 39.70452446906741,
+            "lower_95": -0.9675685928791158,
+            "upper_95": 53.689913998151354,
+            "class_95": "within",
+            "lower_99_8": -16.72342454386494,
+            "upper_99_8": 69.44576994913717,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 77,
+            "rental_units": 2187,
+            "rate": 35.208047553726566,
+            "lower_95": -0.08986127420807996,
+            "upper_95": 52.81220667948032,
+            "class_95": "within",
+            "lower_99_8": -15.339692087388661,
+            "upper_99_8": 68.0620374926609,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 48,
+            "rental_units": 2288,
+            "rate": 20.97902097902098,
+            "lower_95": -0.05119446475750425,
+            "upper_95": 52.77353987002974,
+            "class_95": "within",
+            "lower_99_8": -15.27873267861199,
+            "upper_99_8": 68.00107808388422,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 56,
+            "rental_units": 1598,
+            "rate": 35.04380475594493,
+            "lower_95": -0.4105393930415834,
+            "upper_95": 53.132884798313825,
+            "class_95": "within",
+            "lower_99_8": -15.84525095840679,
+            "upper_99_8": 68.56759636367903,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "O4c",
+        "name": "7 to 49 units",
+        "spec": "P1.C1.D1.O4c.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 22.61730617756273,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 50,
+            "rental_units": 3037,
+            "rate": 16.463615409944023,
+            "lower_95": 3.4023612657068205,
+            "upper_95": 41.83225108941864,
+            "class_95": "within",
+            "lower_99_8": -7.675642688577452,
+            "upper_99_8": 52.91025504370292,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 32,
+            "rental_units": 2419,
+            "rate": 13.22860686233981,
+            "lower_95": 3.213101573524238,
+            "upper_95": 42.02151078160123,
+            "class_95": "within",
+            "lower_99_8": -7.974016386967341,
+            "upper_99_8": 53.208628742092806,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 41,
+            "rental_units": 998,
+            "rate": 41.08216432865731,
+            "lower_95": 1.9372310500533099,
+            "upper_95": 43.29738130507216,
+            "class_95": "within",
+            "lower_99_8": -9.985465324480185,
+            "upper_99_8": 55.22007767960565,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 26,
+            "rental_units": 631,
+            "rate": 41.20443740095087,
+            "lower_95": 0.74720139762606,
+            "upper_95": 44.48741095749941,
+            "class_95": "within",
+            "lower_99_8": -11.861583501010895,
+            "upper_99_8": 57.09619585613636,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 51,
+            "rental_units": 1127,
+            "rate": 45.25288376220053,
+            "lower_95": 2.1795896816043347,
+            "upper_95": 43.05502267352112,
+            "class_95": "above",
+            "lower_99_8": -9.603379522698214,
+            "upper_99_8": 54.837991877823676,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 45,
+            "rental_units": 1469,
+            "rate": 30.63308373042886,
+            "lower_95": 2.6235186825045926,
+            "upper_95": 42.611093672620875,
+            "class_95": "within",
+            "lower_99_8": -8.903511863115659,
+            "upper_99_8": 54.138124218241124,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 44,
+            "rental_units": 2058,
+            "rate": 21.379980563654033,
+            "lower_95": 3.05142480540686,
+            "upper_95": 42.1831875497186,
+            "class_95": "within",
+            "lower_99_8": -8.228904761193208,
+            "upper_99_8": 53.46351711631867,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 134,
+            "rental_units": 8379,
+            "rate": 15.99236185702351,
+            "lower_95": 3.8829976957180206,
+            "upper_95": 41.35161465940744,
+            "class_95": "within",
+            "lower_99_8": -6.917904643304697,
+            "upper_99_8": 52.15251699843016,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 180,
+            "rental_units": 6534,
+            "rate": 27.548209366391184,
+            "lower_95": 3.805013348927487,
+            "upper_95": 41.429599006197975,
+            "class_95": "within",
+            "lower_99_8": -7.0408493532958945,
+            "upper_99_8": 52.27546170842136,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "O4d",
+        "name": "50 or more units",
+        "spec": "P1.C1.D1.O4d.G1.Y2025.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 13.996520638937213,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 31,
+            "rental_units": 1973,
+            "rate": 15.712113532691333,
+            "lower_95": -4.855552809025436,
+            "upper_95": 32.848594086899865,
+            "class_95": "within",
+            "lower_99_8": -15.72435025606513,
+            "upper_99_8": 43.717391533939555,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 7,
+            "rental_units": 2997,
+            "hidden": true
+          },
+          {
+            "district": 3,
+            "complaints": 4,
+            "rental_units": 375,
+            "hidden": true
+          },
+          {
+            "district": 4,
+            "complaints": 0,
+            "rental_units": 38,
+            "hidden": true
+          },
+          {
+            "district": 5,
+            "complaints": 4,
+            "rental_units": 121,
+            "hidden": true
+          },
+          {
+            "district": 6,
+            "complaints": 10,
+            "rental_units": 894,
+            "hidden": true
+          },
+          {
+            "district": 7,
+            "complaints": 9,
+            "rental_units": 435,
+            "hidden": true
+          },
+          {
+            "district": 8,
+            "complaints": 30,
+            "rental_units": 2683,
+            "rate": 11.181513231457323,
+            "lower_95": -4.6632994950468225,
+            "upper_95": 32.65634077292125,
+            "class_95": "within",
+            "lower_99_8": -15.42125702127231,
+            "upper_99_8": 43.414298299146736,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 82,
+            "rental_units": 3130,
+            "rate": 26.19808306709265,
+            "lower_95": -4.58645150558314,
+            "upper_95": 32.57949278345757,
+            "class_95": "within",
+            "lower_99_8": -15.300103813393342,
+            "upper_99_8": 43.29314509126777,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "Y2023",
+        "name": "2023",
+        "spec": "P1.C1.D1.O1.G1.Y2023.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 28.749522961455284,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 296,
+            "rental_units": 17291,
+            "rate": 17.118732288473772,
+            "lower_95": 3.0764561866980893,
+            "upper_95": 54.42258973621249,
+            "class_95": "within",
+            "lower_99_8": -11.724852719156821,
+            "upper_99_8": 69.2238986420674,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 208,
+            "rental_units": 14902,
+            "rate": 13.957858005636828,
+            "lower_95": 3.0565211087650797,
+            "upper_95": 54.44252481414549,
+            "class_95": "within",
+            "lower_99_8": -11.756280979775703,
+            "upper_99_8": 69.25532690268628,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 476,
+            "rental_units": 13891,
+            "rate": 34.26679144769995,
+            "lower_95": 3.046026111340257,
+            "upper_95": 54.453019811570314,
+            "class_95": "within",
+            "lower_99_8": -11.772826664491369,
+            "upper_99_8": 69.27187258740194,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 719,
+            "rental_units": 13304,
+            "rate": 54.04389657245941,
+            "lower_95": 3.0392029554611315,
+            "upper_95": 54.45984296744944,
+            "class_95": "within",
+            "lower_99_8": -11.783583578606923,
+            "upper_99_8": 69.28262950151749,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 449,
+            "rental_units": 10943,
+            "rate": 41.03079594261172,
+            "lower_95": 3.004394178292083,
+            "upper_95": 54.49465174461849,
+            "class_95": "within",
+            "lower_99_8": -11.838460681388742,
+            "upper_99_8": 69.3375066042993,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 232,
+            "rental_units": 10984,
+            "rate": 21.12163146394756,
+            "lower_95": 3.005125840841241,
+            "upper_95": 54.49392008206933,
+            "class_95": "within",
+            "lower_99_8": -11.83730719298216,
+            "upper_99_8": 69.33635311589273,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 412,
+            "rental_units": 10262,
+            "rate": 40.148119274995125,
+            "lower_95": 2.99138988508817,
+            "upper_95": 54.5076560378224,
+            "class_95": "within",
+            "lower_99_8": -11.85896234771532,
+            "upper_99_8": 69.3580082706259,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 329,
+            "rental_units": 15453,
+            "rate": 21.2903643305507,
+            "lower_95": 3.061664335231938,
+            "upper_95": 54.43738158767864,
+            "class_95": "within",
+            "lower_99_8": -11.748172525804994,
+            "upper_99_8": 69.24721844871556,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 494,
+            "rental_units": 18382,
+            "rate": 26.874115983026876,
+            "lower_95": 3.0838404875039687,
+            "upper_95": 54.415205435406605,
+            "class_95": "within",
+            "lower_99_8": -11.713211142886333,
+            "upper_99_8": 69.2122570657969,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "Y2024",
+        "name": "2024",
+        "spec": "P1.C1.D1.O1.G1.Y2024.Q0",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 27.04808548530721,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 243,
+            "rental_units": 17291,
+            "rate": 14.05355387195651,
+            "lower_95": 5.753154974413445,
+            "upper_95": 48.34301599620098,
+            "class_95": "within",
+            "lower_99_8": -6.524024350744697,
+            "upper_99_8": 60.62019532135912,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 263,
+            "rental_units": 14902,
+            "rate": 17.64863776674272,
+            "lower_95": 5.730546906258581,
+            "upper_95": 48.36562406435585,
+            "class_95": "within",
+            "lower_99_8": -6.559666662274557,
+            "upper_99_8": 60.65583763288898,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 501,
+            "rental_units": 13891,
+            "rate": 36.06651788928083,
+            "lower_95": 5.7186472748731525,
+            "upper_95": 48.377523695741274,
+            "class_95": "within",
+            "lower_99_8": -6.578426795428114,
+            "upper_99_8": 60.674597766042545,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 574,
+            "rental_units": 13304,
+            "rate": 43.144918821407096,
+            "lower_95": 5.710911873199296,
+            "upper_95": 48.38525909741513,
+            "class_95": "within",
+            "lower_99_8": -6.59062189296496,
+            "upper_99_8": 60.68679286357939,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 367,
+            "rental_units": 10943,
+            "rate": 33.53742118249109,
+            "lower_95": 5.671460889825335,
+            "upper_95": 48.42471008078909,
+            "class_95": "within",
+            "lower_99_8": -6.652817575937175,
+            "upper_99_8": 60.7489885465516,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 221,
+            "rental_units": 10984,
+            "rate": 20.120174799708668,
+            "lower_95": 5.672289928711747,
+            "upper_95": 48.423881041902675,
+            "class_95": "within",
+            "lower_99_8": -6.651510570754002,
+            "upper_99_8": 60.747681541368436,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 389,
+            "rental_units": 10262,
+            "rate": 37.90684077177938,
+            "lower_95": 5.656727298857335,
+            "upper_95": 48.43944367175709,
+            "class_95": "within",
+            "lower_99_8": -6.6760455331265245,
+            "upper_99_8": 60.77221650374096,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 255,
+            "rental_units": 15453,
+            "rate": 16.501650165016503,
+            "lower_95": 5.736379144659569,
+            "upper_95": 48.35979182595486,
+            "class_95": "within",
+            "lower_99_8": -6.550471959897494,
+            "upper_99_8": 60.646642930511916,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 584,
+            "rental_units": 18382,
+            "rate": 31.77020998803177,
+            "lower_95": 5.76153103381033,
+            "upper_95": 48.334639936804095,
+            "class_95": "within",
+            "lower_99_8": -6.510819236695529,
+            "upper_99_8": 60.60699020730996,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "Q1",
+        "name": "Older address matching",
+        "spec": "P1.C1.D1.O1.G1.Y2025.Q1",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 26.181465462409363,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 284,
+            "rental_units": 17291,
+            "rate": 16.42472962813024,
+            "lower_95": 9.26246514602241,
+            "upper_95": 43.10046577879631,
+            "class_95": "within",
+            "lower_99_8": -0.49185646495578106,
+            "upper_99_8": 52.85478738977451,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 239,
+            "rental_units": 14902,
+            "rate": 16.03811568916924,
+            "lower_95": 9.234929224605757,
+            "upper_95": 43.12800170021297,
+            "class_95": "within",
+            "lower_99_8": -0.5352676880055057,
+            "upper_99_8": 52.89819861282423,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 419,
+            "rental_units": 13891,
+            "rate": 30.163415160895543,
+            "lower_95": 9.220442084983745,
+            "upper_95": 43.14248883983498,
+            "class_95": "within",
+            "lower_99_8": -0.558107107103474,
+            "upper_99_8": 52.9210380319222,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 553,
+            "rental_units": 13304,
+            "rate": 41.56644618159952,
+            "lower_95": 9.211026964599773,
+            "upper_95": 43.15190396021895,
+            "class_95": "within",
+            "lower_99_8": -0.5729503326067746,
+            "upper_99_8": 52.9358812574255,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 324,
+            "rental_units": 10943,
+            "rate": 29.607968564379053,
+            "lower_95": 9.16303740505157,
+            "upper_95": 43.19989351976715,
+            "class_95": "within",
+            "lower_99_8": -0.6486073423026644,
+            "upper_99_8": 53.01153826712139,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 278,
+            "rental_units": 10984,
+            "rate": 25.309541150764748,
+            "lower_95": 9.164045395578627,
+            "upper_95": 43.198885529240094,
+            "class_95": "within",
+            "lower_99_8": -0.6470182143799054,
+            "upper_99_8": 53.009949139198625,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 336,
+            "rental_units": 10262,
+            "rate": 32.74215552523874,
+            "lower_95": 9.145126938911924,
+            "upper_95": 43.2178039859068,
+            "class_95": "within",
+            "lower_99_8": -0.6768437404513945,
+            "upper_99_8": 53.039774665270116,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 294,
+            "rental_units": 15453,
+            "rate": 19.0254319549602,
+            "lower_95": 9.242031220248544,
+            "upper_95": 43.120899704570185,
+            "class_95": "within",
+            "lower_99_8": -0.5240711744666227,
+            "upper_99_8": 52.88700209928535,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 566,
+            "rental_units": 18382,
+            "rate": 30.79099118703079,
+            "lower_95": 9.272670880938565,
+            "upper_95": 43.09026004388016,
+            "class_95": "within",
+            "lower_99_8": -0.47576681144000443,
+            "upper_99_8": 52.83869773625872,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "Q2",
+        "name": "Without old records still open",
+        "spec": "P1.C1.D1.O1.G1.Y2025.Q2",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 26.157613535173642,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 284,
+            "rental_units": 17291,
+            "rate": 16.42472962813024,
+            "lower_95": 9.218019095812286,
+            "upper_95": 43.097207974534996,
+            "class_95": "within",
+            "lower_99_8": -0.5481756574929817,
+            "upper_99_8": 52.86340272784027,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 239,
+            "rental_units": 14902,
+            "rate": 16.03811568916924,
+            "lower_95": 9.190541631720711,
+            "upper_95": 43.12468543862658,
+            "class_95": "within",
+            "lower_99_8": -0.5914947207802113,
+            "upper_99_8": 52.906721791127495,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 419,
+            "rental_units": 13891,
+            "rate": 30.163415160895543,
+            "lower_95": 9.176085187843158,
+            "upper_95": 43.13914188250413,
+            "class_95": "within",
+            "lower_99_8": -0.6142857470973727,
+            "upper_99_8": 52.92951281744465,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 553,
+            "rental_units": 13304,
+            "rate": 41.56644618159952,
+            "lower_95": 9.166689994471014,
+            "upper_95": 43.14853707587626,
+            "class_95": "within",
+            "lower_99_8": -0.629097557056521,
+            "upper_99_8": 52.9443246274038,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 324,
+            "rental_units": 10943,
+            "rate": 29.607968564379053,
+            "lower_95": 9.118801736180508,
+            "upper_95": 43.196425334166776,
+            "class_95": "within",
+            "lower_99_8": -0.7045948622185945,
+            "upper_99_8": 53.01982193256588,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 278,
+            "rental_units": 10984,
+            "rate": 25.309541150764748,
+            "lower_95": 9.119807603533339,
+            "upper_95": 43.195419466813945,
+            "class_95": "within",
+            "lower_99_8": -0.7030090815449974,
+            "upper_99_8": 53.01823615189228,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 336,
+            "rental_units": 10262,
+            "rate": 32.74215552523874,
+            "lower_95": 9.100928962883167,
+            "upper_95": 43.21429810746412,
+            "class_95": "within",
+            "lower_99_8": -0.7327718364475642,
+            "upper_99_8": 53.047998906794845,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 292,
+            "rental_units": 15453,
+            "rate": 18.8960072477836,
+            "lower_95": 9.197628564445624,
+            "upper_95": 43.11759850590166,
+            "class_95": "within",
+            "lower_99_8": -0.580321954392466,
+            "upper_99_8": 52.89554902473975,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 565,
+            "rental_units": 18382,
+            "rate": 30.736590142530737,
+            "lower_95": 9.22820312659891,
+            "upper_95": 43.08702394374837,
+            "class_95": "within",
+            "lower_99_8": -0.5321202212018317,
+            "upper_99_8": 52.84734729154911,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "Q3",
+        "name": "Without invalid or no-violation closures",
+        "spec": "P1.C1.D1.O1.G1.Y2025.Q3",
+        "choices_changed": 1,
+        "part_year": false,
+        "divided_by": "rental units",
+        "boston_rate": 23.239727770003817,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 249,
+            "rental_units": 17291,
+            "rate": 14.400555202128276,
+            "lower_95": 8.086036437407047,
+            "upper_95": 38.39341910260059,
+            "class_95": "within",
+            "lower_99_8": -0.6505305043451697,
+            "upper_99_8": 47.1299860443528,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 209,
+            "rental_units": 14902,
+            "rate": 14.02496309220239,
+            "lower_95": 8.058749462631875,
+            "upper_95": 38.420706077375755,
+            "class_95": "within",
+            "lower_99_8": -0.6935492553937841,
+            "upper_99_8": 47.17300479540142,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 377,
+            "rental_units": 13891,
+            "rate": 27.139874739039666,
+            "lower_95": 8.04439518851887,
+            "upper_95": 38.435060351488765,
+            "class_95": "within",
+            "lower_99_8": -0.7161792079494917,
+            "upper_99_8": 47.19563474795713,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 487,
+            "rental_units": 13304,
+            "rate": 36.6055321707757,
+            "lower_95": 8.035067113162595,
+            "upper_95": 38.44438842684504,
+            "class_95": "within",
+            "lower_99_8": -0.7308852043019821,
+            "upper_99_8": 47.21034074430962,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 304,
+            "rental_units": 10943,
+            "rate": 27.780316183861828,
+            "lower_95": 7.987529713459299,
+            "upper_95": 38.49192582654833,
+            "class_95": "within",
+            "lower_99_8": -0.8058293701607537,
+            "upper_99_8": 47.28528491016838,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 245,
+            "rental_units": 10984,
+            "rate": 22.30517115804807,
+            "lower_95": 7.9885280613263765,
+            "upper_95": 38.49092747868126,
+            "class_95": "within",
+            "lower_99_8": -0.8042554441866356,
+            "upper_99_8": 47.283710984194265,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 294,
+            "rental_units": 10262,
+            "rate": 28.649386084583902,
+            "lower_95": 7.969791618159484,
+            "upper_95": 38.509663921848144,
+            "class_95": "within",
+            "lower_99_8": -0.8337940204038268,
+            "upper_99_8": 47.31324956041146,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 259,
+            "rental_units": 15453,
+            "rate": 16.7604995793697,
+            "lower_95": 8.065786799360495,
+            "upper_95": 38.41366874064714,
+            "class_95": "within",
+            "lower_99_8": -0.6824546786124396,
+            "upper_99_8": 47.161910218620065,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 499,
+            "rental_units": 18382,
+            "rate": 27.146121205527145,
+            "lower_95": 8.09615110439158,
+            "upper_95": 38.38330443561605,
+            "class_95": "within",
+            "lower_99_8": -0.6345844222113949,
+            "upper_99_8": 47.114039962219024,
+            "class_99_8": "within"
+          }
+        ]
+      },
+      {
+        "label": "Y2026p (descriptive)",
+        "name": null,
+        "spec": "P1.C1.D1.O1.G1.Y2026p.Q0",
+        "choices_changed": 1,
+        "part_year": true,
+        "divided_by": "rental units",
+        "boston_rate": 28.192977992621802,
+        "districts": [
+          {
+            "district": 1,
+            "complaints": 289,
+            "rental_units": 17291,
+            "rate": 16.71389740327338,
+            "lower_95": 14.072365286106452,
+            "upper_95": 42.31359069913716,
+            "class_95": "within",
+            "lower_99_8": 5.931399797146072,
+            "upper_99_8": 50.454556188097534,
+            "class_99_8": "within"
+          },
+          {
+            "district": 2,
+            "complaints": 342,
+            "rental_units": 14902,
+            "rate": 22.94993960542209,
+            "lower_95": 14.036853274341018,
+            "upper_95": 42.34910271090259,
+            "class_95": "within",
+            "lower_99_8": 5.875414023495465,
+            "upper_99_8": 50.510541961748146,
+            "class_99_8": "within"
+          },
+          {
+            "district": 3,
+            "complaints": 424,
+            "rental_units": 13891,
+            "rate": 30.52336044921172,
+            "lower_95": 14.018182363838676,
+            "upper_95": 42.36777362140493,
+            "class_95": "within",
+            "lower_99_8": 5.845978761530039,
+            "upper_99_8": 50.53997722371358,
+            "class_99_8": "within"
+          },
+          {
+            "district": 4,
+            "complaints": 508,
+            "rental_units": 13304,
+            "rate": 38.18400481058328,
+            "lower_95": 14.006052864587208,
+            "upper_95": 42.37990312065641,
+            "class_95": "within",
+            "lower_99_8": 5.826856234648896,
+            "upper_99_8": 50.55909975059471,
+            "class_99_8": "within"
+          },
+          {
+            "district": 5,
+            "complaints": 265,
+            "rental_units": 10943,
+            "rate": 24.21639404185324,
+            "lower_95": 13.944284263989825,
+            "upper_95": 42.44167172125378,
+            "class_95": "within",
+            "lower_99_8": 5.729476144931592,
+            "upper_99_8": 50.65647984031202,
+            "class_99_8": "within"
+          },
+          {
+            "district": 6,
+            "complaints": 296,
+            "rental_units": 10984,
+            "rate": 26.9482884195193,
+            "lower_95": 13.945580710906416,
+            "upper_95": 42.44037527433719,
+            "class_95": "within",
+            "lower_99_8": 5.731520033182749,
+            "upper_99_8": 50.65443595206086,
+            "class_99_8": "within"
+          },
+          {
+            "district": 7,
+            "complaints": 399,
+            "rental_units": 10262,
+            "rate": 38.88130968622101,
+            "lower_95": 13.921255218699123,
+            "upper_95": 42.46470076654449,
+            "class_95": "within",
+            "lower_99_8": 5.693170150060028,
+            "upper_99_8": 50.69278583518358,
+            "class_99_8": "within"
+          },
+          {
+            "district": 8,
+            "complaints": 422,
+            "rental_units": 15453,
+            "rate": 27.308613214262603,
+            "lower_95": 14.046009435488518,
+            "upper_95": 42.33994654975509,
+            "class_95": "within",
+            "lower_99_8": 5.889848991835144,
+            "upper_99_8": 50.49610699340847,
+            "class_99_8": "within"
+          },
+          {
+            "district": 9,
+            "complaints": 597,
+            "rental_units": 18382,
+            "rate": 32.47742356653248,
+            "lower_95": 14.085535232612697,
+            "upper_95": 42.30042075263091,
+            "class_95": "within",
+            "lower_99_8": 5.952162620974793,
+            "upper_99_8": 50.433793364268816,
+            "class_99_8": "within"
+          }
+        ]
+      }
+    ]
+  },
+  "headline": [
+    {
+      "district": 1,
+      "sentence": "lower_almost",
+      "definitions": {
+        "run_rows": {
+          "above": 1,
+          "below": 21,
+          "counted": 22,
+          "sentence": "lower_almost"
+        },
+        "without_part_year": {
+          "above": 1,
+          "below": 20,
+          "counted": 21,
+          "sentence": "lower_almost"
+        },
+        "with_baseline": {
+          "above": 1,
+          "below": 22,
+          "counted": 23,
+          "sentence": "lower_almost"
+        },
+        "one_choice_only": {
+          "above": 1,
+          "below": 18,
+          "counted": 19,
+          "sentence": "lower_almost"
+        }
+      }
+    },
+    {
+      "district": 2,
+      "sentence": "lower_all",
+      "definitions": {
+        "run_rows": {
+          "above": 0,
+          "below": 20,
+          "counted": 20,
+          "sentence": "lower_all"
+        },
+        "without_part_year": {
+          "above": 0,
+          "below": 19,
+          "counted": 19,
+          "sentence": "lower_all"
+        },
+        "with_baseline": {
+          "above": 0,
+          "below": 21,
+          "counted": 21,
+          "sentence": "lower_all"
+        },
+        "one_choice_only": {
+          "above": 0,
+          "below": 17,
+          "counted": 17,
+          "sentence": "lower_all"
+        }
+      }
+    },
+    {
+      "district": 3,
+      "sentence": "mixed",
+      "definitions": {
+        "run_rows": {
+          "above": 15,
+          "below": 6,
+          "counted": 21,
+          "sentence": "mixed"
+        },
+        "without_part_year": {
+          "above": 14,
+          "below": 6,
+          "counted": 20,
+          "sentence": "mixed"
+        },
+        "with_baseline": {
+          "above": 16,
+          "below": 6,
+          "counted": 22,
+          "sentence": "mixed"
+        },
+        "one_choice_only": {
+          "above": 14,
+          "below": 4,
+          "counted": 18,
+          "sentence": "mixed"
+        }
+      }
+    },
+    {
+      "district": 4,
+      "sentence": "higher_all",
+      "definitions": {
+        "run_rows": {
+          "above": 21,
+          "below": 0,
+          "counted": 21,
+          "sentence": "higher_all"
+        },
+        "without_part_year": {
+          "above": 20,
+          "below": 0,
+          "counted": 20,
+          "sentence": "higher_all"
+        },
+        "with_baseline": {
+          "above": 22,
+          "below": 0,
+          "counted": 22,
+          "sentence": "higher_all"
+        },
+        "one_choice_only": {
+          "above": 18,
+          "below": 0,
+          "counted": 18,
+          "sentence": "higher_all"
+        }
+      }
+    },
+    {
+      "district": 5,
+      "sentence": "higher_almost",
+      "definitions": {
+        "run_rows": {
+          "above": 17,
+          "below": 4,
+          "counted": 21,
+          "sentence": "higher_almost"
+        },
+        "without_part_year": {
+          "above": 17,
+          "below": 3,
+          "counted": 20,
+          "sentence": "higher_almost"
+        },
+        "with_baseline": {
+          "above": 18,
+          "below": 4,
+          "counted": 22,
+          "sentence": "higher_almost"
+        },
+        "one_choice_only": {
+          "above": 15,
+          "below": 3,
+          "counted": 18,
+          "sentence": "higher_almost"
+        }
+      }
+    },
+    {
+      "district": 6,
+      "sentence": "mixed",
+      "definitions": {
+        "run_rows": {
+          "above": 6,
+          "below": 15,
+          "counted": 21,
+          "sentence": "mixed"
+        },
+        "without_part_year": {
+          "above": 6,
+          "below": 14,
+          "counted": 20,
+          "sentence": "mixed"
+        },
+        "with_baseline": {
+          "above": 6,
+          "below": 16,
+          "counted": 22,
+          "sentence": "mixed"
+        },
+        "one_choice_only": {
+          "above": 4,
+          "below": 14,
+          "counted": 18,
+          "sentence": "mixed"
+        }
+      }
+    },
+    {
+      "district": 7,
+      "sentence": "higher_almost",
+      "definitions": {
+        "run_rows": {
+          "above": 20,
+          "below": 1,
+          "counted": 21,
+          "sentence": "higher_almost"
+        },
+        "without_part_year": {
+          "above": 19,
+          "below": 1,
+          "counted": 20,
+          "sentence": "higher_almost"
+        },
+        "with_baseline": {
+          "above": 21,
+          "below": 1,
+          "counted": 22,
+          "sentence": "higher_almost"
+        },
+        "one_choice_only": {
+          "above": 17,
+          "below": 1,
+          "counted": 18,
+          "sentence": "higher_almost"
+        }
+      }
+    },
+    {
+      "district": 8,
+      "sentence": "lower_almost",
+      "definitions": {
+        "run_rows": {
+          "above": 3,
+          "below": 19,
+          "counted": 22,
+          "sentence": "lower_almost"
+        },
+        "without_part_year": {
+          "above": 3,
+          "below": 18,
+          "counted": 21,
+          "sentence": "lower_almost"
+        },
+        "with_baseline": {
+          "above": 3,
+          "below": 20,
+          "counted": 23,
+          "sentence": "lower_almost"
+        },
+        "one_choice_only": {
+          "above": 2,
+          "below": 17,
+          "counted": 19,
+          "sentence": "lower_almost"
+        }
+      }
+    },
+    {
+      "district": 9,
+      "sentence": "higher_almost",
+      "definitions": {
+        "run_rows": {
+          "above": 20,
+          "below": 2,
+          "counted": 22,
+          "sentence": "higher_almost"
+        },
+        "without_part_year": {
+          "above": 19,
+          "below": 2,
+          "counted": 21,
+          "sentence": "higher_almost"
+        },
+        "with_baseline": {
+          "above": 21,
+          "below": 2,
+          "counted": 23,
+          "sentence": "higher_almost"
+        },
+        "one_choice_only": {
+          "above": 17,
+          "below": 2,
+          "counted": 19,
+          "sentence": "higher_almost"
+        }
+      }
+    }
+  ],
+  "buildings": {
+    "totals": {
+      "district_1": {
+        "buildings": 5852,
+        "rental_units": 17291
+      },
+      "district_2": {
+        "buildings": 4841,
+        "rental_units": 14902
+      },
+      "district_3": {
+        "buildings": 6338,
+        "rental_units": 13891
+      },
+      "district_4": {
+        "buildings": 6655,
+        "rental_units": 13304
+      },
+      "district_5": {
+        "buildings": 6237,
+        "rental_units": 10943
+      },
+      "district_6": {
+        "buildings": 5135,
+        "rental_units": 10984
+      },
+      "district_7": {
+        "buildings": 3837,
+        "rental_units": 10262
+      },
+      "district_8": {
+        "buildings": 2485,
+        "rental_units": 15453
+      },
+      "district_9": {
+        "buildings": 4741,
+        "rental_units": 18382
+      },
+      "boston": {
+        "buildings": 46281,
+        "rental_units": 125776
+      }
+    },
+    "dimensions": [
+      {
+        "id": "size",
+        "bands": [
+          {
+            "band": "units <4",
+            "areas": {
+              "district_1": {
+                "buildings": 4634,
+                "rental_units": 9142
+              },
+              "district_2": {
+                "buildings": 3762,
+                "rental_units": 7235
+              },
+              "district_3": {
+                "buildings": 5775,
+                "rental_units": 11021
+              },
+              "district_4": {
+                "buildings": 6328,
+                "rental_units": 11511
+              },
+              "district_5": {
+                "buildings": 5932,
+                "rental_units": 8798
+              },
+              "district_6": {
+                "buildings": 4679,
+                "rental_units": 7538
+              },
+              "district_7": {
+                "buildings": 3037,
+                "rental_units": 5582
+              },
+              "district_8": {
+                "buildings": 1053,
+                "rental_units": 2103
+              },
+              "district_9": {
+                "buildings": 3938,
+                "rental_units": 7120
+              },
+              "boston": {
+                "buildings": 39259,
+                "rental_units": 70233
+              }
+            }
+          },
+          {
+            "band": "units 4-6",
+            "areas": {
+              "district_1": {
+                "buildings": 835,
+                "rental_units": 3139
+              },
+              "district_2": {
+                "buildings": 724,
+                "rental_units": 2251
+              },
+              "district_3": {
+                "buildings": 417,
+                "rental_units": 1497
+              },
+              "district_4": {
+                "buildings": 257,
+                "rental_units": 1124
+              },
+              "district_5": {
+                "buildings": 207,
+                "rental_units": 897
+              },
+              "district_6": {
+                "buildings": 281,
+                "rental_units": 1083
+              },
+              "district_7": {
+                "buildings": 599,
+                "rental_units": 2187
+              },
+              "district_8": {
+                "buildings": 632,
+                "rental_units": 2288
+              },
+              "district_9": {
+                "buildings": 351,
+                "rental_units": 1598
+              },
+              "boston": {
+                "buildings": 4340,
+                "rental_units": 16236
+              }
+            }
+          },
+          {
+            "band": "units 7-49",
+            "areas": {
+              "district_1": {
+                "buildings": 354,
+                "rental_units": 3037
+              },
+              "district_2": {
+                "buildings": 310,
+                "rental_units": 2419
+              },
+              "district_3": {
+                "shown": "not shown"
+              },
+              "district_4": {
+                "shown": "not shown"
+              },
+              "district_5": {
+                "buildings": 93,
+                "rental_units": 1127
+              },
+              "district_6": {
+                "buildings": 155,
+                "rental_units": 1469
+              },
+              "district_7": {
+                "buildings": 193,
+                "rental_units": 2058
+              },
+              "district_8": {
+                "buildings": 763,
+                "rental_units": 8379
+              },
+              "district_9": {
+                "buildings": 408,
+                "rental_units": 6534
+              },
+              "boston": {
+                "buildings": 2482,
+                "rental_units": 26661
+              }
+            }
+          },
+          {
+            "band": "units 50+",
+            "areas": {
+              "district_1": {
+                "buildings": 29,
+                "rental_units": 1973
+              },
+              "district_2": {
+                "buildings": 45,
+                "rental_units": 2997
+              },
+              "district_3": {
+                "shown": "not shown"
+              },
+              "district_4": {
+                "shown": "fewer than 5"
+              },
+              "district_5": {
+                "buildings": 5,
+                "rental_units": 121
+              },
+              "district_6": {
+                "buildings": 20,
+                "rental_units": 894
+              },
+              "district_7": {
+                "buildings": 8,
+                "rental_units": 435
+              },
+              "district_8": {
+                "buildings": 37,
+                "rental_units": 2683
+              },
+              "district_9": {
+                "buildings": 44,
+                "rental_units": 3130
+              },
+              "boston": {
+                "buildings": 200,
+                "rental_units": 12646
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "citation_history",
+        "bands": [
+          {
+            "band": "citations <1",
+            "areas": {
+              "district_1": {
+                "buildings": 5757,
+                "rental_units": 16785
+              },
+              "district_2": {
+                "buildings": 4788,
+                "rental_units": 14493
+              },
+              "district_3": {
+                "buildings": 6162,
+                "rental_units": 13296
+              },
+              "district_4": {
+                "buildings": 6319,
+                "rental_units": 12231
+              },
+              "district_5": {
+                "buildings": 6067,
+                "rental_units": 10024
+              },
+              "district_6": {
+                "buildings": 5053,
+                "rental_units": 10488
+              },
+              "district_7": {
+                "buildings": 3640,
+                "rental_units": 9369
+              },
+              "district_8": {
+                "buildings": 2368,
+                "rental_units": 13551
+              },
+              "district_9": {
+                "buildings": 4588,
+                "rental_units": 16061
+              },
+              "boston": {
+                "buildings": 44902,
+                "rental_units": 116662
+              }
+            }
+          },
+          {
+            "band": "citations 1-1",
+            "areas": {
+              "district_1": {
+                "buildings": 59,
+                "rental_units": 275
+              },
+              "district_2": {
+                "buildings": 41,
+                "rental_units": 342
+              },
+              "district_3": {
+                "buildings": 109,
+                "rental_units": 372
+              },
+              "district_4": {
+                "buildings": 178,
+                "rental_units": 561
+              },
+              "district_5": {
+                "buildings": 87,
+                "rental_units": 415
+              },
+              "district_6": {
+                "buildings": 57,
+                "rental_units": 331
+              },
+              "district_7": {
+                "buildings": 111,
+                "rental_units": 470
+              },
+              "district_8": {
+                "buildings": 80,
+                "rental_units": 1103
+              },
+              "district_9": {
+                "buildings": 110,
+                "rental_units": 1352
+              },
+              "boston": {
+                "buildings": 832,
+                "rental_units": 5221
+              }
+            }
+          },
+          {
+            "band": "citations 2-3",
+            "areas": {
+              "district_1": {
+                "shown": "not shown"
+              },
+              "district_2": {
+                "buildings": 12,
+                "rental_units": 67
+              },
+              "district_3": {
+                "buildings": 61,
+                "rental_units": 198
+              },
+              "district_4": {
+                "buildings": 138,
+                "rental_units": 437
+              },
+              "district_5": {
+                "buildings": 71,
+                "rental_units": 394
+              },
+              "district_6": {
+                "shown": "not shown"
+              },
+              "district_7": {
+                "shown": "not shown"
+              },
+              "district_8": {
+                "shown": "not shown"
+              },
+              "district_9": {
+                "shown": "not shown"
+              },
+              "boston": {
+                "buildings": 494,
+                "rental_units": 3438
+              }
+            }
+          },
+          {
+            "band": "citations 4+",
+            "areas": {
+              "district_1": {
+                "shown": "fewer than 5"
+              },
+              "district_2": {
+                "buildings": 0,
+                "rental_units": 0
+              },
+              "district_3": {
+                "buildings": 6,
+                "rental_units": 25
+              },
+              "district_4": {
+                "buildings": 20,
+                "rental_units": 75
+              },
+              "district_5": {
+                "buildings": 12,
+                "rental_units": 110
+              },
+              "district_6": {
+                "shown": "fewer than 5"
+              },
+              "district_7": {
+                "shown": "fewer than 5"
+              },
+              "district_8": {
+                "shown": "fewer than 5"
+              },
+              "district_9": {
+                "shown": "fewer than 5"
+              },
+              "boston": {
+                "buildings": 53,
+                "rental_units": 455
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "owner_type",
+        "bands": [
+          {
+            "band": "company",
+            "areas": {
+              "district_1": {
+                "buildings": 1117,
+                "rental_units": 4524
+              },
+              "district_2": {
+                "buildings": 1716,
+                "rental_units": 5907
+              },
+              "district_3": {
+                "buildings": 1215,
+                "rental_units": 3480
+              },
+              "district_4": {
+                "buildings": 763,
+                "rental_units": 2358
+              },
+              "district_5": {
+                "buildings": 613,
+                "rental_units": 1909
+              },
+              "district_6": {
+                "buildings": 940,
+                "rental_units": 2813
+              },
+              "district_7": {
+                "buildings": 914,
+                "rental_units": 3372
+              },
+              "district_8": {
+                "buildings": 1114,
+                "rental_units": 7175
+              },
+              "district_9": {
+                "buildings": 1239,
+                "rental_units": 6852
+              },
+              "boston": {
+                "buildings": 9704,
+                "rental_units": 38593
+              }
+            }
+          },
+          {
+            "band": "individual",
+            "areas": {
+              "district_1": {
+                "buildings": 2830,
+                "rental_units": 6051
+              },
+              "district_2": {
+                "buildings": 1601,
+                "rental_units": 3044
+              },
+              "district_3": {
+                "buildings": 3828,
+                "rental_units": 7268
+              },
+              "district_4": {
+                "buildings": 4847,
+                "rental_units": 8645
+              },
+              "district_5": {
+                "buildings": 4605,
+                "rental_units": 6798
+              },
+              "district_6": {
+                "buildings": 2879,
+                "rental_units": 4762
+              },
+              "district_7": {
+                "buildings": 2046,
+                "rental_units": 3960
+              },
+              "district_8": {
+                "buildings": 487,
+                "rental_units": 1630
+              },
+              "district_9": {
+                "buildings": 2381,
+                "rental_units": 4609
+              },
+              "boston": {
+                "buildings": 25563,
+                "rental_units": 46859
+              }
+            }
+          },
+          {
+            "band": "public",
+            "areas": {
+              "district_1": {
+                "buildings": 0,
+                "rental_units": 0
+              },
+              "district_2": {
+                "buildings": 0,
+                "rental_units": 0
+              },
+              "district_3": {
+                "shown": "fewer than 5"
+              },
+              "district_4": {
+                "buildings": 0,
+                "rental_units": 0
+              },
+              "district_5": {
+                "buildings": 0,
+                "rental_units": 0
+              },
+              "district_6": {
+                "buildings": 0,
+                "rental_units": 0
+              },
+              "district_7": {
+                "buildings": 0,
+                "rental_units": 0
+              },
+              "district_8": {
+                "buildings": 0,
+                "rental_units": 0
+              },
+              "district_9": {
+                "buildings": 0,
+                "rental_units": 0
+              },
+              "boston": {
+                "shown": "fewer than 5"
+              }
+            }
+          },
+          {
+            "band": "subsidized or nonprofit",
+            "areas": {
+              "district_1": {
+                "buildings": 34,
+                "rental_units": 95
+              },
+              "district_2": {
+                "buildings": 17,
+                "rental_units": 75
+              },
+              "district_3": {
+                "shown": "not shown"
+              },
+              "district_4": {
+                "buildings": 172,
+                "rental_units": 371
+              },
+              "district_5": {
+                "buildings": 64,
+                "rental_units": 328
+              },
+              "district_6": {
+                "buildings": 27,
+                "rental_units": 47
+              },
+              "district_7": {
+                "buildings": 127,
+                "rental_units": 421
+              },
+              "district_8": {
+                "buildings": 23,
+                "rental_units": 161
+              },
+              "district_9": {
+                "buildings": 35,
+                "rental_units": 452
+              },
+              "boston": {
+                "shown": "not shown"
+              }
+            }
+          },
+          {
+            "band": "trust",
+            "areas": {
+              "district_1": {
+                "buildings": 1871,
+                "rental_units": 6621
+              },
+              "district_2": {
+                "buildings": 1507,
+                "rental_units": 5876
+              },
+              "district_3": {
+                "buildings": 1245,
+                "rental_units": 2983
+              },
+              "district_4": {
+                "buildings": 873,
+                "rental_units": 1930
+              },
+              "district_5": {
+                "buildings": 955,
+                "rental_units": 1908
+              },
+              "district_6": {
+                "buildings": 1289,
+                "rental_units": 3362
+              },
+              "district_7": {
+                "buildings": 750,
+                "rental_units": 2509
+              },
+              "district_8": {
+                "buildings": 861,
+                "rental_units": 6487
+              },
+              "district_9": {
+                "buildings": 1086,
+                "rental_units": 6469
+              },
+              "boston": {
+                "buildings": 10465,
+                "rental_units": 38214
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
