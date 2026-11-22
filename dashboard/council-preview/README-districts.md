@@ -1,0 +1,82 @@
+# District pages (first build)
+
+One page per council district, `dist/districts/<n>/index.html`, and a picker,
+`dist/districts/index.html`. Built beside the existing council preview (`README.md`), which is
+unchanged and still builds byte for byte as before. **Nothing here deploys**; `dist/` is ignored
+by git.
+
+## The two steps
+
+Standard library only. Run from this folder.
+
+```
+# 1. Figures from the verified run folders (read-only)
+python -I -B export_districts.py --run-dir RUN_DIR --buildings-dir BUILDINGS_DIR \
+    --out data/districts.json --snapshot-date 2026-11-17 --run-date 2026-11-18
+
+# 2. The pages
+python -I -B build_districts.py      # writes dist/districts/
+
+# Tests (both pages; made-up data for the export)
+python -I -B -m unittest discover -s tests -v
+```
+
+`RUN_DIR` is the main run's output folder (the same four files and pins as `export_counts.py`);
+`BUILDINGS_DIR` is the folder of the all-district buildings table. Nothing else in either
+folder is opened.
+
+## What `export_districts.py` reads and refuses
+
+- Only the five files in `PINNED_RUN` and `PINNED_BUILDINGS`, each checked against its SHA-256
+  before it is parsed. Any other name, a link or a changed file is refused.
+- The one-change rows are the G1 rows of `results.csv` whose label is not `grid`, in the run's
+  order; the export refuses any other list or order. The row that was not run (D3) is recorded
+  by label only. The two counts are the baseline (`P1.C1.D1.O1.*`) and the wider count
+  (`P1.C1.D4.O1.*`); the export refuses if the unsplit wards fall in different districts
+  under the two counts, or if the buildings totals differ from the run's.
+- **Under 20 complaints**: a district row keeps only `complaints`, `rental_units` and
+  `hidden: true`; a ward or piece keeps only its complaints and rental units. No rate, limit or
+  class of such a row is written. The export refuses a suppression flag that disagrees with the
+  count, and a hidden row that carries a class.
+- **Small building cells**: a cell of 1 to 4 buildings is written as `{"shown": "fewer than 5"}`
+  and the cells in `WITHHELD` as `{"shown": "not shown"}`; neither keeps its buildings or rental
+  units. Housing age (the file's fourth dimension) is not read into the output.
+
+### Why each further cell is withheld
+
+The nine pages together publish every district column and the Boston column, so Boston minus
+the other districts is a row total across pages; each district's total is a column total. A
+withheld number is safe only if some other table that agrees with everything shown gives it a
+different value. `unsafe_cells` checks this by moves around rectangles of withheld cells (the
+never-shown no-district column counts as withheld): every cell of 1 to 4 buildings must be able
+to take each value 1 to 4, and every other withheld number must be able to move. The export
+refuses if any cannot, and refuses if the cells of 1 to 4 buildings change (`EXPECTED_SMALL`).
+
+| Small cell | Further cells withheld | Why |
+|---|---|---|
+| Size 50+ units, District 4 | 7 to 49 units, District 4; 50+ and 7 to 49 units, District 3 | One cell alone follows from District 4's total; and Boston's 50+ row minus the other districts leaves only District 4 (no-district holds none), so a second district in that row must be withheld too, with its own second cell |
+| Citation dates 4+, Districts 1, 6, 7, 8, 9 | 2 or 3 dates, the same five districts | Each column needs a second cell; the five 4+ cells and five 2-or-3 cells then trade with one another |
+| Owner type public, District 3 and Boston | Subsidized or nonprofit, District 3 and Boston | Boston's public cell is itself small, so the Boston column (on every page) needs a second cell |
+
+## `data/districts.json`
+
+| Key | Contents |
+|---|---|
+| `provenance` | engine commit, the two dates, both manifest hashes, the buildings code commit, and the SHA-256 of each file read |
+| `counts` | `main`, then `wider`: Boston's complaints, rental units and rate; the nine districts (rate, limits and classes at 95% and 99.8%); the 22 wards with their pieces (counts and rates only) |
+| `one_change` | `not_run` (labels) and `rows`: label, plain-language name (the existing preview's District 7 names; `null` where none exists), specification, how many choices it changes, part-year flag, what it divides by, Boston's rate, and the nine districts |
+| `headline` | for each district the middle sentence's key and the rule's counts under four definitions |
+| `buildings` | totals for the nine districts and Boston, and three dimensions of bands |
+
+## `build_districts.py`
+
+Reads only `data/districts.json` and `prose-districts.md`. `WIDER_COUNT_ENABLED` (True) puts the
+switch, the wider-count numbers, the wider label line, the two context lines and the "main
+count only" lines in the pages; False leaves all of them out. The build refuses when the four
+headline definitions disagree, when its own count of the one-change rows differs from the
+export's, when a hidden row carries more than its counts, when a building cell of 1 to 4 is
+shown, or when a district is not within at both levels (the headline's third sentence).
+
+Every sentence on the pages is in `prose-districts.md` with its source. The one inline script
+is pinned in the content security policy by its SHA-256; with scripts off the page shows the
+main count and hides the switch and the Print button.

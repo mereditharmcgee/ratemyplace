@@ -1,0 +1,636 @@
+"""Unit tests for the district pages: the export on made-up data in a temporary folder, the
+committed data/districts.json, and the pages built from it under both settings.
+
+Run from dashboard/council-preview:
+
+    python -I -B -m unittest discover -s tests -v
+"""
+
+import base64
+import builtins
+import copy
+import csv
+import hashlib
+import html as _html
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+
+FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, FOLDER)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import build  # noqa: E402
+import build_districts as bd  # noqa: E402
+import export_districts as ex  # noqa: E402
+from test_council_preview import excluded_hits  # noqa: E402
+
+PROV = {"manifest_sha256": "a" * 64, "ward_layer_manifest_sha256": "b" * 64, "git_commit": "c" * 40, "scope": "full"}
+COLUMNS = ["spec_id", "labels", "geography", "area", "status", "events", "exposure", "rate", "rate_unit", "suppressed",
+           "lo95", "hi95", "lo99.8", "hi99.8", "class99.8", "class95"] + list(PROV)
+SPECS = {
+    "D3": "P1.C1.D3.O1.G1.Y2025.Q0", "BASE": "P1.C1.D1.O1.G1.Y2025.Q0", "P2": "P2.C1.D1.O1.G1.Y2025.Q0",
+    "P3": "P3.C1.D1.O1.G1.Y2025.Q0", "P4": "P4.C1.D1.O1.G1.Y2025.Q0", "P5": "P5.C1.D1.O1.G1.Y2025.Q0",
+    "C2": "P1.C2.D1.O1.G1.Y2025.Q0", "C3": "P1.C3.D2.O1.G1.Y2025.Q0", "D2": "P1.C1.D2.O1.G1.Y2025.Q0",
+    "D4": "P1.C1.D4.O1.G1.Y2025.Q0", "O2": "P1.C1.D1.O2.G1.Y2025.Q0", "O3": "P1.C1.D1.O3.G1.Y2025.Q0",
+    "O2-D4": "P1.C1.D4.O2.G1.Y2025.Q0", "O3-D4": "P1.C1.D4.O3.G1.Y2025.Q0", "O4a": "P1.C1.D1.O4a.G1.Y2025.Q0",
+    "O4b": "P1.C1.D1.O4b.G1.Y2025.Q0", "O4c": "P1.C1.D1.O4c.G1.Y2025.Q0", "O4d": "P1.C1.D1.O4d.G1.Y2025.Q0",
+    "Y2023": "P1.C1.D1.O1.G1.Y2023.Q0", "Y2024": "P1.C1.D1.O1.G1.Y2024.Q0", "Q1": "P1.C1.D1.O1.G1.Y2025.Q1",
+    "Q2": "P1.C1.D1.O1.G1.Y2025.Q2", "Q3": "P1.C1.D1.O1.G1.Y2025.Q3",
+    "Y2026p (descriptive)": "P1.C1.D1.O1.G1.Y2026p.Q0",
+}
+SPLIT_PIECES = {"3|1": 30, "3|8": 4, "21|9": 60, "21|8": 2, "4|7": 25, "4|2": 26}
+PLACEMENT = {w: 1 + w % 9 for w in range(1, 23) if w not in (3, 4, 21)}
+MADE_UP_SMALL = (("size", "units 50+", "district_1"),)
+MADE_UP_WITHHELD = (("size", "units 50+", "district_2"), ("size", "units 7-49", "district_1"),
+                    ("size", "units 7-49", "district_2"))
+AREAS = ["district_%d" % d for d in range(1, 10)]
+
+
+def g1_row(label, area, events, exposure, unit="per 1,000 rental units", hidden=False):
+    r = {"spec_id": SPECS[label], "labels": label, "geography": "G1", "area": area, "status": "run",
+         "events": "%.1f" % events, "exposure": "%.1f" % exposure, "rate": repr(1000.0 * events / exposure),
+         "rate_unit": unit, "suppressed": "True" if events < 20 else "False"}
+    r.update({k: "" for k in ("lo95", "hi95", "lo99.8", "hi99.8", "class99.8", "class95")})
+    if area != "citywide":
+        cls = "suppressed" if events < 20 else "within"
+        r.update({"lo95": "9.5", "hi95": "43.25", "lo99.8": "-0.75", "hi99.8": "53.125", "class99.8": cls, "class95": cls})
+    r.update(PROV)
+    return r
+
+
+def g2_row(spec, geo, area, events, exposure):
+    r = {"spec_id": spec, "labels": "BASE", "geography": geo, "area": area, "status": "run", "events": "%.1f" % events,
+         "exposure": "%.1f" % exposure, "rate": repr(1000.0 * events / exposure), "rate_unit": "per 1,000 rental units",
+         "suppressed": "True" if events < 20 else "False"}
+    r.update({k: "" for k in ("lo95", "hi95", "lo99.8", "hi99.8", "class99.8", "class95")})
+    r.update(PROV)
+    return r
+
+
+def made_up_buildings(totals_units):
+    """A made-up buildings file: district d has 1000 + d buildings. One small cell (size 50+,
+    District 1: 2 buildings) protected by a rectangle with District 2 (MADE_UP_WITHHELD)."""
+    def band_split(total, parts):
+        return [total - sum(parts)] + parts
+    dims = []
+    areas = {}
+    for i, a in enumerate(AREAS):
+        areas[a] = (1000 + i + 1, totals_units[i + 1])
+    areas["no_district"] = (10, 20)
+    shapes = {
+        "size": ("units <4", "units 4-6", "units 7-49", "units 50+"),
+        "citation_history": ("citations <1", "citations 1-1", "citations 2-3", "citations 4+"),
+        "owner_type": ("company", "individual", "public", "subsidized or nonprofit", "trust"),
+    }
+    for dim_id, bands in shapes.items():
+        cols = {}
+        for a, (nb, nu) in areas.items():
+            k = len(bands) - 1
+            if a == "no_district":
+                b, u = [nb] + [0] * k, [nu] + [0] * k
+            else:
+                b, u = band_split(nb, [20] * k), band_split(nu, [100] * k)
+                if dim_id == "size" and a == "district_1":
+                    b = band_split(nb, [20, 38, 2])
+                if dim_id == "size" and a == "district_2":
+                    b = band_split(nb, [20, 20, 10])
+            cols[a] = (b, u)
+        rows = []
+        for j, band in enumerate(bands):
+            row = {"band": band}
+            for a in AREAS + ["no_district"]:
+                row[a] = {"buildings": cols[a][0][j], "rental_units": cols[a][1][j]}
+            row["boston"] = {k: sum(row[a][k] for a in AREAS + ["no_district"]) for k in ("buildings", "rental_units")}
+            rows.append(row)
+        dims.append({"id": dim_id, "bands": rows})
+    dims.append({"id": "age", "bands": []})
+    frame = {a: {"buildings": v[0], "rental_units": v[1]} for a, v in areas.items()}
+    frame["boston"] = {k: sum(frame[a][k] for a in AREAS + ["no_district"]) for k in ("buildings", "rental_units")}
+    return {"areas": AREAS + ["no_district", "boston"], "snapshot": {"manifest_sha256": PROV["manifest_sha256"]},
+            "code_commit": "d" * 40, "frame": frame, "dimensions": dims}
+
+
+def make_run(run, bdir):
+    """Made-up run and buildings folders. Returns (run pins, buildings pins)."""
+    ward_counts = {w: (7 if w == 2 else 50 + w, 2 ** (w + 4)) for w in range(1, 23)}
+    totals = {d: [0, 0] for d in range(1, 10)}
+    for p, ev in SPLIT_PIECES.items():
+        totals[int(p.split("|")[1])][0] += ev
+        totals[int(p.split("|")[1])][1] += 900
+    for w, d in PLACEMENT.items():
+        totals[d][0] += ward_counts[w][0]
+        totals[d][1] += ward_counts[w][1]
+    bdoc = made_up_buildings({d: totals[d][1] for d in totals})
+    rows = [{"spec_id": SPECS["D3"], "labels": "D3", "geography": "G1", "area": "", "status": "not run: source unavailable",
+             **{k: "" for k in COLUMNS if k not in ("spec_id", "labels", "geography", "area", "status") and k not in PROV},
+             **PROV}]
+    boston_c = sum(v[0] for v in totals.values())
+    boston_u = sum(v[1] for v in totals.values())
+    for label in ex.ONE_CHANGE_LABELS[1:]:
+        unit = {"C3": "percent of buildings", "D2": "per 100 rental buildings"}.get(label, "per 1,000 rental units")
+        for d in range(1, 10):
+            c, u = totals[d]
+            if label == "O4d" and d == 7:
+                c = 5
+            elif label not in ("BASE", "D4"):
+                c = c + (d - 5) * 3  # District 1 lower, District 9 higher than the rest
+            if unit != "per 1,000 rental units":
+                u = 1000 + d
+            rows.append(g1_row(label, str(d), c, u, unit))
+        bu = sum(1000 + d for d in range(1, 10)) + 10 if unit != "per 1,000 rental units" else boston_u
+        rows.append(g1_row(label, "citywide", boston_c, bu, unit))
+    for spec in (ex.MAIN_G2, ex.WIDER_G2):
+        rows.append(g2_row(spec, "G2", "citywide", boston_c, boston_u))
+        for w in range(1, 23):
+            rows.append(g2_row(spec, "G2", str(w), *ward_counts[w]))
+        for p, ev in SPLIT_PIECES.items():
+            rows.append(g2_row(spec, "G2 ward-by-district piece", p, ev, 900))
+    with open(os.path.join(run, "results.csv"), "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+    slots = {k: v for k, v in SPECS.items() if k != "Y2026p (descriptive)"}
+    areas = {str(d): {"area": str(d), "baseline_class998": "within"} for d in range(1, 10)}
+    docs = {
+        "verdicts.json": dict(PROV, by_geography={"G1": {"baseline_spec_id": ex.MAIN_G1, "slot_spec_ids": slots, "areas": areas}}),
+        "descriptive.json": dict(PROV, split_wards_rental_unit_share_by_district={
+            "split_wards": ["21", "3", "4"], "pieces": sorted(SPLIT_PIECES)}),
+        "run_info.json": dict(PROV, open_decisions=[], preflight={"baseline_against_published": "MATCH"}),
+    }
+    for name, doc in docs.items():
+        with open(os.path.join(run, name), "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+    with open(os.path.join(bdir, "district_buildings_by_band.json"), "w", encoding="utf-8") as f:
+        json.dump(bdoc, f)
+    pins = {}
+    for name in ("results.csv", "verdicts.json", "descriptive.json", "run_info.json"):
+        with open(os.path.join(run, name), "rb") as f:
+            pins[name] = hashlib.sha256(f.read()).hexdigest()
+    with open(os.path.join(bdir, "district_buildings_by_band.json"), "rb") as f:
+        bpins = {"district_buildings_by_band.json": hashlib.sha256(f.read()).hexdigest()}
+    return pins, bpins
+
+
+class MadeUp(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.run = os.path.join(self.tmp.name, "run")
+        self.bdir = os.path.join(self.tmp.name, "bld")
+        os.makedirs(self.run)
+        os.makedirs(self.bdir)
+        self.pins, self.bpins = make_run(self.run, self.bdir)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def export(self, **kw):
+        kw.setdefault("withheld", MADE_UP_WITHHELD)
+        kw.setdefault("expected_small", MADE_UP_SMALL)
+        return ex.build_districts(self.run, self.bdir, self.pins, self.bpins, "2001-02-03", "2001-02-04", **kw)
+
+    def test_made_up_export(self):
+        data = self.export()
+        check_closed_list(self, data)
+        rows = data["one_change"]["rows"]
+        self.assertEqual(data["one_change"]["not_run"], ["D3"])
+        self.assertEqual([r["label"] for r in rows], list(ex.ONE_CHANGE_LABELS[1:]))
+        o4d = next(r for r in rows if r["label"] == "O4d")["districts"][6]
+        self.assertEqual(set(o4d), {"district", "complaints", "rental_units", "hidden"})
+        for h in data["headline"]:
+            run = h["definitions"]["run_rows"]
+            self.assertEqual(h["sentence"], ex.sentence_for(run["above"], run["below"], run["counted"]))
+            self.assertEqual(run["counted"], 21 if h["district"] == 7 else 22)  # O4d hidden in District 7
+        cells = data["buildings"]["dimensions"][0]["bands"]
+        self.assertEqual(cells[3]["areas"]["district_1"], {"shown": "fewer than 5"})
+        self.assertEqual(cells[3]["areas"]["district_2"], {"shown": "not shown"})
+
+    def test_refuses_withheld_cells_that_can_be_worked_out(self):
+        for i in range(len(MADE_UP_WITHHELD)):
+            short = MADE_UP_WITHHELD[:i] + MADE_UP_WITHHELD[i + 1:]
+            with self.assertRaisesRegex(ex.Refused, "worked out"):
+                self.export(withheld=short)
+
+    def test_refuses_when_the_small_cells_change(self):
+        with self.assertRaisesRegex(ex.Refused, "work out the withheld cells again"):
+            self.export(expected_small=())
+
+    def test_refuses_a_changed_file(self):
+        with open(os.path.join(self.run, "run_info.json"), "a") as f:
+            f.write(" ")
+        with self.assertRaisesRegex(ex.Refused, "SHA-256"):
+            self.export()
+
+    def test_refuses_names_off_the_allow_list(self):
+        with self.assertRaisesRegex(ex.Refused, "allow-list"):
+            ex.read_pinned(self.run, "funnels.json", self.pins)
+        with self.assertRaisesRegex(ex.Refused, "allow-list"):
+            ex.read_pinned(self.run, "other.csv", dict(self.pins, **{"other.csv": "0" * 64}))
+
+    def test_reads_only_pinned_files(self):
+        opened = []
+        real_open = builtins.open
+
+        def spy(path, *a, **k):
+            opened.append(os.path.abspath(str(path)))
+            return real_open(path, *a, **k)
+        builtins.open = spy
+        try:
+            self.export()
+        finally:
+            builtins.open = real_open
+        names = {os.path.basename(p) for p in opened}
+        self.assertEqual(names, set(ex.PINNED_RUN) | set(ex.PINNED_BUILDINGS))
+
+    def test_refuses_a_suppression_flag_that_disagrees(self):
+        path = os.path.join(self.run, "results.csv")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        text = text.replace(",5.0,", ",5.0,", 1)
+        rows = list(csv.DictReader(text.splitlines()))
+        for r in rows:
+            if r["labels"] == "O4d" and r["area"] == "7":
+                r["suppressed"] = "False"
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=COLUMNS)
+            w.writeheader()
+            w.writerows(rows)
+        with open(path, "rb") as f:
+            self.pins["results.csv"] = hashlib.sha256(f.read()).hexdigest()
+        with self.assertRaisesRegex(ex.Refused, "suppression flag"):
+            self.export()
+
+    def test_refuses_output_inside_an_input_folder(self):
+        with self.assertRaisesRegex(ex.Refused, "inside an input folder"):
+            ex.write_out({}, os.path.join(self.bdir, "x.json"), self.run, self.bdir)
+
+    def test_command_line_uses_the_pinned_hashes(self):
+        out = os.path.join(self.tmp.name, "out.json")
+        rc = ex.main(["--run-dir", self.run, "--buildings-dir", self.bdir, "--out", out,
+                      "--snapshot-date", "2001-02-03", "--run-date", "2001-02-04"])
+        self.assertEqual(rc, 2)  # made-up files do not match the real pins
+        self.assertFalse(os.path.exists(out))
+
+    def test_made_up_pages_build(self):
+        data = self.export()
+        data["provenance"]["snapshot_date"] = "2026-11-17"
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        for wider in (True, False):
+            pages = bd.render_all(data, blocks, wider)
+            self.assertEqual(len(pages), 10)
+
+
+# ---------------------------------------------------------------- the committed data
+
+TOP = ["provenance", "counts", "one_change", "headline", "buildings"]
+DISTRICT_KEYS = {"district", "complaints", "rental_units", "rate", "lower_95", "upper_95", "class_95",
+                 "lower_99_8", "upper_99_8", "class_99_8"}
+HIDDEN_KEYS = {"district", "complaints", "rental_units", "hidden"}
+
+
+def check_closed_list(tc, data):
+    tc.assertEqual(list(data), TOP)
+    tc.assertEqual(set(data["provenance"]), {"engine_commit", "snapshot_date", "run_date", "snapshot_manifest_sha256",
+                                             "ward_layer_manifest_sha256", "buildings_code_commit", "input_files_sha256"})
+    tc.assertEqual([c["count"] for c in data["counts"]], ["main", "wider"])
+    for c in data["counts"]:
+        for d in c["districts"]:
+            tc.assertEqual(set(d), DISTRICT_KEYS)
+        for w in c["wards"]:
+            for e in [w] + w["pieces"]:
+                tc.assertEqual("rate" in e, e["complaints"] >= 20)
+    for r in data["one_change"]["rows"]:
+        tc.assertEqual(set(r), {"label", "name", "spec", "choices_changed", "part_year", "divided_by", "boston_rate", "districts"})
+        for d in r["districts"]:
+            if d["complaints"] < 20:
+                tc.assertEqual(set(d), HIDDEN_KEYS)
+            else:
+                tc.assertEqual(set(d), DISTRICT_KEYS)
+    for dim in data["buildings"]["dimensions"]:
+        for band in dim["bands"]:
+            for cell in band["areas"].values():
+                if "shown" in cell:
+                    tc.assertEqual(set(cell), {"shown"})
+                else:
+                    tc.assertEqual(set(cell), {"buildings", "rental_units"})
+                    tc.assertFalse(1 <= cell["buildings"] <= 4)
+
+
+def committed():
+    with open(os.path.join(FOLDER, bd.DATA), encoding="utf-8") as f:
+        return json.load(f)
+
+
+class Committed(unittest.TestCase):
+    def test_closed_list(self):
+        check_closed_list(self, committed())
+
+    def test_verified_facts(self):
+        d = committed()
+        main, wide = d["counts"]
+        self.assertEqual((main["boston"]["complaints"], main["boston"]["rental_units"], round(main["boston"]["rate"], 2)),
+                         (3290, 125776, 26.16))
+        self.assertEqual([round(x["rate"], 2) for x in main["districts"]],
+                         [16.42, 16.04, 30.16, 41.57, 29.61, 25.31, 32.74, 18.90, 30.74])
+        self.assertEqual((wide["boston"]["complaints"], wide["boston"]["rental_units"], round(wide["boston"]["rate"], 2)),
+                         (5261, 183233, 28.71))
+        for c in (main, wide):
+            for x in c["districts"]:
+                self.assertEqual((x["class_95"], x["class_99_8"]), ("within", "within"))
+        self.assertEqual(sum("rate" not in w for w in wide["wards"]), 0)
+        pieces = lambda c: [p for w in c["wards"] for p in w["pieces"]]  # noqa: E731
+        self.assertEqual(len(pieces(main)), 37)
+        self.assertEqual(sum("rate" not in p for p in pieces(wide)), 4)
+        self.assertEqual(sum("rate" not in p for p in pieces(main)), 11)
+        rows = d["one_change"]["rows"]
+        self.assertEqual(len(rows), 23)
+        self.assertEqual(d["one_change"]["not_run"], ["D3"])
+        hidden = {(r["label"], x["district"]) for r in rows for x in r["districts"] if x.get("hidden")}
+        self.assertEqual(hidden, {("O4d", n) for n in range(2, 8)} | {("P2", 2)})
+        totals = d["buildings"]["totals"]
+        want = {1: (5852, 17291), 2: (4841, 14902), 3: (6338, 13891), 4: (6655, 13304), 5: (6237, 10943),
+                6: (5135, 10984), 7: (3837, 10262), 8: (2485, 15453), 9: (4741, 18382)}
+        for n, (b, u) in want.items():
+            self.assertEqual((totals["district_%d" % n]["buildings"], totals["district_%d" % n]["rental_units"]), (b, u))
+        self.assertEqual((totals["boston"]["buildings"], totals["boston"]["rental_units"]), (46281, 125776))
+
+    def test_headline_sentences_and_four_definitions(self):
+        want = {1: ("lower_almost", 21, 22, "below"), 2: ("lower_all", 20, 20, "below"),
+                3: ("mixed", 15, 21, "above"), 4: ("higher_all", 21, 21, "above"),
+                5: ("higher_almost", 17, 21, "above"), 6: ("mixed", 15, 21, "below"),
+                7: ("higher_almost", 20, 21, "above"), 8: ("lower_almost", 19, 22, "below"),
+                9: ("higher_almost", 20, 22, "above")}
+        d = committed()
+        for h in d["headline"]:
+            s, k, n, side = want[h["district"]]
+            run = h["definitions"]["run_rows"]
+            self.assertEqual((h["sentence"], run[side], run["counted"]), (s, k, n))
+            self.assertEqual({v["sentence"] for v in h["definitions"].values()}, {s})
+            self.assertEqual(bd.headline_sentence(d, h["district"]), s)
+
+    def test_build_refuses_when_definitions_disagree(self):
+        d = committed()
+        d["headline"][0]["definitions"]["one_choice_only"]["sentence"] = "mixed"
+        with self.assertRaisesRegex(ValueError, "four definitions"):
+            bd.headline_sentence(d, 1)
+        d = committed()
+        d["one_change"]["rows"][3]["districts"][0]["rate"] = 999.0
+        with self.assertRaisesRegex(ValueError, "disagree with the one-change rows"):
+            bd.headline_sentence(d, 1)
+
+    def test_build_refuses_a_hidden_value(self):
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        d = committed()
+        row = next(r for r in d["one_change"]["rows"] if r["label"] == "O4d")
+        row["districts"][6]["rate"] = 1.0
+        with self.assertRaisesRegex(ValueError, "more than its complaints"):
+            bd.render_district(d, blocks, 7)
+        d = committed()
+        d["buildings"]["dimensions"][0]["bands"][3]["areas"]["district_4"] = {"buildings": 3, "rental_units": 9}
+        with self.assertRaisesRegex(ValueError, "1 to 4 buildings"):
+            bd.render_district(d, blocks, 4)
+
+    def test_the_withheld_cells(self):
+        d = committed()
+        got = sorted((dim["id"], b["band"], a, c["shown"]) for dim in d["buildings"]["dimensions"]
+                     for b in dim["bands"] for a, c in b["areas"].items() if "shown" in c)
+        want = sorted([x + ("fewer than 5",) for x in ex.EXPECTED_SMALL] + [x + ("not shown",) for x in ex.WITHHELD])
+        self.assertEqual(got, want)
+        self.assertNotIn("district_buildings_by_band", json.dumps(d["buildings"]))
+
+
+# ---------------------------------------------------------------- the pages
+
+def build_pages(wider):
+    return bd.render_all(committed(), bd.read_prose(os.path.join(FOLDER, bd.PROSE)), wider)
+
+
+def text_of(page):
+    t = re.sub(r"<style>.*?</style>|<script>.*?</script>", " ", page, flags=re.S)
+    return _html.unescape(re.sub(r"<[^>]+>", " ", t))
+
+
+BRIEF_HEADLINE_D7 = ("In 2025, District 7 had 32.7 living-conditions complaints for every 1,000 rental units, compared "
+                     "with 26.2 across Boston. It came out higher than Boston almost every way we counted. Boston's "
+                     "districts differ a lot from one another, and District 7's gap falls within that usual spread.")
+LABEL_LINE = "Showing the main count. Based on public city data as of November 17, 2026. All figures are estimates."
+MAIN_ONLY = "This part is shown for the main count only."
+CONTEXT_START = "To compare districts fairly, we need to know"
+
+
+BANNED = tuple("".join(x) for x in (
+    ("signifi", "cant"), ("signifi", "cantly"), ("unde", "r-repo", "rting"), ("unde", "rrepo", "rting"), ("ra", "nk"), ("doc", "ket"), ("19", "58"), ("cou", "rt"), ("absen", "tee"), ("par", "cel"),
+    ("tra", "ct"), ("neighbour", "hood"), ("neighbor", "hood")))
+
+
+class Pages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.on = build_pages(True)
+        cls.off = build_pages(False)
+
+    def test_two_builds_are_identical_and_the_existing_page_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "data"))
+            for rel in ("data/districts.json", "data/counts.json", "prose-districts.md", "prose-sources.md", "opening.md"):
+                shutil.copy(os.path.join(FOLDER, rel), os.path.join(tmp, rel))
+            outs = []
+            for _ in range(2):
+                out = bd.main(tmp)
+                got = {}
+                for dirpath, _, files in os.walk(out):
+                    for name in files:
+                        with open(os.path.join(dirpath, name), "rb") as f:
+                            got[os.path.relpath(os.path.join(dirpath, name), out)] = f.read()
+                outs.append(got)
+            self.assertEqual(outs[0], outs[1])
+            self.assertEqual(len(outs[0]), 10)
+            with open(build.main(tmp), "rb") as f:
+                self.assertEqual(hashlib.sha256(f.read()).hexdigest(),
+                                 "e1deb4d1d5e39becfcbb8035ca3b2ef392b9db817503e1813fef852592e6cd81")
+
+    def test_reads_only_files_inside_its_folder(self):
+        opened = []
+        real_open = builtins.open
+
+        def spy(path, *a, **k):
+            opened.append(os.path.abspath(str(path)))
+            return real_open(path, *a, **k)
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "data"))
+            shutil.copy(os.path.join(FOLDER, bd.DATA), os.path.join(tmp, "data"))
+            shutil.copy(os.path.join(FOLDER, bd.PROSE), tmp)
+            builtins.open = spy
+            try:
+                bd.main(tmp)
+            finally:
+                builtins.open = real_open
+            reads = [p for p in opened if not p.startswith(os.path.join(os.path.abspath(tmp), "dist"))]
+            self.assertEqual(sorted(os.path.basename(p) for p in reads), ["districts.json", "prose-districts.md"])
+
+    def test_approved_copy_word_for_word(self):
+        t = " ".join(text_of(self.off["7/index.html"]).split())
+        self.assertIn(BRIEF_HEADLINE_D7, t)
+        self.assertIn(LABEL_LINE, t)
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        brief, up = None, FOLDER
+        for _ in range(8):  # the brief sits in the main checkout's gitignored docs/coordination
+            path = os.path.join(up, "docs", "coordination", "2026-11-22-districts-brief.md")
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8") as f:
+                    brief = " ".join(f.read().split())
+                break
+            up = os.path.dirname(up)
+        if brief is None:
+            self.skipTest("the brief is not in this checkout")
+        for k, b in blocks.items():
+            if b["kind"] == "approved" and "{" not in b["text"]:
+                self.assertIn(b["text"], brief, k)
+
+    def test_headline_per_district(self):
+        d = committed()
+        sentences = {k: bd.read_prose(os.path.join(FOLDER, bd.PROSE))["headline-" + k]["text"] for k in bd.SENTENCES}
+        for n in range(1, 10):
+            t = " ".join(text_of(self.on["%d/index.html" % n]).split())
+            self.assertIn(sentences[bd.headline_sentence(d, n)], t)
+            self.assertIn("and District %d's gap falls within that usual spread." % n, t)
+            rate = "{:.1f}".format(d["counts"][0]["districts"][n - 1]["rate"])
+            self.assertIn("In 2025, District %d had %s living-conditions" % (n, rate), t)
+            for k, s in sentences.items():
+                if k != bd.headline_sentence(d, n):
+                    self.assertNotIn(s, t)
+
+    def test_every_prose_block_is_used(self):
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        allp = " ".join(" ".join(text_of(p).split()) for p in self.on.values())
+        for k, b in blocks.items():
+            if "{" in b["text"]:
+                continue
+            self.assertIn(_html.unescape(b["text"]), allp, k)
+
+    def test_toggle_on(self):
+        for n in range(1, 10):
+            p = self.on["%d/index.html" % n]
+            self.assertEqual(p.count('role="switch"'), 1)
+            self.assertIn('<div class="switch-row" id="switch-row" hidden>', p)
+            self.assertIn('<span id="lab-main">Main count</span>', p)
+            self.assertIn('<span id="lab-wider">Wider count, includes estimates.</span>', p)
+            self.assertEqual(p.count(MAIN_ONLY), 2)
+            self.assertIn('data-view="wider" hidden>Showing the wider count, which includes estimates.</span>', p)
+            self.assertIn(CONTEXT_START, p)
+            for chunk in re.findall(r'<[a-z]+[^>]*data-view="wider"[^>]*>', p):
+                self.assertIn(" hidden", chunk)  # wider numbers stay hidden until the switch is used
+            # the headline's middle sentence is outside the switched spans
+            mid = re.search(r'<p class="headline">(.*?)</p>', p).group(1)
+            self.assertEqual(mid.count('data-view="wider"'), 1)
+        wide7 = "{:.1f}".format(committed()["counts"][1]["districts"][6]["rate"])
+        self.assertIn("In 2025, District 7 had %s living-conditions" % wide7, self.on["7/index.html"])
+
+    def test_toggle_off(self):
+        for n in range(1, 10):
+            p = self.off["%d/index.html" % n]
+            for gone in ('role="switch"', "data-view", MAIN_ONLY, "Wider count, includes estimates.",
+                         "Showing the wider count", CONTEXT_START):
+                self.assertNotIn(gone, p)
+            self.assertIn(LABEL_LINE, " ".join(text_of(p).split()))
+
+    def test_script_is_pinned_by_hash_and_page_reads_without_it(self):
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                scripts = re.findall(r"<script>(.*?)</script>", p, re.S)
+                self.assertEqual(len(scripts), 1)
+                digest = base64.b64encode(hashlib.sha256(scripts[0].encode()).digest()).decode()
+                self.assertIn("script-src 'sha256-%s'" % digest, _html.unescape(p))
+                self.assertNotIn("unsafe-eval", p)
+                self.assertNotIn("script-src 'unsafe-inline'", p)
+                self.assertIn('id="actions" hidden', p)
+
+    def test_safeguards(self):
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                self.assertIn('<meta name="robots" content="noindex, nofollow">', p)
+                self.assertIn("Preview. Not yet published.", p)
+                self.assertNotIn("http://", p)
+                self.assertNotIn("https://", p)
+                self.assertNotRegex(p, r"(src|href)=\"//")
+                self.assertNotIn("analytics", p.lower())
+                self.assertNotIn("<form", p)
+                self.assertNotIn("<input type=\"password\"", p)
+
+    def test_banned_words_and_gated_parts_absent(self):
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                low = text_of(p).lower()
+                # Spelled in pieces so that this file never holds the words (see test_council_preview).
+                for w in BANNED:
+                    self.assertIsNone(re.search(r"%ss?" % re.escape(w), low), (rel, w))
+                top = " ".join(re.findall(r'<p class="headline">(.*?)</p>|<h[1-6][^>]*>(.*?)</h[1-6]>', p, re.S).__str__().split()).lower()
+                for w in ("low" + "est", "high" + "est"):
+                    self.assertNotIn(w, top, (rel, w))
+                self.assertEqual(excluded_hits(p), [], rel)
+                headings = " ".join(re.findall(r"<h[1-6][^>]*>(.*?)</h[1-6]>", p)).lower()
+                for w in ("housing age", "inspector citations", "language", "ordinance", "slider"):
+                    self.assertNotIn(w, headings)
+
+    def test_tables_have_captions_and_scopes(self):
+        for n in range(1, 10):
+            p = self.on["%d/index.html" % n]
+            tables = re.findall(r"<table.*?</table>", p, re.S)
+            self.assertEqual(len(tables), 6)
+            for t in tables:
+                self.assertIn("<caption", t)
+                ths = re.findall(r"<th[ >][^>]*", t)
+                self.assertTrue(all("scope=" in th for th in ths))
+
+    def test_one_change_table(self):
+        d = committed()
+        p = self.on["7/index.html"]
+        t = re.search(r'<table id="one-change">.*?</table>', p, re.S).group(0)
+        names = re.findall(r'<th scope="row">(.*?)</th>', t)
+        rows = d["one_change"]["rows"]
+        self.assertEqual(names, [_html.escape(r["name"] or r["label"]) for r in rows])
+        self.assertIn("23 rows, the baseline and 22 other ways of counting", t)
+        self.assertIn("One more way of counting was planned and not run", t)
+        hidden = re.search(r'<tr><th scope="row">50 or more units</th>(.*?)</tr>', t).group(1)
+        self.assertEqual(hidden, '<td class="n">9</td><td class="n">435</td><td colspan="7">fewer than 20 complaints</td>')
+
+    def test_ward_picker_and_views(self):
+        d = committed()
+        for n in range(1, 10):
+            p = self.on["%d/index.html" % n]
+            want = bd.ward_rows(d, n)
+            links = re.findall(r'<a href="#(ward-[0-9a-z-]+)">', p)
+            self.assertEqual(links, [w[0] for w in want])
+            for wid, _, _, _ in want:
+                row = re.search(r'<tr id="%s" class="ward-row">(.*?)</tr>' % wid, p).group(1)
+                self.assertEqual(row.count("<td"), 3)
+                self.assertNotIn("within", row)
+                self.assertIn("body:has(#%s:target) .pw-%s{display:inline}" % (wid, wid), p)
+            self.assertIn('<a href="../%d/index.html" aria-current="page">' % n, p)
+            for m in range(1, 10):
+                self.assertIn('href="../%d/index.html"' % m, p)
+            self.assertIn("ratemyplace.org/districts/%d" % n, p)
+        self.assertNotIn("no district", json.dumps(d["counts"]))
+
+    def test_print_rules(self):
+        p = self.on["7/index.html"]
+        css = re.search(r"@media print\{(.*)\}\s*</style>", p, re.S)
+        self.assertIsNotNone(css)
+        self.assertIn("nav.pick,.switch-row,.actions", p)
+        self.assertIn("break-inside:avoid", p)
+        self.assertIn("@page{size:letter", p)
+
+    def test_buildings_tables_hide_small_cells(self):
+        p = self.on["4/index.html"]
+        t = re.search(r'<table id="b-size">.*?</table>', p, re.S).group(0)
+        self.assertIn('<th scope="row">50 or more units</th><td colspan="2" class="withheld">fewer than 5</td>', t)
+        self.assertIn('<th scope="row">7 to 49 units</th><td colspan="2" class="withheld">not shown</td>', t)
+
+
+if __name__ == "__main__":
+    unittest.main()
