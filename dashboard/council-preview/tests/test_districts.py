@@ -108,7 +108,21 @@ def made_up_buildings(totals_units):
             row["boston"] = {k: sum(row[a][k] for a in AREAS + ["no_district"]) for k in ("buildings", "rental_units")}
             rows.append(row)
         dims.append({"id": dim_id, "bands": rows})
-    dims.append({"id": "age", "bands": []})
+    age = []
+    for j, band in enumerate(ex.AGE_BANDS + (ex.AGE_UNKNOWN,)):
+        row = {"band": band}
+        for a in AREAS + ["no_district"]:
+            nb, nu = areas[a]
+            if a == "no_district":  # all of no-district's buildings have no year here
+                v = (nb, nu) if band == ex.AGE_UNKNOWN else (0, 0)
+            elif band == ex.AGE_UNKNOWN:
+                v = (nb - 7 * 100, nu - 7 * 50)
+            else:
+                v = (100, 50)
+            row[a] = {"buildings": v[0], "rental_units": v[1]}
+        row["boston"] = {k: sum(row[a][k] for a in AREAS + ["no_district"]) for k in ("buildings", "rental_units")}
+        age.append(row)
+    dims.append({"id": "age", "bands": age})
     frame = {a: {"buildings": v[0], "rental_units": v[1]} for a, v in areas.items()}
     frame["boston"] = {k: sum(frame[a][k] for a in AREAS + ["no_district"]) for k in ("buildings", "rental_units")}
     return {"areas": AREAS + ["no_district", "boston"], "snapshot": {"manifest_sha256": PROV["manifest_sha256"]},
@@ -218,6 +232,26 @@ class MadeUp(unittest.TestCase):
     def test_refuses_when_the_small_cells_change(self):
         with self.assertRaisesRegex(ex.Refused, "work out the withheld cells again"):
             self.export(expected_small=())
+
+    def test_age_copied_and_small_age_group_refused(self):
+        data = self.export()
+        ag = data["buildings"]["age"]
+        self.assertEqual([b["areas"]["district_3"]["buildings"] for b in ag["bands"]], [100] * 7)
+        self.assertEqual(ag["boston_no_year_buildings"], 10 + sum(1000 + d - 700 for d in range(1, 10)))
+        path = os.path.join(self.bdir, "district_buildings_by_band.json")
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+        age = next(x for x in doc["dimensions"] if x["id"] == "age")["bands"]
+        age[0]["district_3"]["buildings"] -= 97  # 3 buildings before 1900 ...
+        age[7]["district_3"]["buildings"] += 97  # ... the rest with no year, so the totals still add up
+        age[0]["boston"]["buildings"] -= 97
+        age[7]["boston"]["buildings"] += 97
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+        with open(path, "rb") as f:
+            self.bpins["district_buildings_by_band.json"] = hashlib.sha256(f.read()).hexdigest()
+        with self.assertRaisesRegex(ex.Refused, "age group has 1 to 4 buildings"):
+            self.export()
 
     def test_refuses_a_changed_file(self):
         with open(os.path.join(self.run, "run_info.json"), "a") as f:
@@ -508,18 +542,18 @@ class Pages(unittest.TestCase):
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         allp = " ".join(" ".join(text_of(p).split()) for p in self.on.values())
         for k, b in blocks.items():
-            if "{" in b["text"]:
+            if "{" in b["text"] or k == "age-note":  # the note is off (AGE_NOTE_ENABLED)
                 continue
             self.assertIn(_html.unescape(b["text"]), allp, k)
 
     def test_toggle_on(self):
         for n in range(1, 10):
             p = self.on["%d/index.html" % n]
-            self.assertEqual(p.count('role="switch"'), 1)
+            self.assertEqual(p.count('id="count-switch"'), 1)
             self.assertIn('<div class="switch-row" id="switch-row" hidden>', p)
             self.assertIn('<span id="lab-main">Main count</span>', p)
             self.assertIn('<span id="lab-wider">Wider count, includes estimates.</span>', p)
-            self.assertEqual(p.count(MAIN_ONLY), 2)
+            self.assertEqual(p.count(MAIN_ONLY), 3)
             self.assertIn('data-view="wider" hidden>Showing the wider count, which includes estimates.</span>', p)
             self.assertIn(CONTEXT_START, p)
             for chunk in re.findall(r'<[a-z]+[^>]*data-view="wider"[^>]*>', p):
@@ -533,7 +567,7 @@ class Pages(unittest.TestCase):
     def test_toggle_off(self):
         for n in range(1, 10):
             p = self.off["%d/index.html" % n]
-            for gone in ('role="switch"', "data-view", MAIN_ONLY, "Wider count, includes estimates.",
+            for gone in ('id="count-switch"', "data-view", MAIN_ONLY, "Wider count, includes estimates.",
                          "Showing the wider count", CONTEXT_START):
                 self.assertNotIn(gone, p)
             self.assertIn(LABEL_LINE, " ".join(text_of(p).split()))
@@ -574,14 +608,14 @@ class Pages(unittest.TestCase):
                     self.assertNotIn(w, top, (rel, w))
                 self.assertEqual(excluded_hits(p), [], rel)
                 headings = " ".join(re.findall(r"<h[1-6][^>]*>(.*?)</h[1-6]>", p)).lower()
-                for w in ("housing age", "inspector citations", "language", "ordinance", "slider"):
+                for w in ("inspector citations", "language", "ordinance", "slider"):
                     self.assertNotIn(w, headings)
 
     def test_tables_have_captions_and_scopes(self):
         for n in range(1, 10):
             p = self.on["%d/index.html" % n]
             tables = re.findall(r"<table.*?</table>", p, re.S)
-            self.assertEqual(len(tables), 6)
+            self.assertEqual(len(tables), 8)
             for t in tables:
                 self.assertIn("<caption", t)
                 ths = re.findall(r"<th[ >][^>]*", t)
@@ -680,6 +714,65 @@ class Pages(unittest.TestCase):
             p = self.on["%d/index.html" % n]
             for wid, _, _, _ in bd.ward_rows(d, n):
                 self.assertEqual(p.count('<span class="pw pw-%s">#%s</span>' % (wid, wid)), 2)
+
+    def test_housing_age_counts_and_shares(self):
+        d = committed()
+        ag = d["buildings"]["age"]
+        self.assertEqual([b["band"] for b in ag["bands"]], list(ex.AGE_BANDS))
+        self.assertEqual(ag["boston_no_year_buildings"], 130)
+        self.assertEqual(set(ag), {"bands", "boston_no_year_buildings"})  # no district's no-year count
+        boston = sum(b["areas"]["boston"]["buildings"] for b in ag["bands"])
+        self.assertEqual(boston + 130, d["buildings"]["totals"]["boston"]["buildings"])
+        for n in range(1, 10):
+            area = "district_%d" % n
+            for key in ("buildings", "rental_units"):
+                counts = [b["areas"][area][key] for b in ag["bands"]]
+                self.assertLessEqual(sum(counts), d["buildings"]["totals"][area][key])
+                if key == "buildings":
+                    self.assertFalse(any(1 <= c <= 4 for c in counts))
+            p = self.on["%d/index.html" % n]
+            for tid, key in (("age-buildings", "buildings"), ("age-rental-units", "rental_units")):
+                t = re.search(r'<table id="%s">.*?</table>' % tid, p, re.S).group(0)
+                rows = re.findall(r'<tr><th scope="row">[^<]+</th><td class="n">([0-9,]+)</td><td class="n">([0-9.]+)%</td>'
+                                  r'<td class="n">([0-9,]+)</td><td class="n">([0-9.]+)%</td></tr>', t)
+                self.assertEqual(len(rows), 7)
+                self.assertEqual([int(r[0].replace(",", "")) for r in rows], [b["areas"][area][key] for b in ag["bands"]])
+                self.assertEqual([int(r[2].replace(",", "")) for r in rows], [b["areas"]["boston"][key] for b in ag["bands"]])
+                for col in (1, 3):
+                    self.assertAlmostEqual(sum(float(r[col]) for r in rows), 100.0, delta=0.35)
+        self.assertIn("130 of Boston's 46,281 rental buildings have no build year on record and are left out.",
+                      _html.unescape(self.on["7/index.html"]))
+
+    def test_housing_age_note_setting(self):
+        note = "Most buildings in the 1980 to 1999 group are recorded as built in 1999"
+        for wider in (True, False):
+            for rel, p in build_pages(wider).items():
+                self.assertNotIn(note, p, rel)
+                self.assertNotIn("age-note", p.replace(".age-note{", ""), rel)
+            pages = bd.render_all(committed(), bd.read_prose(os.path.join(FOLDER, bd.PROSE)), wider, None, True)
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                self.assertEqual(p.count(note), 1)
+                self.assertRegex(p, r'</figure>\n<p class="age-note">%s' % re.escape(note))
+        self.assertFalse(bd.AGE_NOTE_ENABLED)
+
+    def test_housing_age_scripts_off_and_order(self):
+        for pages in (self.on, self.off):
+            p = pages["7/index.html"]
+            self.assertIn('<div class="switch-row" id="age-switch-row" hidden>', p)
+            self.assertIn('<figure class="age-chart" data-age="buildings">', p)
+            self.assertIn('<figure class="age-chart" data-age="units" hidden>', p)
+            self.assertIn('<div class="age-view" data-age="buildings">', p)
+            self.assertIn('<div class="age-view" data-age="units" hidden>', p)
+            self.assertLess(p.index('id="buildings"'), p.index('id="age"'))
+            self.assertLess(p.index('id="age"'), p.index('id="how"'))
+            svg = re.search(r'<figure class="age-chart" data-age="buildings">(<svg.*?</svg>)', p, re.S).group(1)
+            self.assertEqual(svg.count('class="dis"'), 8)  # seven bars and the legend key
+            self.assertEqual(svg.count('class="bos"'), 8)
+        for w in ("old" + "est", "new" + "est"):
+            self.assertNotIn(w, text_of(self.on["7/index.html"]).lower())
+        self.assertIn("This part is shown for the main count only.</p>", self.on["7/index.html"].split('id="age"')[1][:300])
+        self.assertNotIn("This part is shown", self.off["7/index.html"])
 
     def test_how_to_file(self):
         p = self.on["how-to-use.html"]

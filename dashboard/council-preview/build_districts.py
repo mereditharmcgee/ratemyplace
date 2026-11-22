@@ -26,6 +26,8 @@ PROSE = "prose-districts.md"
 OUT_DIR = os.path.join("dist", "districts")
 
 WIDER_COUNT_ENABLED = True
+# The owner's note under the housing-age chart waits for her answer to a question: off for now.
+AGE_NOTE_ENABLED = False
 
 SITE = "ratemyplace.org"
 DISTRICTS = tuple(range(1, 10))
@@ -61,7 +63,7 @@ BUILDING_TABLES = (
     ("owner_type", "buildings-owner-caption", "Type of owner"),
 )
 # Blocks that appear only when the wider count is enabled.
-WIDER_ONLY_BLOCKS = ("label-wider-start", "toggle-main", "toggle-wider", "context-1", "context-2",
+WIDER_ONLY_BLOCKS = ("main-only-age", "label-wider-start", "toggle-main", "toggle-wider", "context-1", "context-2",
                      "main-only-complaints", "main-only-buildings")
 PRINTED_LIMITS = ("limit-1", "limit-2")
 SOURCES = ("source-1", "source-2", "source-3", "source-4", "source-5", "source-6", "source-7", "source-9")
@@ -91,7 +93,7 @@ def read_prose(path):
                 cur = None
     for k, b in blocks.items():
         b["text"] = " ".join(x for x in b.pop("lines") if x)
-        if not b["text"] or not b["source"] or b["kind"] not in ("approved", "copied", "coordinator", "own"):
+        if not b["text"] or not b["source"] or b["kind"] not in ("approved", "copied", "coordinator", "owner", "own"):
             raise ValueError("incomplete prose block: " + k)
     return blocks
 
@@ -415,6 +417,112 @@ def building_cell(cell):
     return '<td class="n">%s</td><td class="n">%s</td>' % (n0(cell["buildings"]), n0(cell["rental_units"]))
 
 
+AGE_LABELS = {
+    "built <1900": "before 1900",
+    "built 1900-1919": "1900 to 1919",
+    "built 1920-1939": "1920 to 1939",
+    "built 1940-1959": "1940 to 1959",
+    "built 1960-1979": "1960 to 1979",
+    "built 1980-1999": "1980 to 1999",
+    "built 2000+": "2000 or later",
+}
+AGE_VIEW = {"buildings": "buildings", "rental_units": "units"}
+AGE_MEASURES = (("buildings", "Buildings", "rental buildings"), ("rental_units", "Rental units", "rental units"))
+
+
+def age_shares(data, area, measure):
+    """Counts of the seven groups for one area, and each group's share (%) of their sum."""
+    bands = data["buildings"]["age"]["bands"]
+    if [b["band"] for b in bands] != list(AGE_LABELS):
+        raise ValueError("age groups out of order")
+    counts = []
+    for b in bands:
+        v = b["areas"][area][measure]
+        if not is_num(v) or v != int(v) or (measure == "buildings" and 1 <= v <= 4):
+            raise ValueError("an age group of 1 to 4 buildings, or not a count")
+        counts.append(int(v))
+    total = sum(counts)
+    return counts, [100.0 * c / total for c in counts], total
+
+
+def age_chart(data, n, key, word):
+    """Two bars per group, the district (solid) and Boston (hatched), as shares on one scale from zero."""
+    dc, ds, _ = age_shares(data, "district_%d" % n, key)
+    bc, bs, _ = age_shares(data, "boston", key)
+    top = max(10, -(-max(ds + bs) // 10) * 10)
+    W, H, left, right, y0, y1 = 640, 236, 46, 632, 40, 196
+    gw = (right - left) / 7.0
+    pid = "hatch-%s" % key
+    yv = lambda v: round(y1 - (y1 - y0) * v / top, 2)  # noqa: E731
+    o = ['<svg viewBox="0 0 %d %d" role="img" aria-labelledby="age-title-%s">' % (W, H, key),
+         '<title id="age-title-%s">Housing age chart, District %d and Boston, %s</title>' % (key, n, word),
+         '<defs><pattern id="%s" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+         '<rect width="6" height="6" class="bos-fill"/><line x1="0" y1="0" x2="0" y2="6" class="bos-hatch"/></pattern></defs>' % pid,
+         '<rect x="%d" y="8" width="14" height="14" class="dis"/><text x="%d" y="20">District %d</text>' % (left, left + 20, n),
+         '<rect x="%d" y="8" width="14" height="14" fill="url(#%s)" class="bos"/><text x="%d" y="20">Boston</text>'
+         % (left + 120, pid, left + 140)]
+    for t in (0, top // 2, top):
+        o.append('<text x="%d" y="%s" class="tick" text-anchor="end">%d%%</text>' % (left - 6, yv(t) + 4, t))
+        if t:
+            o.append('<line x1="%d" y1="%s" x2="%d" y2="%s" class="grid"/>' % (left, yv(t), right, yv(t)))
+    for i, lab in enumerate(AGE_LABELS.values()):
+        cx = left + gw * i + gw / 2
+        for j, (v, cls) in enumerate(((ds[i], "dis"), (bs[i], "bos"))):
+            x = round(cx - 27 + j * 28, 2)
+            fill = ' fill="url(#%s)"' % pid if cls == "bos" else ""
+            o.append('<rect x="%s" y="%s" width="26" height="%s" class="%s"%s/>' % (x, yv(v), round(y1 - yv(v), 2), cls, fill))
+        o.append('<text x="%s" y="%d" class="tick" text-anchor="middle">%s</text>' % (round(cx, 2), y1 + 16, e(lab)))
+    o.append('<line x1="%d" y1="%d" x2="%d" y2="%d" class="axis"/>' % (left, y1, right, y1))
+    o.append("</svg>")
+    return "".join(o)
+
+
+def age_table(data, n, prose, key, col):
+    name = "District %d" % n
+    dc, ds, dt = age_shares(data, "district_%d" % n, key)
+    bc, bs, bt = age_shares(data, "boston", key)
+    rows = []
+    for i, lab in enumerate(AGE_LABELS.values()):
+        rows.append('<tr><th scope="row">%s</th><td class="n">%s</td><td class="n">%s%%</td><td class="n">%s</td>'
+                    '<td class="n">%s%%</td></tr>' % (e(lab), n0(dc[i]), n1(ds[i]), n0(bc[i]), n1(bs[i])))
+    rows.append('<tr class="total"><th scope="row">Total with a recorded year</th><td class="n">%s</td><td></td>'
+                '<td class="n">%s</td><td></td></tr>' % (n0(dt), n0(bt)))
+    head = ('<thead><tr><th scope="col" rowspan="2">Period</th><th scope="colgroup" colspan="2" class="grp">%s</th>'
+            '<th scope="colgroup" colspan="2" class="grp">Boston</th></tr><tr>'
+            '<th scope="col" class="n">%s</th><th scope="col" class="n">Share</th>'
+            '<th scope="col" class="n">%s</th><th scope="col" class="n">Share</th></tr></thead>' % (name, col, col))
+    return table_box("age-" + key.replace("_", "-"), prose("age-table-caption", district=name, measure=col.lower()),
+                     head, "<tbody>%s</tbody>" % "".join(rows))
+
+
+def age_section(data, n, prose, view, note):
+    name = "District %d" % n
+    ag = data["buildings"]["age"]
+    out = ['<section class="age-sec" aria-labelledby="age"><h2 id="age">Housing age</h2>\n']
+    out.append(view.only_wider(prose("main-only-age"), cls="main-only"))
+    intro = prose("age-intro")
+    title = "When rental buildings were built."
+    if not intro.startswith(title):
+        raise ValueError("the housing-age text must open with its title sentence")
+    out.append('<p class="why"><strong>%s</strong>%s</p>\n' % (title, intro[len(title):]))
+    out.append('<div class="switch-row" id="age-switch-row" hidden><span id="age-lab-b">Buildings</span>'
+               '<button type="button" class="switch" id="age-switch" role="switch" aria-checked="false" '
+               'aria-labelledby="age-lab-u"><span class="knob"></span></button><span id="age-lab-u">Rental units</span></div>\n')
+    for key, col, word in AGE_MEASURES:
+        out.append('<figure class="age-chart" data-age="%s"%s>%s<figcaption>%s</figcaption></figure>\n'
+                   % (AGE_VIEW[key], "" if key == "buildings" else " hidden", age_chart(data, n, key, word),
+                      prose("age-chart-caption", district=name, measure=word)))
+    if note:  # directly under the chart, once
+        out.append('<p class="age-note">%s</p>\n' % prose("age-note"))
+    for key, col, word in AGE_MEASURES:
+        out.append('<div class="age-view" data-age="%s"%s>%s</div>\n'
+                   % (AGE_VIEW[key], "" if key == "buildings" else " hidden", age_table(data, n, prose, key, col)))
+    total = data["buildings"]["totals"]["boston"]["buildings"]
+    out.append('<p class="note">%s</p>\n</section>\n'
+               % prose("age-no-year", count=n0(ag["boston_no_year_buildings"]), total=n0(total)))
+    return "".join(out)
+
+
 def building_tables(data, n, prose):
     b = data["buildings"]
     area = "district_%d" % n
@@ -500,6 +608,18 @@ tr.base th,tr.base td{background:var(--paper);font-weight:600}
 tr.ward-row:target th,tr.ward-row:target td{background:var(--paper);font-weight:600}
 tr.ward-row:target th{box-shadow:inset 3px 0 0 var(--teal)}
 .why strong{font-weight:700}
+.age-chart{margin:12px 0 4px;max-width:640px}
+.age-chart svg{display:block;width:100%;height:auto}
+.age-chart text{font-family:var(--sans);font-size:12px;fill:var(--ink)}
+.age-chart .tick{fill:var(--ink-3);font-size:11px}
+.age-chart .dis{fill:var(--teal)}
+.age-chart .bos{stroke:var(--ink-3);stroke-width:1}
+.age-chart .bos-fill{fill:var(--surface)}
+.age-chart .bos-hatch{stroke:var(--ink-3);stroke-width:2}
+.age-chart .grid{stroke:var(--line);stroke-width:1}
+.age-chart .axis{stroke:var(--ink-3);stroke-width:1}
+figcaption{font-size:13px;font-weight:500;color:var(--ink-3);margin:6px 0 0;max-width:70ch}
+.age-note{font-size:14px;color:var(--ink-2)}
 ol.how{margin:0 0 12px;padding-left:22px;max-width:70ch}
 ol.how li{margin-bottom:6px}
 .methods ul,.methods ol{margin:0 0 12px;padding-left:20px;max-width:70ch}
@@ -525,6 +645,11 @@ main{display:flex;flex-direction:column}
 .methods{order:1}
 .wards-block{order:2;break-before:page}
 .buildings-sec{order:3}
+.age-sec{order:4;break-inside:avoid}
+.age-chart{display:none!important}
+.age-view{max-width:5.2in}
+figcaption{font-size:9pt;max-width:none}
+.age-note{font-size:9pt}
 header.site{border-bottom:1px solid var(--line-2)}
 .head-row{padding:0 0 3px;gap:2px 10px}
 .wordmark{font-size:10pt}
@@ -570,6 +695,14 @@ SCRIPT_WIDER = (
     "e[i].hidden=e[i].getAttribute('data-view')!==v;}});}"
 )
 SCRIPT_MAIN = "(function(){var d=document;"
+SCRIPT_AGE = (
+    "var ar=d.getElementById('age-switch-row'),as=d.getElementById('age-switch');"
+    "if(ar&&as){ar.hidden=false;as.addEventListener('click',function(){"
+    "var u=as.getAttribute('aria-checked')!=='true',v=u?'units':'buildings';"
+    "as.setAttribute('aria-checked',u?'true':'false');"
+    "var e=d.querySelectorAll('[data-age]');for(var i=0;i<e.length;i++){"
+    "e[i].hidden=e[i].getAttribute('data-age')!==v;}});}"
+)
 SCRIPT_END = (
     "var p=d.getElementById('print-button');if(p){d.getElementById('actions').hidden=false;"
     "p.addEventListener('click',function(){window.print();});}})();"
@@ -577,7 +710,7 @@ SCRIPT_END = (
 
 
 def script_text(wider):
-    return (SCRIPT_WIDER if wider else SCRIPT_MAIN) + SCRIPT_END
+    return (SCRIPT_WIDER if wider else SCRIPT_MAIN) + SCRIPT_AGE + SCRIPT_END
 
 
 def head(title, script, robots=True):
@@ -631,7 +764,7 @@ def ward_print_names(data, n):
     return spans, "<style>.pw{display:none}@media print{%s}</style>\n" % css
 
 
-def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None):
+def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age_note=AGE_NOTE_ENABLED):
     prose = Prose(blocks)
     view = View(wider)
     pv = data["provenance"]
@@ -691,6 +824,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None):
     a(view.only_wider(prose("main-only-buildings"), cls="main-only"))
     a('<p class="note">%s</p>\n<div class="bldg-row">%s</div>\n' % (prose("buildings-small"), building_tables(data, n, prose)))
     a("</section>\n")
+    # 5b. housing age (after rental buildings, as in the brief's order)
+    a(age_section(data, n, prose, view, age_note))
     # 6. how to use this page
     a('<div class="cols">\n<section class="how-sec" aria-labelledby="how"><h2 id="how">How to use this page</h2>\n<ol class="how">%s</ol>\n</section>\n'
       % "".join("<li>%s</li>" % prose("how-%d" % i) for i in range(1, 6)))
@@ -717,6 +852,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None):
     a("<script>%s</script>\n</body>\n</html>\n" % script)
 
     expected = set(blocks) - {"headline-" + k for k in SENTENCES if k != sentence}
+    if not age_note:
+        expected.discard("age-note")
     used = set(prose.used)
     if not wider:  # View drops the wider-count text; only the main-count blocks reach the page
         expected -= set(WIDER_ONLY_BLOCKS)
@@ -761,19 +898,19 @@ def checked(page, prose, labels):
     return page
 
 
-def render_all(data, blocks, wider=WIDER_COUNT_ENABLED, labels=None):
+def render_all(data, blocks, wider=WIDER_COUNT_ENABLED, labels=None, age_note=AGE_NOTE_ENABLED):
     """path relative to dist/districts -> page text."""
     pages = {"index.html": render_index(data, blocks, labels), "how-to-use.html": render_how_to(blocks, labels)}
     for n in DISTRICTS:
-        pages["%d/index.html" % n] = render_district(data, blocks, n, wider, labels)
+        pages["%d/index.html" % n] = render_district(data, blocks, n, wider, labels, age_note)
     return pages
 
 
-def main(root=HERE, wider=WIDER_COUNT_ENABLED):
+def main(root=HERE, wider=WIDER_COUNT_ENABLED, age_note=AGE_NOTE_ENABLED):
     with open(os.path.join(root, DATA), encoding="utf-8") as f:
         data = json.load(f)
     blocks = read_prose(os.path.join(root, PROSE))
-    pages = render_all(data, blocks, wider, read_labels(os.path.join(root, PROSE)))
+    pages = render_all(data, blocks, wider, read_labels(os.path.join(root, PROSE)), age_note)
     out_dir = os.path.join(root, OUT_DIR)
     for rel, text in pages.items():
         path = os.path.join(out_dir, *rel.split("/"))

@@ -108,3 +108,14 @@ sentence case; no Warm Lamp. The departures that stay, each with its reason:
 - **The wordmark is plain text** with no logo mark, as on the older preview page.
 - **Print type** (8pt tables, 9pt running text, 11pt section headings) sits below the brand's
   screen scale, so that a district prints on two Letter pages.
+
+## Housing age
+
+The export adds `buildings.age` from the same pinned buildings file: the seven year groups
+(before 1900 to 2000 or later) for the nine districts and Boston, and Boston's count of
+buildings with no build year (`boston_no_year_buildings`); no district's no-year count is
+written, and a group of 1 to 4 buildings in a district stops the export. The page shows, after
+"Rental buildings", the owner's text, a Buildings / Rental units switch, a bar chart of each
+group's share (district solid, Boston hatched, one scale from zero; inline SVG) and the same
+counts and shares in a table. In print the chart is left out and the table prints whole.
+`AGE_NOTE_ENABLED` (False) puts the owner's note under the chart.

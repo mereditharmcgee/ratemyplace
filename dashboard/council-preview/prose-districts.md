@@ -14,6 +14,8 @@ Kinds:
 - **copied**: a block already on the existing preview page's prose list (`prose-sources.md`),
   copied unchanged; the `Source:` line names the block and its own source.
 - **coordinator**: a line whose wording the coordinator gave word for word (2026-11-22).
+- **owner**: the owner's own words passed word for word by the coordinator after the brief was
+  saved (2026-11-22); not in the saved brief.
 - **own**: written for these pages. These name what a table shows, explain a display rule, or
   label a link. They state no finding. Text in `{braces}` is filled from `data/districts.json`.
 
@@ -203,6 +205,44 @@ Source: Own. Explains the small-cell rule (the brief's standing rules; coordinat
 Kind: own
 
 > "Fewer than 5" stands for 1 to 4 buildings. "Not shown" marks a further cell left out so that a small count cannot be worked out from the totals.
+
+## Housing age
+
+### age-intro
+Source: the owner's edited copy of the brief's "Housing age" text, passed word for word by the coordinator on 2026-11-22 (its first sentence is shown in bold as the paragraph's title).
+Kind: owner
+
+> When rental buildings were built. Each bar shows how many of the district's rental buildings, or units, went up in each period, with Boston alongside for comparison. Build years come from city property records, and for very old buildings they're often estimates. This shows age only, not condition.
+
+### age-note
+Source: the owner's words of 2026-11-22. Shown directly under the chart only when AGE_NOTE_ENABLED is True (False for now).
+Kind: owner
+
+> Most buildings in the 1980 to 1999 group are recorded as built in 1999, which likely stands in for an unknown year.
+
+### main-only-age
+Source: the coordinator's wording (2026-11-22), as main-only-complaints; shown above the housing-age part under the wider count.
+Kind: coordinator
+
+> This part is shown for the main count only.
+
+### age-chart-caption
+Source: Own, written for this page (T13f): names the chart, says the bars are shares and why, and that the first period has no start year.
+Kind: own
+
+> Share of {district}'s and Boston's {measure} with a recorded build year that went up in each period. The bars show shares, not counts, because Boston's counts are far larger than a district's; both use the same scale, starting at zero. The first period, before 1900, has no start year. The numbers are in the table below.
+
+### age-table-caption
+Source: Own, written for this page (T13f). Names the table.
+Kind: own
+
+> {district} and Boston: {measure} with a recorded build year by period, and each period's share of them.
+
+### age-no-year
+Source: Own, written for this page (T13f), on the coordinator's example. Boston's count only; no district's count of buildings with no year is shown.
+Kind: own
+
+> {count} of Boston's {total} rental buildings have no build year on record and are left out.
 
 ## How to use this page
 
@@ -455,3 +495,19 @@ Cell words:
 - `fewer than 5` — T13f (the brief's small-count rule: "show 1 to 4 as 'fewer than 5'")
 - `not shown` — T13f (a further cell withheld so a small count cannot be worked out)
 - `{n} buildings` — T13f (the count in the two rows that count buildings, not rental units)
+
+Housing age:
+
+- `Housing age` — T13f (the brief's page structure, item 6)
+- `Housing age chart, District {n} and Boston, rental buildings` — T13f (the chart's title)
+- `Housing age chart, District {n} and Boston, rental units` — T13f (the chart's title)
+- `Period` — T13f
+- `Share` — T13f
+- `Total with a recorded year` — T13f
+- `before 1900` — T13f (the coordinator's group names, 2026-11-22; the file's band "built <1900")
+- `1900 to 1919` — T13f (the coordinator's group names)
+- `1920 to 1939` — T13f (the coordinator's group names)
+- `1940 to 1959` — T13f (the coordinator's group names)
+- `1960 to 1979` — T13f (the coordinator's group names)
+- `1980 to 1999` — T13f (the coordinator's group names)
+- `2000 or later` — T13f (the coordinator's group names; the file's band "built 2000+")
