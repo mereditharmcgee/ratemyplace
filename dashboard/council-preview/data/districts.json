@@ -4683,6 +4683,326 @@
           }
         ]
       }
-    ]
+    ],
+    "age": {
+      "bands": [
+        {
+          "band": "built <1900",
+          "areas": {
+            "district_1": {
+              "buildings": 1508,
+              "rental_units": 3960
+            },
+            "district_2": {
+              "buildings": 1963,
+              "rental_units": 4401
+            },
+            "district_3": {
+              "buildings": 902,
+              "rental_units": 1778
+            },
+            "district_4": {
+              "buildings": 714,
+              "rental_units": 1353
+            },
+            "district_5": {
+              "buildings": 510,
+              "rental_units": 810
+            },
+            "district_6": {
+              "buildings": 577,
+              "rental_units": 1067
+            },
+            "district_7": {
+              "buildings": 1286,
+              "rental_units": 3166
+            },
+            "district_8": {
+              "buildings": 777,
+              "rental_units": 4067
+            },
+            "district_9": {
+              "buildings": 656,
+              "rental_units": 1553
+            },
+            "boston": {
+              "buildings": 8921,
+              "rental_units": 22206
+            }
+          }
+        },
+        {
+          "band": "built 1900-1919",
+          "areas": {
+            "district_1": {
+              "buildings": 2969,
+              "rental_units": 7444
+            },
+            "district_2": {
+              "buildings": 1569,
+              "rental_units": 3721
+            },
+            "district_3": {
+              "buildings": 3645,
+              "rental_units": 7990
+            },
+            "district_4": {
+              "buildings": 3670,
+              "rental_units": 7595
+            },
+            "district_5": {
+              "buildings": 2245,
+              "rental_units": 3805
+            },
+            "district_6": {
+              "buildings": 2013,
+              "rental_units": 4023
+            },
+            "district_7": {
+              "buildings": 1596,
+              "rental_units": 3685
+            },
+            "district_8": {
+              "buildings": 638,
+              "rental_units": 3152
+            },
+            "district_9": {
+              "buildings": 1388,
+              "rental_units": 3600
+            },
+            "boston": {
+              "buildings": 19771,
+              "rental_units": 45087
+            }
+          }
+        },
+        {
+          "band": "built 1920-1939",
+          "areas": {
+            "district_1": {
+              "buildings": 409,
+              "rental_units": 1201
+            },
+            "district_2": {
+              "buildings": 249,
+              "rental_units": 776
+            },
+            "district_3": {
+              "buildings": 1175,
+              "rental_units": 2068
+            },
+            "district_4": {
+              "buildings": 1469,
+              "rental_units": 2732
+            },
+            "district_5": {
+              "buildings": 1943,
+              "rental_units": 3264
+            },
+            "district_6": {
+              "buildings": 1440,
+              "rental_units": 2602
+            },
+            "district_7": {
+              "buildings": 323,
+              "rental_units": 1107
+            },
+            "district_8": {
+              "buildings": 180,
+              "rental_units": 1068
+            },
+            "district_9": {
+              "buildings": 1947,
+              "rental_units": 5807
+            },
+            "boston": {
+              "buildings": 9149,
+              "rental_units": 20656
+            }
+          }
+        },
+        {
+          "band": "built 1940-1959",
+          "areas": {
+            "district_1": {
+              "buildings": 84,
+              "rental_units": 147
+            },
+            "district_2": {
+              "buildings": 27,
+              "rental_units": 50
+            },
+            "district_3": {
+              "buildings": 111,
+              "rental_units": 202
+            },
+            "district_4": {
+              "buildings": 259,
+              "rental_units": 415
+            },
+            "district_5": {
+              "buildings": 868,
+              "rental_units": 1128
+            },
+            "district_6": {
+              "buildings": 344,
+              "rental_units": 450
+            },
+            "district_7": {
+              "buildings": 17,
+              "rental_units": 77
+            },
+            "district_8": {
+              "buildings": 8,
+              "rental_units": 21
+            },
+            "district_9": {
+              "buildings": 250,
+              "rental_units": 709
+            },
+            "boston": {
+              "buildings": 1973,
+              "rental_units": 3212
+            }
+          }
+        },
+        {
+          "band": "built 1960-1979",
+          "areas": {
+            "district_1": {
+              "buildings": 65,
+              "rental_units": 208
+            },
+            "district_2": {
+              "buildings": 18,
+              "rental_units": 48
+            },
+            "district_3": {
+              "buildings": 42,
+              "rental_units": 287
+            },
+            "district_4": {
+              "buildings": 58,
+              "rental_units": 235
+            },
+            "district_5": {
+              "buildings": 326,
+              "rental_units": 1108
+            },
+            "district_6": {
+              "buildings": 203,
+              "rental_units": 542
+            },
+            "district_7": {
+              "buildings": 13,
+              "rental_units": 36
+            },
+            "district_8": {
+              "buildings": 8,
+              "rental_units": 111
+            },
+            "district_9": {
+              "buildings": 96,
+              "rental_units": 646
+            },
+            "boston": {
+              "buildings": 831,
+              "rental_units": 3223
+            }
+          }
+        },
+        {
+          "band": "built 1980-1999",
+          "areas": {
+            "district_1": {
+              "buildings": 510,
+              "rental_units": 2794
+            },
+            "district_2": {
+              "buildings": 614,
+              "rental_units": 2542
+            },
+            "district_3": {
+              "buildings": 207,
+              "rental_units": 684
+            },
+            "district_4": {
+              "buildings": 127,
+              "rental_units": 342
+            },
+            "district_5": {
+              "buildings": 150,
+              "rental_units": 442
+            },
+            "district_6": {
+              "buildings": 315,
+              "rental_units": 1745
+            },
+            "district_7": {
+              "buildings": 353,
+              "rental_units": 1454
+            },
+            "district_8": {
+              "buildings": 776,
+              "rental_units": 6211
+            },
+            "district_9": {
+              "buildings": 287,
+              "rental_units": 5284
+            },
+            "boston": {
+              "buildings": 3346,
+              "rental_units": 21515
+            }
+          }
+        },
+        {
+          "band": "built 2000+",
+          "areas": {
+            "district_1": {
+              "buildings": 294,
+              "rental_units": 1454
+            },
+            "district_2": {
+              "buildings": 374,
+              "rental_units": 3129
+            },
+            "district_3": {
+              "buildings": 243,
+              "rental_units": 857
+            },
+            "district_4": {
+              "buildings": 343,
+              "rental_units": 605
+            },
+            "district_5": {
+              "buildings": 187,
+              "rental_units": 365
+            },
+            "district_6": {
+              "buildings": 228,
+              "rental_units": 495
+            },
+            "district_7": {
+              "buildings": 239,
+              "rental_units": 693
+            },
+            "district_8": {
+              "buildings": 88,
+              "rental_units": 765
+            },
+            "district_9": {
+              "buildings": 115,
+              "rental_units": 758
+            },
+            "boston": {
+              "buildings": 2160,
+              "rental_units": 9226
+            }
+          }
+        }
+      ],
+      "boston_no_year_buildings": 130
+    }
   }
 }

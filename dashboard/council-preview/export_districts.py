@@ -83,6 +83,10 @@ BUILDING_DIMENSIONS = {
     "citation_history": ("citations <1", "citations 1-1", "citations 2-3", "citations 4+"),
     "owner_type": ("company", "individual", "public", "subsidized or nonprofit", "trust"),
 }
+# Housing age: the file's seven year groups (charted) and its no-year band (Boston's count only).
+AGE_BANDS = ("built <1900", "built 1900-1919", "built 1920-1939", "built 1940-1959", "built 1960-1979",
+             "built 1980-1999", "built 2000+")
+AGE_UNKNOWN = "built unknown"
 AREAS = tuple("district_%s" % d for d in DISTRICTS)
 NO_DISTRICT_AREA = "no_district"
 BOSTON_AREA = "boston"
@@ -514,6 +518,33 @@ def buildings_block(doc, run_manifest, main_row, d2_row, withheld_list=WITHHELD,
         "code_commit": doc["code_commit"],
         "totals": {a: {"buildings": totals[a][0], "rental_units": totals[a][1]} for a in AREAS + (BOSTON_AREA,)},
         "dimensions": out_dims,
+        "age": age_block(dims, totals),
+    }
+
+
+def age_block(dims, totals):
+    """Housing age: the seven year groups for the nine districts and Boston, and Boston's count of
+    buildings with no recorded year. No district's no-year count is written. A group of 1 to 4
+    buildings in a district is refused (the owner's rule: stop and report; no withholding here)."""
+    if "age" not in dims:
+        raise Refused("building dimension missing")
+    cells = _cells(dims["age"], AGE_BANDS + (AGE_UNKNOWN,))
+    for a in AREAS + (NO_DISTRICT_AREA, BOSTON_AREA):
+        for i in (0, 1):
+            if sum(cells[(b, a)][i] for b in AGE_BANDS + (AGE_UNKNOWN,)) != totals[a][i]:
+                raise Refused("age groups do not add up to the totals")
+    for b in AGE_BANDS + (AGE_UNKNOWN,):
+        for i in (0, 1):
+            if sum(cells[(b, a)][i] for a in AREAS + (NO_DISTRICT_AREA,)) != cells[(b, BOSTON_AREA)][i]:
+                raise Refused("age groups do not add up to Boston")
+    for b in AGE_BANDS:
+        for a in AREAS + (BOSTON_AREA,):
+            if 1 <= cells[(b, a)][0] <= SMALL_MAX:
+                raise Refused("an age group has 1 to 4 buildings: stop and report")
+    return {
+        "bands": [{"band": b, "areas": {a: {"buildings": cells[(b, a)][0], "rental_units": cells[(b, a)][1]}
+                                        for a in AREAS + (BOSTON_AREA,)}} for b in AGE_BANDS],
+        "boston_no_year_buildings": cells[(AGE_UNKNOWN, BOSTON_AREA)][0],
     }
 
 
