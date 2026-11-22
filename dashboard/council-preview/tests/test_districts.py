@@ -281,7 +281,7 @@ class MadeUp(unittest.TestCase):
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for wider in (True, False):
             pages = bd.render_all(data, blocks, wider)
-            self.assertEqual(len(pages), 10)
+            self.assertEqual(len(pages), 11)
 
 
 # ---------------------------------------------------------------- the committed data
@@ -448,7 +448,7 @@ class Pages(unittest.TestCase):
                             got[os.path.relpath(os.path.join(dirpath, name), out)] = f.read()
                 outs.append(got)
             self.assertEqual(outs[0], outs[1])
-            self.assertEqual(len(outs[0]), 10)
+            self.assertEqual(len(outs[0]), 11)
             with open(build.main(tmp), "rb") as f:
                 self.assertEqual(hashlib.sha256(f.read()).hexdigest(),
                                  "e1deb4d1d5e39becfcbb8035ca3b2ef392b9db817503e1813fef852592e6cd81")
@@ -624,6 +624,48 @@ class Pages(unittest.TestCase):
         self.assertIn("nav.pick,.switch-row,.actions", p)
         self.assertIn("break-inside:avoid", p)
         self.assertIn("@page{size:letter", p)
+
+    def test_print_short_form(self):
+        css = re.search(r"@media print\{(.*?)\n\}", self.on["7/index.html"], re.S).group(1)
+        self.assertIn(".no-print,.how-sec{display:none!important}", css)
+        self.assertIn(".wards-block{order:2;break-before:page}", css)
+        sizes = [float(x) for x in re.findall(r"font-size:([0-9.]+)pt", css)]
+        self.assertGreaterEqual(min(sizes), 8)
+        self.assertIn("table{font-size:8pt", css)
+        self.assertIn("body{font-size:9pt", css)
+        for n in range(1, 10):
+            p = self.on["%d/index.html" % n]
+            self.assertIn('<section class="how-sec"', p)
+            lis = re.findall(r'<li( class="no-print")?>(.*?)</li>', re.search(r'id="limits".*?</ul>', p).group(0))
+            printed = [t for c, t in lis if not c]
+            self.assertEqual(printed, [
+                "Complaint rates reflect who feels able to call, not only housing conditions. Tenants who fear "
+                "retaliation or displacement, lack time, do not speak English or distrust the city may call less.",
+                "A low complaint rate is not evidence of good conditions."])
+            sources = re.search(r'<ol aria-labelledby="data-sources">(.*?)</ol>', p).group(0)
+            self.assertNotIn("no-print", sources)
+            self.assertEqual(p.count('<p class="no-print">'), 4)
+
+    def test_how_to_file(self):
+        p = self.on["how-to-use.html"]
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        self.assertIn("<h1>How to use this page</h1>", p)
+        items = re.findall(r"<li>(.*?)</li>", p)
+        self.assertEqual([_html.unescape(x) for x in items], [blocks["how-%d" % i]["text"] for i in range(1, 6)])
+        self.assertIn("ratemyplace.org/districts", p)
+        self.assertEqual(self.on["how-to-use.html"], self.off["how-to-use.html"])
+
+    def test_row_names(self):
+        names = [r["name"] for r in committed()["one_change"]["rows"]]
+        self.assertEqual(names, [
+            "Baseline", "Emergencies only", "Without general living conditions", "Inspector citations only",
+            "Complaint followed by a citation within 60 days", "One per issue per building per 7 days",
+            "Share of buildings with a complaint (%)", "Per 100 rental buildings",
+            "Adding lots without a usable unit count", "Private owners only", "Private, not subsidized or nonprofit",
+            "Private owners, lots added", "Private, not subsidized or nonprofit, lots added", "1 to 3 units",
+            "4 to 6 units", "7 to 49 units", "50 or more units", "2023", "2024", "Older address matching",
+            "Without old records still open", "Without invalid or no-violation closures", "2026 so far (part year)"])
+        self.assertFalse(any(n.startswith("Same") for n in names))
 
     def test_buildings_tables_hide_small_cells(self):
         p = self.on["4/index.html"]

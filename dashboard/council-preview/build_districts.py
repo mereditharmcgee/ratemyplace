@@ -62,6 +62,7 @@ BUILDING_TABLES = (
 # Blocks that appear only when the wider count is enabled.
 WIDER_ONLY_BLOCKS = ("label-wider-start", "toggle-main", "toggle-wider", "context-1", "context-2",
                      "main-only-complaints", "main-only-buildings")
+PRINTED_LIMITS = ("limit-1", "limit-2")
 SOURCES = ("source-1", "source-2", "source-3", "source-4", "source-5", "source-6", "source-7", "source-9")
 
 
@@ -433,7 +434,7 @@ p{margin:0 0 12px;max-width:70ch}
 .switch .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--ink-3);transition:left .15s}
 .switch[aria-checked="true"]{background:var(--teal);border-color:var(--teal)}
 .switch[aria-checked="true"] .knob{left:25px;background:#fff}
-.context{font-size:14px;color:var(--ink-2);margin:0 0 8px}
+.context{font-size:15px;color:var(--ink-2);margin:0 0 8px;max-width:75ch}
 .context:last-child{margin-bottom:0}
 .main-only{font-weight:600;color:var(--ink-2);border-left:3px solid var(--teal);padding-left:10px}
 caption{caption-side:top;font-size:14px;color:var(--ink-3);text-align:left;padding:0 0 8px;max-width:70ch}
@@ -466,43 +467,47 @@ code{font-size:13px;overflow-wrap:anywhere;word-break:break-all}
 .btn:hover{background:var(--teal-deep)}
 .actions{margin:24px 0 40px}
 footer.site{border-top:1px solid var(--line);margin-top:24px;padding:16px 0 32px;font-size:14px;color:var(--ink-3)}
-@page{size:letter;margin:0.28in 0.32in}
+@page{size:letter;margin:0.3in 0.45in}
 @media print{
-body{font-size:6.5pt;line-height:1.2;background:#fff}
+body{font-size:9pt;line-height:1.25;background:#fff}
 .wrap{max-width:none;padding:0}
-nav.pick,.switch-row,.actions,.skip,footer.site,.screen-only{display:none!important}
+nav.pick,.switch-row,.actions,.skip,footer.site,.screen-only,.no-print,.how-sec{display:none!important}
 .print-only{display:inline}
+main{display:flex;flex-direction:column}
+.complaints-sec,.cmp-row,.cols{display:contents}
+.methods{order:1}
+.wards-block{order:2;break-before:page}
+.buildings-sec{order:3}
 header.site{border-bottom:1px solid var(--line-2)}
-.head-row{padding:0 0 2px;gap:2px 10px}
-.wordmark{font-size:8.5pt}
-.preview{font-size:6.5pt;padding:0 6px}
-.eyebrow{margin:4px 0 0;font-size:6pt}
-h1{font-size:17pt;margin:0 0 1px}
-.headline{font-size:7.8pt;line-height:1.25;margin:0 0 2px;max-width:none}
-.label-line{font-size:6.5pt;margin:0 0 2px}
-h2{font-size:8.5pt;margin:4px 0 1px;break-after:avoid}
-h3{font-size:7.5pt;margin:3px 0 1px;break-after:avoid}
-p,.methods ul,.methods ol,ol.how{max-width:none;margin-bottom:2px}
-.count-box{padding:2px 5px;margin:2px 0;border-radius:3px}
-.context{font-size:6pt;margin:0 0 1px}
-.table-scroll{overflow:visible;border:0;padding:0;margin:1px 0 2px;break-inside:avoid}
-table{font-size:6pt;break-inside:avoid}
+.head-row{padding:0 0 3px;gap:2px 10px}
+.wordmark{font-size:10pt}
+.preview{font-size:8pt;padding:0 6px}
+.eyebrow{margin:6px 0 0;font-size:8pt}
+h1{font-size:18pt;margin:0 0 1px}
+.headline{font-size:10pt;line-height:1.25;margin:0 0 2px;max-width:none}
+.label-line{font-size:9pt;margin:0 0 3px}
+h2{font-size:11pt;margin:4px 0 1px;break-after:avoid}
+h3{font-size:10pt;margin:3px 0 1px;break-after:avoid}
+p,.methods ul,.methods ol{max-width:none;margin-bottom:3px}
+.count-box{padding:3px 6px;margin:3px 0;border-radius:3px}
+.context{font-size:9pt;margin:0 0 2px;max-width:none}
+.main-only{font-size:9pt}
+.table-scroll{overflow:visible;border:0;padding:0;margin:1px 0 3px;break-inside:avoid}
+table{font-size:8pt;break-inside:avoid}
 tbody th{white-space:nowrap}
-caption{font-size:6pt;padding:0 0 1px;max-width:none}
-th,td{padding:0 5px 0 0;line-height:1.1}
-thead th{font-size:6pt}
+caption{font-size:8pt;padding:0 0 2px;max-width:none}
+th,td{padding:0 6px 0 0;line-height:1.15}
+thead th{font-size:8pt}
 .n{padding-left:4px}
-.cmp-row{display:flex;gap:12px;align-items:flex-start}
-.cmp-row>div{flex:1 1 0;min-width:0}
-.cols{columns:3;column-gap:12px}
-.cols p,.cols li,.cols dl,.cols h2,.cols h3{break-inside:avoid}
-.bldg-row{display:flex;gap:10px}
-.bldg-row>.table-scroll{flex:1 1 0}
-ol.how{padding-left:12px}
-.methods ul,.methods ol{padding-left:12px}
-ol.how li,.methods li{margin-bottom:0}
-.methods dl{font-size:6.5pt;margin:0 0 2px;gap:0 8px}
-code{font-size:6pt}
+td.withheld{font-size:8pt}
+.methods h2{margin-top:4px}
+.methods .print-block{margin:0 0 3px}
+.methods h3,.methods ul,.methods ol,.methods li{display:inline;font-size:9pt;margin:0;padding:0}
+.methods h3::after{content:": "}
+.methods ol li+li::before{content:"; "}
+.methods ul li+li::before{content:" "}
+.methods dl{font-size:9pt;margin:0 0 2px;gap:0 12px}
+.bldg-row .table-scroll{margin-bottom:8px}
 a{color:var(--ink);text-decoration:none}
 body:has(tr.ward-row:target) tr.ward-row:not(:target){display:none}
 tr.ward-row:target th,tr.ward-row:target td{background:none}
@@ -615,9 +620,9 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED):
           '<p class="context">%s</p><p class="context">%s</p></div>\n'
           % (prose("toggle-main"), prose("toggle-wider"), prose("context-1"), prose("context-2")))
     # 4. complaints
-    a('<section aria-labelledby="complaints"><h2 id="complaints">Complaints</h2>\n')
+    a('<section class="complaints-sec" aria-labelledby="complaints"><h2 id="complaints">Complaints</h2>\n')
     a(rate_table(data, n, prose, view))
-    a('<div class="cmp-row"><div>\n<h3 id="wards">Wards in %s</h3>\n' % name)
+    a('<div class="cmp-row"><div class="wards-block">\n<h3 id="wards">Wards in %s</h3>\n' % name)
     a(ward_table(data, n, prose, view))
     a('</div><div>\n<h3 id="one-change-h">One change at a time</h3>\n')
     a(view.only_wider(prose("main-only-complaints"), cls="main-only"))
@@ -630,24 +635,27 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED):
     a(one_change_table(data, n, prose))
     a("</section>\n")
     # 5. rental buildings
-    a('<section aria-labelledby="buildings"><h2 id="buildings">Rental buildings</h2>\n')
+    a('<section class="buildings-sec" aria-labelledby="buildings"><h2 id="buildings">Rental buildings</h2>\n')
     a(view.only_wider(prose("main-only-buildings"), cls="main-only"))
     a('<p class="note">%s</p>\n<div class="bldg-row">%s</div>\n' % (prose("buildings-small"), building_tables(data, n, prose)))
     a("</section>\n")
     # 6. how to use this page
-    a('<div class="cols">\n<section aria-labelledby="how"><h2 id="how">How to use this page</h2>\n<ol class="how">%s</ol>\n</section>\n'
+    a('<div class="cols">\n<section class="how-sec" aria-labelledby="how"><h2 id="how">How to use this page</h2>\n<ol class="how">%s</ol>\n</section>\n'
       % "".join("<li>%s</li>" % prose("how-%d" % i) for i in range(1, 6)))
     # 7. methods and sources
     a('<section class="methods" aria-labelledby="methods"><h2 id="methods">Methods and sources</h2>\n')
     a('<dl><div><dt>Complaints</dt><dd>calendar 2025</dd></div><div><dt>Data snapshot</dt><dd>%s</dd></div>'
       '<div><dt>Analysis run</dt><dd>%s</dd></div></dl>\n' % (e(pv["snapshot_date"]), e(pv["run_date"])))
-    a("<p>%s</p>\n" % prose("method-result"))
-    a("<p>%s</p>\n" % prose("method-lots"))
-    a("<p>%s %s</p>\n" % (prose("method-wards"), prose("method-split")))
-    a('<h3 id="limits">Limits</h3><ul>%s</ul>\n' % "".join("<li>%s</li>" % prose(k) for k in ("limit-1", "limit-2", "limit-3", "limit-4")))
-    a('<h3 id="data-sources">Data sources</h3><ol aria-labelledby="data-sources">%s</ol>\n'
+    a('<p class="no-print">%s</p>\n' % prose("method-result"))
+    a('<p class="no-print">%s</p>\n' % prose("method-lots"))
+    a('<p class="no-print">%s %s</p>\n' % (prose("method-wards"), prose("method-split")))
+    # Printed: only the first two limits (the coordinator's print rule, 2026-11-22).
+    a('<div class="print-block"><h3 id="limits">Limits</h3><ul>%s</ul></div>\n' % "".join(
+        '<li%s>%s</li>' % ("" if k in PRINTED_LIMITS else ' class="no-print"', prose(k))
+        for k in ("limit-1", "limit-2", "limit-3", "limit-4")))
+    a('<div class="print-block"><h3 id="data-sources">Data sources</h3><ol aria-labelledby="data-sources">%s</ol></div>\n'
       % "".join("<li>%s</li>" % prose(k) for k in SOURCES))
-    a('<p>Analysis engine commit <code>%s</code></p>\n' % e(pv["engine_commit"]))
+    a('<p class="no-print">Analysis engine commit <code>%s</code></p>\n' % e(pv["engine_commit"]))
     a('<p>Page link: <span class="page-link">%s</span></p>\n' % e(link))
     a("</section>\n</div>\n")
     # 8. print
@@ -677,9 +685,24 @@ def render_index(data, blocks):
     return "".join(p)
 
 
+def render_how_to(blocks):
+    """The owner's "How to use this page" text on its own, to attach: one printed page."""
+    prose = Prose(blocks)
+    link = "%s/districts" % SITE
+    p = [head("How to use this page | RateMyPlace", None)]
+    a = p.append
+    a(site_header(prose, link))
+    a('<main id="main" class="wrap how-file">\n<h1>How to use this page</h1>\n<ol class="how">%s</ol>\n'
+      % "".join("<li>%s</li>" % prose("how-%d" % i) for i in range(1, 6)))
+    a('<p>Page link: <span class="page-link">%s</span></p>\n</main>\n</body>\n</html>\n' % e(link))
+    if prose.used != {"preview-line"} | {"how-%d" % i for i in range(1, 6)}:
+        raise ValueError("the how-to file holds other text")
+    return "".join(p)
+
+
 def render_all(data, blocks, wider=WIDER_COUNT_ENABLED):
     """path relative to dist/districts -> page text."""
-    pages = {"index.html": render_index(data, blocks)}
+    pages = {"index.html": render_index(data, blocks), "how-to-use.html": render_how_to(blocks)}
     for n in DISTRICTS:
         pages["%d/index.html" % n] = render_district(data, blocks, n, wider)
     return pages

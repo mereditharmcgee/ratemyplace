@@ -80,3 +80,12 @@ shown, or when a district is not within at both levels (the headline's third sen
 Every sentence on the pages is in `prose-districts.md` with its source. The one inline script
 is pinned in the content security policy by its SHA-256; with scripts off the page shows the
 main count and hides the switch and the Print button.
+
+## Printing
+
+The print layout drops the pickers, the switch, the Print button, "How to use this page" and
+the longer methods prose; it keeps the label line, the two context lines, the first two limits,
+the data dates, the data sources and the page link. Table text is 8pt and running text 9pt.
+Page one holds the headline through the one-change table and the short sources block; the
+wards table and the rental buildings tables print whole on page two.
+`dist/districts/how-to-use.html` holds the owner's "How to use this page" text alone, to attach.
