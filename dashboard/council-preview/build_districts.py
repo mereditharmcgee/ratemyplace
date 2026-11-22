@@ -1,0 +1,704 @@
+"""Build the district pages from data/districts.json.
+
+    python -I -B build_districts.py
+
+Reads only data/districts.json and prose-districts.md, both inside this folder, and writes
+dist/districts/index.html (the picker) and dist/districts/<n>/index.html for districts 1 to 9.
+No network, no clock, no randomness: two builds from the same inputs are identical byte for
+byte. Standard library only.
+
+WIDER_COUNT_ENABLED switches the wider count on or off for the whole build. Off, the switch,
+the wider-count numbers, the wider-count label line, the "main count only" lines and the two
+context lines are not in the pages at all.
+"""
+
+import base64
+import hashlib
+import html
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join("data", "districts.json")
+PROSE = "prose-districts.md"
+OUT_DIR = os.path.join("dist", "districts")
+
+WIDER_COUNT_ENABLED = True
+
+SITE = "ratemyplace.org"
+DISTRICTS = tuple(range(1, 10))
+MIN_COMPLAINTS = 20
+UNDER_20 = "fewer than 20 complaints"
+FEWER_THAN_5 = "fewer than 5"
+NOT_SHOWN = "not shown"
+SENTENCES = ("higher_all", "higher_almost", "lower_all", "lower_almost", "mixed")
+DEFINITIONS = ("run_rows", "without_part_year", "with_baseline", "one_choice_only")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August",
+          "September", "October", "November", "December")
+COUNT_NAMES = {"main": "main count", "wider": "wider count"}
+
+# Plain-language labels for the building bands (size: the existing preview page's vocabulary).
+BAND_LABELS = {
+    "units <4": "1 to 3 units",
+    "units 4-6": "4 to 6 units",
+    "units 7-49": "7 to 49 units",
+    "units 50+": "50 or more units",
+    "citations <1": "None",
+    "citations 1-1": "1",
+    "citations 2-3": "2 or 3",
+    "citations 4+": "4 or more",
+    "company": "Company",
+    "individual": "Individual",
+    "public": "Public",
+    "subsidized or nonprofit": "Subsidized or nonprofit",
+    "trust": "Trust",
+}
+BUILDING_TABLES = (
+    ("size", "buildings-size-caption", "Size"),
+    ("citation_history", "buildings-citations-caption", "Citation dates, 2023 and 2024"),
+    ("owner_type", "buildings-owner-caption", "Type of owner"),
+)
+# Blocks that appear only when the wider count is enabled.
+WIDER_ONLY_BLOCKS = ("label-wider-start", "toggle-main", "toggle-wider", "context-1", "context-2",
+                     "main-only-complaints", "main-only-buildings")
+SOURCES = ("source-1", "source-2", "source-3", "source-4", "source-5", "source-6", "source-7", "source-9")
+
+
+# ---------------------------------------------------------------- inputs
+
+def read_prose(path):
+    """Blocks of prose-districts.md: id -> {'source', 'kind', 'text'} (the same format as prose-sources.md)."""
+    blocks, cur = {}, None
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            if line.startswith("### "):
+                cur = line[4:].strip()
+                if cur in blocks:
+                    raise ValueError("duplicate prose block: " + cur)
+                blocks[cur] = {"source": "", "kind": "", "lines": []}
+            elif cur is None:
+                continue
+            elif line.startswith("Source:"):
+                blocks[cur]["source"] = line[7:].strip()
+            elif line.startswith("Kind:"):
+                blocks[cur]["kind"] = line[5:].strip()
+            elif line.startswith(">"):
+                blocks[cur]["lines"].append(line[1:].strip())
+            elif line.startswith("## "):
+                cur = None
+    for k, b in blocks.items():
+        b["text"] = " ".join(x for x in b.pop("lines") if x)
+        if not b["text"] or not b["source"] or b["kind"] not in ("approved", "copied", "coordinator", "own"):
+            raise ValueError("incomplete prose block: " + k)
+    return blocks
+
+
+class Prose:
+    """Hands out prose blocks, escaped, and records which were used."""
+
+    def __init__(self, blocks):
+        self.blocks = blocks
+        self.used = set()
+
+    def __call__(self, block_id, **fill):
+        b = self.blocks[block_id]
+        self.used.add(block_id)
+        text = b["text"]
+        if fill:
+            if b["kind"] not in ("approved", "own"):
+                raise ValueError("only approved fill-ins and own blocks take values: " + block_id)
+            text = text.format(**fill)
+        elif "{" in text:
+            raise ValueError("unfilled value in prose block: " + block_id)
+        return html.escape(text, quote=False)
+
+
+# ---------------------------------------------------------------- formatting
+
+def e(s):
+    return html.escape(str(s), quote=True)
+
+
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def n0(x):
+    if not is_num(x) or x != int(x):
+        raise ValueError("not a whole number")
+    return "{:,}".format(int(x))
+
+
+def n1(x):
+    return "{:.1f}".format(float(x))
+
+
+def n2(x):
+    return "{:.2f}".format(float(x))
+
+
+def limits(lo, hi):
+    return "%s to %s" % (n2(lo), n2(hi))
+
+
+def long_date(iso):
+    y, m, d = iso.split("-")
+    return "%s %d, %s" % (MONTHS[int(m) - 1], int(d), y)
+
+
+class View:
+    """Writes a value that differs between the counts."""
+
+    def __init__(self, wider):
+        self.wider = wider
+
+    def both(self, main, wider, tag="span"):
+        if not self.wider:
+            return main
+        return ('<%s data-view="main">%s</%s><%s data-view="wider" hidden>%s</%s>'
+                % (tag, main, tag, tag, wider, tag))
+
+    def only_wider(self, inner, tag="p", cls=""):
+        if not self.wider:
+            return ""
+        c = ' class="%s"' % cls if cls else ""
+        return '<%s%s data-view="wider" hidden>%s</%s>' % (tag, c, inner, tag)
+
+
+# ---------------------------------------------------------------- checks
+
+def sentence_for(above, below, counted):
+    if counted <= 0:
+        raise ValueError("no one-change row to count")
+    if above == counted:
+        return "higher_all"
+    if above * 5 >= counted * 4:
+        return "higher_almost"
+    if below == counted:
+        return "lower_all"
+    if below * 5 >= counted * 4:
+        return "lower_almost"
+    return "mixed"
+
+
+def headline_sentence(data, district):
+    """The middle sentence's key. Refuses when the four definitions disagree, or when the
+    export's counts differ from the one-change rows in the same file."""
+    h = next(x for x in data["headline"] if x["district"] == district)
+    keys = {h["definitions"][k]["sentence"] for k in DEFINITIONS}
+    if len(keys) != 1 or h["sentence"] not in keys:
+        raise ValueError("District %d: the headline rule gives different sentences under the four definitions" % district)
+    above = below = counted = 0
+    for r in data["one_change"]["rows"]:
+        if r["label"] == "BASE":
+            continue
+        d = r["districts"][district - 1]
+        if d["district"] != district:
+            raise ValueError("one-change districts out of order")
+        if d.get("hidden"):
+            continue
+        counted += 1
+        above += d["rate"] > r["boston_rate"]
+        below += d["rate"] < r["boston_rate"]
+    run = h["definitions"]["run_rows"]
+    if (above, below, counted) != (run["above"], run["below"], run["counted"]):
+        raise ValueError("District %d: the headline counts disagree with the one-change rows" % district)
+    if sentence_for(above, below, counted) != h["sentence"]:
+        raise ValueError("District %d: the headline sentence does not follow the rule" % district)
+    return h["sentence"]
+
+
+def check_shown(entry):
+    """A row under 20 complaints carries complaints and rental units only; a row at 20 or more
+    carries a rate. Refuse anything else."""
+    if not is_num(entry.get("complaints")) or not is_num(entry.get("rental_units")):
+        raise ValueError("a row without its complaints or rental units")
+    under = entry["complaints"] < MIN_COMPLAINTS
+    if "hidden" in entry and entry["hidden"] is not under:
+        raise ValueError("a hidden flag disagrees with the 20-complaint minimum")
+    if under and set(entry) - {"district", "ward", "complaints", "rental_units", "hidden", "pieces", "split"}:
+        raise ValueError("a row under 20 complaints carries more than its complaints and rental units")
+    if not under and not is_num(entry.get("rate")):
+        raise ValueError("a row with 20 or more complaints has no rate")
+    return not under
+
+
+def check_within(data):
+    """The headline's third sentence holds only if all nine are within at both levels, in both counts."""
+    for c in data["counts"]:
+        for d in c["districts"]:
+            if (d.get("class_95"), d.get("class_99_8")) != ("within", "within"):
+                raise ValueError("a district is not within at both levels: the third sentence does not apply")
+
+
+# ---------------------------------------------------------------- tables
+
+def table_box(tid, caption, head, body, cls=""):
+    return ('<div class="table-scroll%s" role="region" aria-labelledby="%s-cap" tabindex="0">'
+            '<table id="%s"><caption id="%s-cap">%s</caption>%s%s</table></div>\n'
+            % ((" " + cls) if cls else "", tid, tid, tid, caption, head, body))
+
+
+def rate_cells(d):
+    """Rate, limits and classes of one district in one row, or the under-20 words."""
+    if check_shown(d):
+        return ('<td class="n">%s</td><td class="n">%s</td><td>%s</td><td class="n">%s</td><td>%s</td>'
+                % (n2(d["rate"]), limits(d["lower_95"], d["upper_95"]), e(d["class_95"]),
+                   limits(d["lower_99_8"], d["upper_99_8"]), e(d["class_99_8"])))
+    return None
+
+
+def rate_table(data, n, prose, view):
+    main, wider = data["counts"][0], data["counts"][1]
+    if (main["count"], wider["count"]) != ("main", "wider"):
+        raise ValueError("counts out of order")
+    name = "District %d" % n
+
+    def row(c):
+        d = c["districts"][n - 1]
+        if not check_shown(d):
+            raise ValueError("a district under the minimum in a count")
+        return [n0(d["complaints"]), n0(d["rental_units"]), n2(d["rate"]),
+                limits(d["lower_95"], d["upper_95"]), e(d["class_95"]),
+                limits(d["lower_99_8"], d["upper_99_8"]), e(d["class_99_8"])]
+    dm, dw = row(main), row(wider)
+    cls = ["n", "n", "n", "n", "", "n", ""]
+    tds = "".join('<td%s>%s</td>' % (' class="%s"' % c if c else "", view.both(a, b)) for a, b, c in zip(dm, dw, cls))
+    bm, bw = main["boston"], wider["boston"]
+    btds = "".join('<td class="n">%s</td>' % view.both(a, b) for a, b in (
+        (n0(bm["complaints"]), n0(bw["complaints"])), (n0(bm["rental_units"]), n0(bw["rental_units"])),
+        (n2(bm["rate"]), n2(bw["rate"]))))
+    body = ('<tbody><tr><th scope="row">%s</th>%s</tr><tr class="boston"><th scope="row">Boston</th>%s'
+            '<td></td><td></td><td></td><td></td></tr></tbody>' % (name, tds, btds))
+    head = ('<thead><tr><th scope="col">Area</th><th scope="col" class="n">Complaints</th>'
+            '<th scope="col" class="n">Rental units</th><th scope="col" class="n">Rate per 1,000 rental units</th>'
+            '<th scope="col" class="n">Boston&#8217;s limits, 95%</th><th scope="col">Class, 95%</th>'
+            '<th scope="col" class="n">Boston&#8217;s limits, 99.8%</th><th scope="col">Class, 99.8%</th></tr></thead>')
+    cap = view.both(prose("rate-caption", district=name, count=COUNT_NAMES["main"]),
+                    prose("rate-caption", district=name, count=COUNT_NAMES["wider"]))
+    return table_box("rates", cap, head, body)
+
+
+def divided_by(row, value):
+    return n0(value) + (" buildings" if row["divided_by"] == "buildings" else "")
+
+
+def complaints_cell(row, value):
+    # In the share-of-buildings row the count is of buildings with a complaint.
+    return n0(value) + (" buildings" if row["divided_by"] == "buildings" and row["label"] == "C3" else "")
+
+
+def one_change_table(data, n, prose):
+    rows = data["one_change"]["rows"]
+    if rows[0]["label"] != "BASE":
+        raise ValueError("the one-change table must open with the baseline")
+    if len(data["one_change"]["not_run"]) != 1:
+        raise ValueError("the caption says one variant was not run")
+    out = []
+    for r in rows:
+        d = r["districts"][n - 1]
+        name = e(r["name"] if r["name"] else r["label"])
+        cells = rate_cells(d)
+        lead = '<td class="n">%s</td><td class="n">%s</td>' % (complaints_cell(r, d["complaints"]), divided_by(r, d["rental_units"]))
+        if cells is None:
+            tds = lead + '<td colspan="7">%s</td>' % e(UNDER_20)
+        else:
+            tds = lead + cells[:cells.index("</td>") + 5] + '<td class="n">%s</td>' % n2(r["boston_rate"]) + cells[cells.index("</td>") + 5:]
+        cls = ' class="base"' if r["label"] == "BASE" else ""
+        out.append('<tr%s><th scope="row">%s</th>%s</tr>' % (cls, name, tds))
+    head = ('<thead><tr><th scope="col">Way of counting</th><th scope="col" class="n">Complaints</th>'
+            '<th scope="col" class="n">Rental units</th><th scope="col" class="n">Rate</th>'
+            '<th scope="col" class="n">Boston&#8217;s rate</th>'
+            '<th scope="col" class="n">Boston&#8217;s limits, 95%</th><th scope="col">Class, 95%</th>'
+            '<th scope="col" class="n">Boston&#8217;s limits, 99.8%</th><th scope="col">Class, 99.8%</th></tr></thead>')
+    cap = (prose("one-change-caption", district="District %d" % n, rows=len(rows), others=len(rows) - 1)
+           + ' <span class="cap-note">%s %s</span>' % (prose("one-change-units"), prose("one-change-hidden")))
+    return table_box("one-change", cap, head, "<tbody>%s</tbody>" % "".join(out), "wide")
+
+
+def ward_rows(data, n):
+    """This district's whole wards and ward pieces, in ward order: (id, label, main entry, wider entry)."""
+    out = []
+    for wm, ww in zip(data["counts"][0]["wards"], data["counts"][1]["wards"]):
+        if wm["ward"] != ww["ward"] or wm.get("district") != ww.get("district") or wm["split"] != ww["split"]:
+            raise ValueError("the wards differ between the counts")
+        if wm.get("district") == n:
+            out.append(("ward-%d" % wm["ward"], "Ward %d (whole ward)" % wm["ward"], wm, ww))
+        pm = [p for p in wm["pieces"] if p["district"] == n]
+        pw = [p for p in ww["pieces"] if p["district"] == n]
+        if len(pm) != len(pw) or len(pm) > 1:
+            raise ValueError("ward pieces differ between the counts")
+        if pm:
+            out.append(("ward-%d-piece" % wm["ward"], "Ward %d (piece)" % wm["ward"], pm[0], pw[0]))
+    if not out:
+        raise ValueError("a district with no wards")
+    return out
+
+
+def ward_cells(entry):
+    rate = n2(entry["rate"]) if check_shown(entry) else e(UNDER_20)
+    return n0(entry["complaints"]), n0(entry["rental_units"]), rate
+
+
+def ward_table(data, n, prose, view):
+    rows = []
+    for wid, label, m, w in ward_rows(data, n):
+        cm, cw = ward_cells(m), ward_cells(w)
+        tds = "".join('<td class="n">%s</td>' % view.both(a, b) for a, b in zip(cm, cw))
+        rows.append('<tr id="%s" class="ward-row"><th scope="row">%s</th>%s</tr>' % (wid, e(label), tds))
+    head = ('<thead><tr><th scope="col">Ward</th><th scope="col" class="n">Complaints</th>'
+            '<th scope="col" class="n">Rental units</th><th scope="col" class="n">Rate per 1,000 rental units</th></tr></thead>')
+    name = "District %d" % n
+    cap = (view.both(prose("wards-caption", district=name, count=COUNT_NAMES["main"]),
+                     prose("wards-caption", district=name, count=COUNT_NAMES["wider"]))
+           + " " + prose("wards-no-limits") + " " + prose("wards-under-20")
+           + ' <span class="cap-note">%s</span>' % prose("wards-placement"))
+    return table_box("wards", cap, head, "<tbody>%s</tbody>" % "".join(rows))
+
+
+def building_cell(cell):
+    if "shown" in cell:
+        if cell["shown"] not in (FEWER_THAN_5, NOT_SHOWN) or set(cell) != {"shown"}:
+            raise ValueError("a withheld building cell carries a number")
+        return '<td colspan="2" class="withheld">%s</td>' % e(cell["shown"])
+    if set(cell) != {"buildings", "rental_units"} or 1 <= cell["buildings"] <= 4:
+        raise ValueError("a building cell of 1 to 4 buildings is shown")
+    return '<td class="n">%s</td><td class="n">%s</td>' % (n0(cell["buildings"]), n0(cell["rental_units"]))
+
+
+def building_tables(data, n, prose):
+    b = data["buildings"]
+    area = "district_%d" % n
+    name = "District %d" % n
+    dims = {x["id"]: x for x in b["dimensions"]}
+    out = []
+    for dim_id, cap_id, col in BUILDING_TABLES:
+        rows = []
+        for band in dims[dim_id]["bands"]:
+            rows.append('<tr><th scope="row">%s</th>%s%s</tr>' % (
+                e(BAND_LABELS[band["band"]]), building_cell(band["areas"][area]), building_cell(band["areas"]["boston"])))
+        t, bt = b["totals"][area], b["totals"]["boston"]
+        rows.append('<tr class="total"><th scope="row">Total</th><td class="n">%s</td><td class="n">%s</td>'
+                    '<td class="n">%s</td><td class="n">%s</td></tr>'
+                    % (n0(t["buildings"]), n0(t["rental_units"]), n0(bt["buildings"]), n0(bt["rental_units"])))
+        head = ('<thead><tr><th scope="col" rowspan="2">%s</th><th scope="colgroup" colspan="2" class="grp">%s</th>'
+                '<th scope="colgroup" colspan="2" class="grp">Boston</th></tr><tr>'
+                '<th scope="col" class="n">Buildings</th><th scope="col" class="n">Rental units</th>'
+                '<th scope="col" class="n">Buildings</th><th scope="col" class="n">Rental units</th></tr></thead>'
+                % (e(col), name))
+        out.append(table_box("b-" + dim_id.replace("_", "-"), prose(cap_id, district=name), head,
+                             "<tbody>%s</tbody>" % "".join(rows), "bldg"))
+    return "".join(out)
+
+
+# ---------------------------------------------------------------- page
+
+CSS = """
+:root{--ink:#0f172a;--ink-2:#334155;--ink-3:#475569;--line:#e2e8f0;--line-2:#cbd5e1;--paper:#f6f4ee;--surface:#ffffff;
+--teal:#0f766e;--teal-deep:#115e59;--warn:#92400e;--warn-wash:#fffbeb;--radius:6px;--radius-input:4px;
+--sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+--display:"Instrument Serif",Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--surface);color:var(--ink);font:400 16px/1.55 var(--sans);overflow-wrap:break-word}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px}
+a{color:var(--teal);text-underline-offset:2px}
+a:hover{color:var(--teal-deep)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--surface);padding:8px 12px;z-index:10}
+.skip:focus{left:8px}
+[hidden]{display:none!important}
+header.site{border-bottom:1px solid var(--line)}
+.head-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-top:12px;padding-bottom:12px}
+.wordmark{font:600 18px/1.2 var(--sans);color:var(--ink);letter-spacing:-0.01em}
+.preview{margin:0;padding:4px 10px;border:1px solid #fcd34d;border-radius:999px;background:var(--warn-wash);color:var(--warn);font-weight:600;font-size:14px}
+.print-only{display:none}
+nav.pick{margin:16px 0 0;font-size:15px}
+.pick-h{margin:0 0 4px;font:600 12px/1.2 var(--sans);letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-3)}
+ul.pick{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+ul.pick a{display:inline-block;padding:4px 10px;border:1px solid var(--line-2);border-radius:var(--radius-input);text-decoration:none;color:var(--ink);background:var(--surface)}
+ul.pick a:hover{background:var(--paper)}
+ul.pick a[aria-current="page"]{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.eyebrow{margin:28px 0 4px;font:600 12px/1 var(--sans);letter-spacing:0.12em;text-transform:uppercase;color:var(--teal)}
+h1{font:400 clamp(40px,8vw,56px)/1.05 var(--display);margin:0 0 12px;letter-spacing:-0.01em}
+.headline{font-size:19px;line-height:1.5;margin:0 0 10px;max-width:68ch}
+.label-line{margin:0 0 16px;font-size:14px;color:var(--ink-3);font-weight:500}
+h2{font:700 clamp(22px,4vw,26px)/1.2 var(--sans);letter-spacing:-0.01em;margin:40px 0 10px;scroll-margin-top:12px}
+h3{font:600 18px/1.3 var(--sans);margin:24px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.count-box{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:8px 0 8px}
+.switch-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;font-weight:600;font-size:15px}
+.switch{appearance:none;border:2px solid var(--ink-3);background:var(--surface);border-radius:999px;width:52px;height:30px;padding:0;position:relative;cursor:pointer;flex:none}
+.switch .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--ink-3);transition:left .15s}
+.switch[aria-checked="true"]{background:var(--teal);border-color:var(--teal)}
+.switch[aria-checked="true"] .knob{left:25px;background:#fff}
+.context{font-size:14px;color:var(--ink-2);margin:0 0 8px}
+.context:last-child{margin-bottom:0}
+.main-only{font-weight:600;color:var(--ink-2);border-left:3px solid var(--teal);padding-left:10px}
+caption{caption-side:top;font-size:14px;color:var(--ink-3);text-align:left;padding:0 0 8px;max-width:70ch}
+.cap-note{display:block;margin-top:2px}
+.table-scroll{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px 4px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-weight:600;color:var(--ink-3);font-size:13px;vertical-align:bottom}
+th.grp{text-align:center;border-bottom:1px solid var(--line-2)}
+tbody th{font-weight:500}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
+thead th.n{white-space:normal}
+td.withheld{text-align:right;color:var(--ink-3);font-style:italic}
+tr.boston th,tr.boston td,tr.total th,tr.total td{border-top:2px solid var(--line-2)}
+tr.base th,tr.base td{background:var(--paper);font-weight:600}
+tr.ward-row:target th,tr.ward-row:target td{background:var(--paper);font-weight:600}
+tr.ward-row:target th{box-shadow:inset 3px 0 0 var(--teal)}
+.why strong{font-weight:700}
+ol.how{margin:0 0 12px;padding-left:22px;max-width:70ch}
+ol.how li{margin-bottom:6px}
+.methods ul,.methods ol{margin:0 0 12px;padding-left:20px;max-width:70ch}
+.methods li{margin-bottom:4px}
+.methods dl{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 12px;font-size:14px}
+.methods dl div{display:flex;gap:6px}
+.methods dt{font-weight:600}
+.methods dd{margin:0}
+.page-link{font-weight:600}
+code{font-size:13px;overflow-wrap:anywhere;word-break:break-all}
+.btn{appearance:none;background:var(--teal);color:#fff;border:0;border-radius:var(--radius-input);font:600 15px/1 var(--sans);padding:11px 20px;cursor:pointer}
+.btn:hover{background:var(--teal-deep)}
+.actions{margin:24px 0 40px}
+footer.site{border-top:1px solid var(--line);margin-top:24px;padding:16px 0 32px;font-size:14px;color:var(--ink-3)}
+@page{size:letter;margin:0.28in 0.32in}
+@media print{
+body{font-size:6.5pt;line-height:1.2;background:#fff}
+.wrap{max-width:none;padding:0}
+nav.pick,.switch-row,.actions,.skip,footer.site,.screen-only{display:none!important}
+.print-only{display:inline}
+header.site{border-bottom:1px solid var(--line-2)}
+.head-row{padding:0 0 2px;gap:2px 10px}
+.wordmark{font-size:8.5pt}
+.preview{font-size:6.5pt;padding:0 6px}
+.eyebrow{margin:4px 0 0;font-size:6pt}
+h1{font-size:17pt;margin:0 0 1px}
+.headline{font-size:7.8pt;line-height:1.25;margin:0 0 2px;max-width:none}
+.label-line{font-size:6.5pt;margin:0 0 2px}
+h2{font-size:8.5pt;margin:4px 0 1px;break-after:avoid}
+h3{font-size:7.5pt;margin:3px 0 1px;break-after:avoid}
+p,.methods ul,.methods ol,ol.how{max-width:none;margin-bottom:2px}
+.count-box{padding:2px 5px;margin:2px 0;border-radius:3px}
+.context{font-size:6pt;margin:0 0 1px}
+.table-scroll{overflow:visible;border:0;padding:0;margin:1px 0 2px;break-inside:avoid}
+table{font-size:6pt;break-inside:avoid}
+tbody th{white-space:nowrap}
+caption{font-size:6pt;padding:0 0 1px;max-width:none}
+th,td{padding:0 5px 0 0;line-height:1.1}
+thead th{font-size:6pt}
+.n{padding-left:4px}
+.cmp-row{display:flex;gap:12px;align-items:flex-start}
+.cmp-row>div{flex:1 1 0;min-width:0}
+.cols{columns:3;column-gap:12px}
+.cols p,.cols li,.cols dl,.cols h2,.cols h3{break-inside:avoid}
+.bldg-row{display:flex;gap:10px}
+.bldg-row>.table-scroll{flex:1 1 0}
+ol.how{padding-left:12px}
+.methods ul,.methods ol{padding-left:12px}
+ol.how li,.methods li{margin-bottom:0}
+.methods dl{font-size:6.5pt;margin:0 0 2px;gap:0 8px}
+code{font-size:6pt}
+a{color:var(--ink);text-decoration:none}
+body:has(tr.ward-row:target) tr.ward-row:not(:target){display:none}
+tr.ward-row:target th,tr.ward-row:target td{background:none}
+}
+"""
+
+SCRIPT_WIDER = (
+    "(function(){var d=document,r=d.getElementById('switch-row'),s=d.getElementById('count-switch');"
+    "if(r&&s){r.hidden=false;s.addEventListener('click',function(){"
+    "var w=s.getAttribute('aria-checked')!=='true',v=w?'wider':'main';"
+    "s.setAttribute('aria-checked',w?'true':'false');"
+    "var e=d.querySelectorAll('[data-view]');for(var i=0;i<e.length;i++){"
+    "e[i].hidden=e[i].getAttribute('data-view')!==v;}});}"
+)
+SCRIPT_MAIN = "(function(){var d=document;"
+SCRIPT_END = (
+    "var p=d.getElementById('print-button');if(p){d.getElementById('actions').hidden=false;"
+    "p.addEventListener('click',function(){window.print();});}})();"
+)
+
+
+def script_text(wider):
+    return (SCRIPT_WIDER if wider else SCRIPT_MAIN) + SCRIPT_END
+
+
+def head(title, script, robots=True):
+    csp = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'")
+    if script:
+        digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
+        csp += "; script-src 'sha256-%s'" % digest
+    out = ["<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n",
+           '<meta name="viewport" content="width=device-width, initial-scale=1">\n',
+           '<meta name="robots" content="noindex, nofollow">\n',
+           '<meta http-equiv="Content-Security-Policy" content="%s">\n' % e(csp),
+           '<meta name="referrer" content="no-referrer">\n',
+           '<link rel="icon" href="data:,">\n',
+           "<title>%s</title>\n" % e(title),
+           "<style>%s</style>\n</head>\n<body>\n" % CSS.strip()]
+    return "".join(out)
+
+
+def site_header(prose, link):
+    return ('<a class="skip" href="#main">Skip to content</a>\n'
+            '<header class="site"><div class="wrap head-row"><span class="wordmark">RateMyPlace</span>'
+            '<span class="print-only page-link">%s</span>'
+            '<p class="preview">%s</p></div></header>\n' % (e(link), prose("preview-line")))
+
+
+def district_picker(current, prefix):
+    items = []
+    for d in DISTRICTS:
+        cur = ' aria-current="page"' if d == current else ""
+        items.append('<li><a href="%s%d/index.html"%s>District %d</a></li>' % (prefix, d, cur, d))
+    return ('<nav class="pick" aria-labelledby="pick-d"><p class="pick-h" id="pick-d">Council district</p>'
+            '<ul class="pick">%s</ul></nav>\n' % "".join(items))
+
+
+def ward_picker(data, n):
+    items = "".join('<li><a href="#%s">%s</a></li>' % (wid, e(label)) for wid, label, _, _ in ward_rows(data, n))
+    return ('<nav class="pick" aria-labelledby="pick-w"><p class="pick-h" id="pick-w">Wards in District %d</p>'
+            '<ul class="pick">%s</ul></nav>\n' % (n, items))
+
+
+def ward_print_names(data, n):
+    """Print only: when a ward is picked (the address ends in its #id), the printout names it."""
+    spans = "".join('<span class="pw pw-%s"> &#183; %s, District %d</span>' % (wid, e(label), n)
+                    for wid, label, _, _ in ward_rows(data, n))
+    css = "".join("body:has(#%s:target) .pw-%s{display:inline}" % (wid, wid) for wid, _, _, _ in ward_rows(data, n))
+    return spans, "<style>.pw{display:none}@media print{%s}</style>\n" % css
+
+
+def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED):
+    prose = Prose(blocks)
+    view = View(wider)
+    pv = data["provenance"]
+    name = "District %d" % n
+    link = "%s/districts/%d" % (SITE, n)
+    if prose.blocks["label-rest"]["text"].find(long_date(pv["snapshot_date"])) < 0:
+        raise ValueError("the label line's data date is not the snapshot date")
+    check_within(data)
+    sentence = headline_sentence(data, n)
+    main, wide = data["counts"][0], data["counts"][1]
+    script = script_text(wider)
+
+    p = [head("%s: housing complaints | RateMyPlace" % name, script)]
+    a = p.append
+    a(site_header(prose, link))
+    a('<main id="main" class="wrap">\n')
+    # 1. pickers
+    a(district_picker(n, "../"))
+    a(ward_picker(data, n))
+    # 2. headline and label line
+    spans, ward_css = ward_print_names(data, n)
+    a('<p class="eyebrow">Council district%s</p>\n' % spans)
+    a("<h1>%s</h1>\n" % name)
+    s1 = view.both(prose("headline-1", district=name, rate=n1(main["districts"][n - 1]["rate"]),
+                         boston_rate=n1(main["boston"]["rate"])),
+                   prose("headline-1", district=name, rate=n1(wide["districts"][n - 1]["rate"]),
+                         boston_rate=n1(wide["boston"]["rate"])))
+    a('<p class="headline">%s %s %s</p>\n' % (s1, prose("headline-" + sentence), prose("headline-3", district=name)))
+    a('<p class="label-line">%s %s</p>\n' % (view.both(prose("label-main-start"), prose("label-wider-start")),
+                                            prose("label-rest")))
+    # 3. the count toggle and its two context lines
+    if wider:
+        a('<div class="count-box"><div class="switch-row" id="switch-row" hidden>'
+          '<span id="lab-main">%s</span>'
+          '<button type="button" class="switch" id="count-switch" role="switch" aria-checked="false" '
+          'aria-labelledby="lab-wider"><span class="knob"></span></button>'
+          '<span id="lab-wider">%s</span></div>'
+          '<p class="context">%s</p><p class="context">%s</p></div>\n'
+          % (prose("toggle-main"), prose("toggle-wider"), prose("context-1"), prose("context-2")))
+    # 4. complaints
+    a('<section aria-labelledby="complaints"><h2 id="complaints">Complaints</h2>\n')
+    a(rate_table(data, n, prose, view))
+    a('<div class="cmp-row"><div>\n<h3 id="wards">Wards in %s</h3>\n' % name)
+    a(ward_table(data, n, prose, view))
+    a('</div><div>\n<h3 id="one-change-h">One change at a time</h3>\n')
+    a(view.only_wider(prose("main-only-complaints"), cls="main-only"))
+    why = prose("why-counted")
+    title = "Why we counted more than one way."
+    if not why.startswith(title):
+        raise ValueError("the why-counted text must open with its title sentence")
+    a('<p class="why"><strong>%s</strong>%s</p>\n' % (title, why[len(title):]))
+    a("</div></div>\n")
+    a(one_change_table(data, n, prose))
+    a("</section>\n")
+    # 5. rental buildings
+    a('<section aria-labelledby="buildings"><h2 id="buildings">Rental buildings</h2>\n')
+    a(view.only_wider(prose("main-only-buildings"), cls="main-only"))
+    a('<p class="note">%s</p>\n<div class="bldg-row">%s</div>\n' % (prose("buildings-small"), building_tables(data, n, prose)))
+    a("</section>\n")
+    # 6. how to use this page
+    a('<div class="cols">\n<section aria-labelledby="how"><h2 id="how">How to use this page</h2>\n<ol class="how">%s</ol>\n</section>\n'
+      % "".join("<li>%s</li>" % prose("how-%d" % i) for i in range(1, 6)))
+    # 7. methods and sources
+    a('<section class="methods" aria-labelledby="methods"><h2 id="methods">Methods and sources</h2>\n')
+    a('<dl><div><dt>Complaints</dt><dd>calendar 2025</dd></div><div><dt>Data snapshot</dt><dd>%s</dd></div>'
+      '<div><dt>Analysis run</dt><dd>%s</dd></div></dl>\n' % (e(pv["snapshot_date"]), e(pv["run_date"])))
+    a("<p>%s</p>\n" % prose("method-result"))
+    a("<p>%s</p>\n" % prose("method-lots"))
+    a("<p>%s %s</p>\n" % (prose("method-wards"), prose("method-split")))
+    a('<h3 id="limits">Limits</h3><ul>%s</ul>\n' % "".join("<li>%s</li>" % prose(k) for k in ("limit-1", "limit-2", "limit-3", "limit-4")))
+    a('<h3 id="data-sources">Data sources</h3><ol aria-labelledby="data-sources">%s</ol>\n'
+      % "".join("<li>%s</li>" % prose(k) for k in SOURCES))
+    a('<p>Analysis engine commit <code>%s</code></p>\n' % e(pv["engine_commit"]))
+    a('<p>Page link: <span class="page-link">%s</span></p>\n' % e(link))
+    a("</section>\n</div>\n")
+    # 8. print
+    a('<p class="actions" id="actions" hidden><button type="button" class="btn" id="print-button">Print</button></p>\n')
+    a("</main>\n")
+    a(ward_css)
+    a("<script>%s</script>\n</body>\n</html>\n" % script)
+
+    expected = set(blocks) - {"headline-" + k for k in SENTENCES if k != sentence}
+    used = set(prose.used)
+    if not wider:  # View drops the wider-count text; only the main-count blocks reach the page
+        expected -= set(WIDER_ONLY_BLOCKS)
+        used -= set(WIDER_ONLY_BLOCKS)
+    if used != expected:
+        raise ValueError("prose blocks used and expected differ: %s" % ", ".join(sorted(used ^ expected)))
+    return "".join(p)
+
+
+def render_index(data, blocks):
+    prose = Prose(blocks)
+    p = [head("Council districts | RateMyPlace", None)]
+    a = p.append
+    a(site_header(prose, "%s/districts" % SITE))
+    a('<main id="main" class="wrap">\n<p class="eyebrow">Housing complaints</p>\n<h1>Council districts</h1>\n')
+    a(district_picker(None, ""))
+    a("</main>\n</body>\n</html>\n")
+    return "".join(p)
+
+
+def render_all(data, blocks, wider=WIDER_COUNT_ENABLED):
+    """path relative to dist/districts -> page text."""
+    pages = {"index.html": render_index(data, blocks)}
+    for n in DISTRICTS:
+        pages["%d/index.html" % n] = render_district(data, blocks, n, wider)
+    return pages
+
+
+def main(root=HERE, wider=WIDER_COUNT_ENABLED):
+    with open(os.path.join(root, DATA), encoding="utf-8") as f:
+        data = json.load(f)
+    blocks = read_prose(os.path.join(root, PROSE))
+    pages = render_all(data, blocks, wider)
+    out_dir = os.path.join(root, OUT_DIR)
+    for rel, text in pages.items():
+        path = os.path.join(out_dir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    return out_dir
+
+
+if __name__ == "__main__":
+    print("Wrote " + main())
+    sys.exit(0)
