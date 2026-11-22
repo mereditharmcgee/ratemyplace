@@ -26,8 +26,8 @@ PROSE = "prose-districts.md"
 OUT_DIR = os.path.join("dist", "districts")
 
 WIDER_COUNT_ENABLED = True
-# The owner's note under the housing-age chart waits for her answer to a question: off for now.
-AGE_NOTE_ENABLED = False
+# The owner's note under the housing-age chart (on since her answer of 2026-11-22).
+AGE_NOTE_ENABLED = True
 
 SITE = "ratemyplace.org"
 DISTRICTS = tuple(range(1, 10))
@@ -500,11 +500,9 @@ def age_section(data, n, prose, view, note):
     ag = data["buildings"]["age"]
     out = ['<section class="age-sec" aria-labelledby="age"><h2 id="age">Housing age</h2>\n']
     out.append(view.only_wider(prose("main-only-age"), cls="main-only"))
-    intro = prose("age-intro")
-    title = "When rental buildings were built."
-    if not intro.startswith(title):
-        raise ValueError("the housing-age text must open with its title sentence")
-    out.append('<p class="why"><strong>%s</strong>%s</p>\n' % (title, intro[len(title):]))
+    # The owner's paragraph; the sentence about bars is left out of print (only the table prints).
+    out.append('<p class="why"><strong>%s</strong> <span class="age-bars">%s</span> %s</p>\n'
+               % (prose("age-intro-title"), prose("age-intro-bars"), prose("age-intro-rest")))
     out.append('<div class="switch-row" id="age-switch-row" hidden><span id="age-lab-b">Buildings</span>'
                '<button type="button" class="switch" id="age-switch" role="switch" aria-checked="false" '
                'aria-labelledby="age-lab-u"><span class="knob"></span></button><span id="age-lab-u">Rental units</span></div>\n')
@@ -514,6 +512,8 @@ def age_section(data, n, prose, view, note):
                       prose("age-chart-caption", district=name, measure=word)))
     if note:  # directly under the chart, once
         out.append('<p class="age-note">%s</p>\n' % prose("age-note"))
+    # The owner's caption to the table (her words, no full stop); once, on screen and in print.
+    out.append('<p class="age-caption" id="age-caption">Counts only buildings with a recorded build year</p>\n')
     for key, col, word in AGE_MEASURES:
         out.append('<div class="age-view" data-age="%s"%s>%s</div>\n'
                    % (AGE_VIEW[key], "" if key == "buildings" else " hidden", age_table(data, n, prose, key, col)))
@@ -620,6 +620,7 @@ tr.ward-row:target th{box-shadow:inset 3px 0 0 var(--teal)}
 .age-chart .axis{stroke:var(--ink-3);stroke-width:1}
 figcaption{font-size:13px;font-weight:500;color:var(--ink-3);margin:6px 0 0;max-width:70ch}
 .age-note{font-size:14px;color:var(--ink-2)}
+.age-caption{font-size:13px;font-weight:500;color:var(--ink-3);margin:12px 0 0}
 ol.how{margin:0 0 12px;padding-left:22px;max-width:70ch}
 ol.how li{margin-bottom:6px}
 .methods ul,.methods ol{margin:0 0 12px;padding-left:20px;max-width:70ch}
@@ -650,6 +651,8 @@ main{display:flex;flex-direction:column}
 .age-view{max-width:5.2in}
 figcaption{font-size:9pt;max-width:none}
 .age-note{font-size:9pt}
+.age-bars{display:none!important}
+.age-caption{font-size:9pt;margin:2px 0 0}
 header.site{border-bottom:1px solid var(--line-2)}
 .head-row{padding:0 0 3px;gap:2px 10px}
 .wordmark{font-size:10pt}

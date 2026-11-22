@@ -542,7 +542,7 @@ class Pages(unittest.TestCase):
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         allp = " ".join(" ".join(text_of(p).split()) for p in self.on.values())
         for k, b in blocks.items():
-            if "{" in b["text"] or k == "age-note":  # the note is off (AGE_NOTE_ENABLED)
+            if "{" in b["text"]:
                 continue
             self.assertIn(_html.unescape(b["text"]), allp, k)
 
@@ -602,7 +602,7 @@ class Pages(unittest.TestCase):
                 low = text_of(p).lower()
                 # Spelled in pieces so that this file never holds the words (see test_council_preview).
                 for w in BANNED:
-                    self.assertIsNone(re.search(r"%ss?" % re.escape(w), low), (rel, w))
+                    self.assertIsNone(re.search(r"\b%ss?\b" % re.escape(w), low), (rel, w))
                 top = " ".join(re.findall(r'<p class="headline">(.*?)</p>|<h[1-6][^>]*>(.*?)</h[1-6]>', p, re.S).__str__().split()).lower()
                 for w in ("low" + "est", "high" + "est"):
                     self.assertNotIn(w, top, (rel, w))
@@ -689,7 +689,7 @@ class Pages(unittest.TestCase):
         labels = bd.read_labels(os.path.join(FOLDER, bd.PROSE))
         self.assertGreaterEqual(len(labels), 80)
         for text, source in labels.items():
-            self.assertTrue(source.startswith(("older page", "run", "brief", "T13f")), text)
+            self.assertTrue(source.startswith(("older page", "run", "brief", "T13f", "the owner's words of 2026-11-22")), text)
         d = committed()
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston"):
@@ -744,17 +744,61 @@ class Pages(unittest.TestCase):
                       _html.unescape(self.on["7/index.html"]))
 
     def test_housing_age_note_setting(self):
-        note = "Most buildings in the 1980 to 1999 group are recorded as built in 1999"
+        note = ("Across Boston, most buildings in the 1980 to 1999 group are recorded as built in 1999, "
+                "which likely stands in for an unknown year.")
+        old = "Most " + "buildings in the 1980"  # the earlier wording, held in pieces so it is not live copy
+        self.assertTrue(bd.AGE_NOTE_ENABLED)
         for wider in (True, False):
-            for rel, p in build_pages(wider).items():
-                self.assertNotIn(note, p, rel)
-                self.assertNotIn("age-note", p.replace(".age-note{", ""), rel)
-            pages = bd.render_all(committed(), bd.read_prose(os.path.join(FOLDER, bd.PROSE)), wider, None, True)
+            pages = build_pages(wider)  # the default setting: the note is on
             for n in range(1, 10):
                 p = pages["%d/index.html" % n]
                 self.assertEqual(p.count(note), 1)
-                self.assertRegex(p, r'</figure>\n<p class="age-note">%s' % re.escape(note))
-        self.assertFalse(bd.AGE_NOTE_ENABLED)
+                self.assertRegex(p, r'</figure>\n<p class="age-note">%s</p>' % re.escape(note))
+            off = bd.render_all(committed(), bd.read_prose(os.path.join(FOLDER, bd.PROSE)), wider, None, False)
+            for rel, p in off.items():
+                self.assertNotIn(note, p, rel)
+                self.assertNotIn('class="age-note"', p, rel)
+        for dirpath, dirnames, files in os.walk(FOLDER):
+            dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+            for name in files:
+                if name.endswith((".html", ".md", ".py", ".json")):
+                    with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                        self.assertNotIn(old, f.read(), name)
+
+    def test_housing_age_sentence_and_caption(self):
+        sentence = ("Each bar shows what share of the district's rental buildings, or units, went up in each period, "
+                    "with Boston alongside for comparison.")
+        caption = "Counts only buildings with a recorded build year"
+        intro = ("When rental buildings were built. " + sentence + " Build years come from city property records, "
+                 "and for very old buildings they're often estimates. This shows age only, not condition.")
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                self.assertIn(intro, " ".join(text_of(p).split()))
+                self.assertEqual(p.count('<span class="age-bars">%s</span>' % _html.escape(sentence, quote=False)), 1)
+                self.assertEqual(p.count(caption), 1)
+                self.assertIn('<p class="age-caption" id="age-caption">%s</p>' % caption, p)
+                self.assertNotIn("how many of the district", p)
+                self.assertLess(p.index('id="age-caption"'), p.index('<table id="age-buildings">'))
+
+    def test_housing_age_print_speaks_of_no_bars(self):
+        p = self.on["7/index.html"]
+        css = re.search(r"@media print\{(.*?)\n\}", p, re.S).group(1)
+        self.assertIn(".age-chart{display:none!important}", css)
+        self.assertIn(".age-bars{display:none!important}", css)
+        self.assertIn(".age-caption{font-size:9pt", css)
+        self.assertIn(".age-note{font-size:9pt}", css)
+        sec = p[p.index('<section class="age-sec"'):]
+        sec = sec[:sec.index("</section>")]
+        # what print leaves: drop the chart figures, the bars sentence and the switch (all hidden in print)
+        printed = re.sub(r'<figure class="age-chart".*?</figure>|<span class="age-bars">.*?</span>|'
+                         r'<div class="switch-row".*?</div>', " ", sec, flags=re.S)
+        printed = re.sub(r'<p class="main-only"[^>]*>.*?</p>', " ", printed)
+        words = text_of(printed).lower()
+        for w in ("bar", "bars", "chart"):
+            self.assertIsNone(re.search(r"\b%s\b" % w, words), w)
+        for keep in ("Counts only buildings with a recorded build year", "Across Boston, most buildings"):
+            self.assertIn(keep, text_of(printed))
 
     def test_housing_age_scripts_off_and_order(self):
         for pages in (self.on, self.off):

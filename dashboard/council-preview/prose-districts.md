@@ -208,17 +208,33 @@ Kind: own
 
 ## Housing age
 
-### age-intro
-Source: the owner's edited copy of the brief's "Housing age" text, passed word for word by the coordinator on 2026-11-22 (its first sentence is shown in bold as the paragraph's title).
+The owner's housing-age text is one paragraph, held here in three blocks so that print can leave
+out the sentence about bars (only the table prints). On screen the three are shown in order in
+one paragraph, the first in bold as its title.
+
+### age-intro-title
+Source: the owner's edited copy of the brief's "Housing age" text, passed word for word by the coordinator on 2026-11-22, sentence 1.
 Kind: owner
 
-> When rental buildings were built. Each bar shows how many of the district's rental buildings, or units, went up in each period, with Boston alongside for comparison. Build years come from city property records, and for very old buildings they're often estimates. This shows age only, not condition.
+> When rental buildings were built.
+
+### age-intro-bars
+Source: the owner's words of 2026-11-22 (her change of "how many" to "what share"), sentence 2 of the same text. Not printed.
+Kind: owner
+
+> Each bar shows what share of the district's rental buildings, or units, went up in each period, with Boston alongside for comparison.
+
+### age-intro-rest
+Source: the owner's edited copy of the brief's "Housing age" text, passed word for word by the coordinator on 2026-11-22, sentences 3 and 4.
+Kind: owner
+
+> Build years come from city property records, and for very old buildings they're often estimates. This shows age only, not condition.
 
 ### age-note
-Source: the owner's words of 2026-11-22. Shown directly under the chart only when AGE_NOTE_ENABLED is True (False for now).
+Source: the owner's words of 2026-11-22. Shown once, directly under the chart, when AGE_NOTE_ENABLED is True (True since her answer of 2026-11-22); printed with the table.
 Kind: owner
 
-> Most buildings in the 1980 to 1999 group are recorded as built in 1999, which likely stands in for an unknown year.
+> Across Boston, most buildings in the 1980 to 1999 group are recorded as built in 1999, which likely stands in for an unknown year.
 
 ### main-only-age
 Source: the coordinator's wording (2026-11-22), as main-only-complaints; shown above the housing-age part under the wider count.
@@ -504,6 +520,7 @@ Housing age:
 - `Period` — T13f
 - `Share` — T13f
 - `Total with a recorded year` — T13f
+- `Counts only buildings with a recorded build year` — the owner's words of 2026-11-22 (a caption to the housing-age table, no full stop)
 - `before 1900` — T13f (the coordinator's group names, 2026-11-22; the file's band "built <1900")
 - `1900 to 1919` — T13f (the coordinator's group names)
 - `1920 to 1939` — T13f (the coordinator's group names)

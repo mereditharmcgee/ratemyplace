@@ -118,4 +118,4 @@ written, and a group of 1 to 4 buildings in a district stops the export. The pag
 "Rental buildings", the owner's text, a Buildings / Rental units switch, a bar chart of each
 group's share (district solid, Boston hatched, one scale from zero; inline SVG) and the same
 counts and shares in a table. In print the chart is left out and the table prints whole.
-`AGE_NOTE_ENABLED` (False) puts the owner's note under the chart.
+`AGE_NOTE_ENABLED` (True since the owner's answer of 2026-11-22) puts the owner's note under the chart.
