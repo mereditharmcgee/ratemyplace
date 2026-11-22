@@ -89,3 +89,22 @@ the data dates, the data sources and the page link. Table text is 8pt and runnin
 Page one holds the headline through the one-change table and the short sources block; the
 wards table and the rental buildings tables print whole on page two.
 `dist/districts/how-to-use.html` holds the owner's "How to use this page" text alone, to attach.
+
+## Brand departures
+
+Brand rules applied: the palette tokens (Ink, Graphite, Slate, Mist, Rule, Paper, White, Signal
+Teal and its deep shade); Mist `#64748B` for the borders that carry meaning (column-group
+underlines, the line above Boston and Total rows, picker buttons), in place of `#CBD5E1`, which
+is not a palette colour; 6px panel and 4px control radius; hairline borders, no shadows; the
+uppercase tracked eyebrow; H2 24 to 28px Inter 700; captions 13px / 500; the teal-700 button,
+sentence case; no Warm Lamp. The departures that stay, each with its reason:
+
+- **System fonts.** The pages name Inter and Instrument Serif but load no font (the content
+  security policy allows none, as on the older preview page), so system fonts are shown.
+- **The H1 in the serif face.** The guide keeps Instrument Serif for the homepage hero and
+  display numbers; the H1 follows the older preview page, whose headings use it.
+- **The preview chip's colours** (`#92400E` text, `#FFFBEB` fill, `#FCD34D` border) are copied
+  from the older preview page and are not in the palette.
+- **The wordmark is plain text** with no logo mark, as on the older preview page.
+- **Print type** (8pt tables, 9pt running text, 11pt section headings) sits below the brand's
+  screen scale, so that a district prints on two Letter pages.
