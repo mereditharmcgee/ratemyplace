@@ -800,6 +800,43 @@ class Pages(unittest.TestCase):
         for keep in ("Counts only buildings with a recorded build year", "Across Boston, most buildings"):
             self.assertIn(keep, text_of(printed))
 
+    def test_page_one_foot_line(self):
+        line = "Continued on page 2: wards, rental buildings and housing age."
+        self.assertEqual(bd.P1_FOOT, line)
+        element = '<p class="print-only">%s</p>\n' % line
+        # All eleven pages as built at 5dc0184, before the line. Taking the one element out must give them back
+        # byte for byte, so the screen output, the stylesheet, the picker and the how-to page are unchanged.
+        before = {True: "c7531bae77af155911f6ff9bc51802d683d0f99d017b46e405a227b8e92a0d3c",
+                  False: "c9b2fb5a17b2526f86a5a45cda81f7076f876c9572d5cf4bb6f2a1c78945bdd6"}
+        for wider, pages in ((True, self.on), (False, self.off)):
+            h = hashlib.sha256()
+            for rel in sorted(pages):
+                p = pages[rel]
+                if rel[0].isdigit():
+                    self.assertEqual(p.count(line), 1, rel)
+                    self.assertEqual(p.count(element), 1, rel)
+                    # at the foot of page 1: straight after the page link, the last thing in the printed sources
+                    self.assertRegex(p, r'<p>Page link: <span class="page-link">[^\n]*</span></p>\n'
+                                        + re.escape(element) + r'</section>\n</div>\n')
+                    # print only: hidden on screen (display:none, so not read out), shown in print
+                    css = p[p.index("<style>") + 7:p.index("</style>")]
+                    screen, prnt = css.split("@media print{", 1)
+                    self.assertIn("\n.print-only{display:none}\n", screen)
+                    self.assertIn("\n.print-only{display:inline}\n", prnt)
+                    self.assertNotIn(line, " ".join(text_of(re.sub(r'<[^>]*class="print-only"[^>]*>[^<]*(<span[^>]*>[^<]*</span>)*[^<]*</[a-z]+>', " ", p)).split()))
+                    # the page-1 spacing: its own print-only stylesheet, spacing properties only
+                    spacing = "<style>%s</style>\n" % bd.PAGE1_PRINT_SPACING
+                    self.assertEqual(p.count(spacing), 1, rel)
+                    self.assertTrue(bd.PAGE1_PRINT_SPACING.startswith("@media print{"))
+                    props = re.findall(r"([a-z-]+):", re.sub(r"^@media print\{", "", bd.PAGE1_PRINT_SPACING))
+                    self.assertTrue(set(props) <= {"margin", "margin-top", "margin-bottom", "padding-top",
+                                                   "padding-bottom"}, props)
+                    p = p.replace(element, "").replace(spacing, "")
+                else:
+                    self.assertNotIn(line, p, rel)
+                h.update(rel.encode() + b"\0" + p.encode("utf-8") + b"\0")
+            self.assertEqual(h.hexdigest(), before[wider])
+
     def test_housing_age_scripts_off_and_order(self):
         for pages in (self.on, self.off):
             p = pages["7/index.html"]

@@ -66,6 +66,16 @@ BUILDING_TABLES = (
 WIDER_ONLY_BLOCKS = ("main-only-age", "label-wider-start", "toggle-main", "toggle-wider", "context-1", "context-2",
                      "main-only-complaints", "main-only-buildings")
 PRINTED_LIMITS = ("limit-1", "limit-2")
+# The owner's words of 2026-11-22: printed once at the foot of page 1, with the page link; never on screen.
+P1_FOOT = "Continued on page 2: wards, rental buildings and housing age."
+# District pages only, print only: tighter space between the blocks of printed page 1, so the line above fits
+# with room to spare in every view (coordinator's closed fix, 2026-11-22). Spacing only: no font size, line
+# height or @page margin changes. Kept out of CSS so the picker and how-to pages stay byte for byte.
+PAGE1_PRINT_SPACING = ("@media print{.head-row{padding-bottom:2px}.eyebrow{margin-top:3px}.headline{margin-bottom:1px}"
+                       ".label-line{margin-bottom:2px}.count-box{padding-top:2px;padding-bottom:2px;margin:2px 0}"
+                       ".context{margin-bottom:1px}.complaints-sec h2{margin-top:2px}"
+                       ".complaints-sec .table-scroll{margin-bottom:2px}.methods h2{margin-top:2px}"
+                       ".methods .print-block{margin-bottom:2px}}")
 SOURCES = ("source-1", "source-2", "source-3", "source-4", "source-5", "source-6", "source-7", "source-9")
 
 
@@ -716,7 +726,7 @@ def script_text(wider):
     return (SCRIPT_WIDER if wider else SCRIPT_MAIN) + SCRIPT_AGE + SCRIPT_END
 
 
-def head(title, script, robots=True):
+def head(title, script, robots=True, extra_css=""):
     csp = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'")
     if script:
         digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
@@ -728,7 +738,10 @@ def head(title, script, robots=True):
            '<meta name="referrer" content="no-referrer">\n',
            '<link rel="icon" href="data:,">\n',
            "<title>%s</title>\n" % e(title),
-           "<style>%s</style>\n</head>\n<body>\n" % CSS.strip()]
+           "<style>%s</style>\n" % CSS.strip()]
+    if extra_css:
+        out.append("<style>%s</style>\n" % extra_css)
+    out.append("</head>\n<body>\n")
     return "".join(out)
 
 
@@ -780,7 +793,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     main, wide = data["counts"][0], data["counts"][1]
     script = script_text(wider)
 
-    p = [head("%s: housing complaints | RateMyPlace" % name, script)]
+    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING)]
     a = p.append
     a(site_header(prose, link, ward_anchors(data, n)))
     a('<main id="main" class="wrap">\n')
@@ -847,6 +860,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
       % "".join("<li>%s</li>" % prose(k) for k in SOURCES))
     a('<p class="no-print">Analysis engine commit <code>%s</code></p>\n' % e(pv["engine_commit"]))
     a('<p>Page link: <span class="page-link">%s%s</span></p>\n' % (e(link), ward_anchors(data, n)))
+    # Print only, the foot of page 1 (the owner's words of 2026-11-22): display:none on screen, so not read out.
+    a('<p class="print-only">%s</p>\n' % P1_FOOT)
     a("</section>\n</div>\n")
     # 8. print
     a('<p class="actions" id="actions" hidden><button type="button" class="btn" id="print-button">Print</button></p>\n')
