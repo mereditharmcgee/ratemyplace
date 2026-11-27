@@ -510,7 +510,8 @@ def age_table(data, n, prose, key, col):
 def age_section(data, n, prose, view, note):
     name = "District %d" % n
     ag = data["buildings"]["age"]
-    out = ['<section class="age-sec" aria-labelledby="age"><h2 id="age">Housing age</h2>\n']
+    # The part's own content (kept together in print), then the nine-district comparison.
+    out = ['<section class="age-sec" aria-labelledby="age"><div class="age-own"><h2 id="age">Housing age</h2>\n']
     out.append(view.only_wider(prose("main-only-age"), cls="main-only"))
     # The owner's paragraph; the sentence about bars is left out of print (only the table prints).
     out.append('<p class="why"><strong>%s</strong> <span class="age-bars">%s</span> %s</p>\n'
@@ -530,9 +531,44 @@ def age_section(data, n, prose, view, note):
         out.append('<div class="age-view" data-age="%s"%s>%s</div>\n'
                    % (AGE_VIEW[key], "" if key == "buildings" else " hidden", age_table(data, n, prose, key, col)))
     total = data["buildings"]["totals"]["boston"]["buildings"]
-    out.append('<p class="note">%s</p>\n</section>\n'
+    out.append('<p class="note">%s</p>\n'
                % prose("age-no-year", count=n0(ag["boston_no_year_buildings"]), total=n0(total)))
+    out.append('</div>\n' + age_compare(data, n, prose))
+    out.append("</section>\n")
     return "".join(out)
+
+
+# The nine-district comparison (T13l, the owner's answer of 2026-11-27): the share of rental
+# buildings built before 1920, District 1 to District 9 in order and then Boston. Not ranked,
+# buildings only, the same on every page; the page's own district is marked by style only.
+AGE_CMP_TITLE = "Share of rental buildings built before 1920"
+SHARE_RE = re.compile(r"^(?:100\.0|[0-9]{1,2}\.[0-9])$")
+
+
+def age_compare(data, n, prose):
+    cmp_ = data["age_before_1920"]
+    areas = ["district_%d" % d for d in DISTRICTS] + ["boston"]
+    if list(cmp_) != areas:
+        raise ValueError("the before-1920 figures are not the nine districts in order and Boston")
+    rows = []
+    for a in areas:
+        v = cmp_[a]
+        if set(v) != {"built_before_1920", "recorded_year", "share_percent"} or not SHARE_RE.match(v["share_percent"]):
+            raise ValueError("a before-1920 figure is not in the closed form")
+        label = "Boston" if a == "boston" else "District %s" % a.split("_")[1]
+        cls = ' class="boston"' if a == "boston" else (' class="cur" aria-current="true"' if a == "district_%d" % n else "")
+        bar = ('<svg class="cmp-bar" viewBox="0 0 100 10" width="100" height="10" aria-hidden="true" focusable="false">'
+               '<rect class="track" x="0" y="0" width="100" height="10"/><rect class="fill" x="0" y="0" width="%s" height="10"/>'
+               '</svg>' % v["share_percent"])
+        rows.append('<tr%s><th scope="row">%s</th><td class="n">%s</td><td class="n">%s</td>'
+                    '<td class="share"><span class="sh"><span class="pct">%s%%</span>%s</span></td></tr>'
+                    % (cls, label, n0(v["built_before_1920"]), n0(v["recorded_year"]), v["share_percent"], bar))
+    head = ('<thead><tr><th scope="col">Area</th><th scope="col" class="n">Built before 1920</th>'
+            '<th scope="col" class="n">With a recorded build year</th><th scope="col">Share</th></tr></thead>')
+    return ('<div class="age-cmp"><h3 id="age-cmp">%s</h3>\n%s<p class="note">%s</p>\n</div>\n'
+            % (AGE_CMP_TITLE, table_box("age-before-1920", prose("age-cmp-caption"), head,
+                                         "<tbody>%s</tbody>" % "".join(rows), "age-cmp-box"),
+               prose("age-1920-note")))
 
 
 # ---------------------------------------------------------------- ordinance points
@@ -857,6 +893,20 @@ POINTS_CSS = (".points-label{margin:0 0 12px;font-size:14px;color:var(--ink-3);f
               ".points-src th[data-pts][hidden],.points-src td[data-pts][hidden]{display:table-cell!important}}")
 
 
+# District pages only: the before-1920 comparison's styles. On screen a plain bar beside each
+# share (the number is always text); in print the bars are hidden and the block keeps together.
+AGE_CMP_CSS = (".age-cmp-box{max-width:640px}"
+               ".age-cmp-box .sh{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}"
+               ".age-cmp-box .pct{min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums}"
+               ".cmp-bar{display:block;width:100px;height:10px;flex:none}"
+               ".cmp-bar .track{fill:var(--line)}.cmp-bar .fill{fill:var(--teal)}"
+               ".age-cmp-box tr.cur th,.age-cmp-box tr.cur td{background:var(--paper);font-weight:600}"
+               ".age-cmp-box tr.cur th{box-shadow:inset 3px 0 0 var(--teal);padding-left:8px}"
+               "@media print{.age-sec{break-inside:auto}.age-own{break-inside:avoid}.cmp-bar{display:none!important}.age-cmp{break-inside:avoid}"
+               ".age-cmp-box{max-width:5.2in}.age-cmp-box tr.cur th{box-shadow:none;padding-left:0}"
+               ".age-cmp-box tr.cur th,.age-cmp-box tr.cur td{background:none}}")
+
+
 def head(title, script, robots=True, extra_css=""):
     csp = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'")
     if script:
@@ -924,7 +974,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     main, wide = data["counts"][0], data["counts"][1]
     script = script_text(wider)
 
-    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS)]
+    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS + AGE_CMP_CSS)]
     a = p.append
     a(site_header(prose, link, ward_anchors(data, n)))
     a('<main id="main" class="wrap">\n')

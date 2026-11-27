@@ -260,6 +260,18 @@ Kind: own
 
 > {count} of Boston's {total} rental buildings have no build year on record and are left out.
 
+### age-cmp-caption
+Source: Own, written for this page (T13l): names the nine-district table (title: her answer of 2026-11-27, listed under Labels). Rows in district order, then Boston; nothing is ranked.
+Kind: own
+
+> The nine council districts and Boston: rental buildings built before 1920, rental buildings with a recorded build year, and the share built before 1920.
+
+### age-1920-note
+Source: her answer of 2026-11-27; figure checked in T13k. Directly under the nine-district table, once per page, on screen and in print.
+Kind: owner
+
+> Across Boston, 4,280 rental buildings are recorded as built in exactly 1920. They are not counted as built before 1920.
+
 ## Ordinance points
 
 After housing age. The owner's brief (page structure, item 9, and its sections on the ordinance)
@@ -605,6 +617,9 @@ Housing age:
 - `1960 to 1979` — T13f (the coordinator's group names)
 - `1980 to 1999` — T13f (the coordinator's group names)
 - `2000 or later` — T13f (the coordinator's group names; the file's band "built 2000+")
+- `Share of rental buildings built before 1920` — her answer of 2026-11-27 (the nine-district comparison's title)
+- `Built before 1920` — T13l (column header: the two groups before 1920 added together)
+- `With a recorded build year` — T13l (column header; as the existing caption "Counts only buildings with a recorded build year")
 
 Ordinance points:
 

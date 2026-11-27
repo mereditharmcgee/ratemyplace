@@ -16,6 +16,7 @@ WITHHELD, keeps neither its buildings nor its rental units.
 
 import argparse
 import csv
+import fractions
 import hashlib
 import io
 import itertools
@@ -606,6 +607,35 @@ def points_block(doc, digest):
     }
 
 
+# ---------------------------------------------------------------- built before 1920 (T13l)
+
+BEFORE_1920_BANDS = ("built <1900", "built 1900-1919")
+
+
+def share_half_up(part, whole):
+    """part / whole as a percentage with one decimal, from the exact fraction, rounded half up."""
+    if whole <= 0 or part < 0 or part > whole:
+        raise Refused("a share outside 0 to 100 percent")
+    tenths = fractions.Fraction(part * 1000, whole)
+    q = int((tenths * 2 + 1) // 2)
+    return "%d.%d" % (q // 10, q % 10)
+
+
+def before_1920_block(age):
+    """The nine districts and Boston (in that order): rental buildings in the two groups before
+    1920, rental buildings with a recorded year, and the share. Buildings only; summed from the
+    housing-age groups already exported, so no other figure enters."""
+    bands = {b["band"]: b["areas"] for b in age["bands"]}
+    if list(bands)[:2] != list(BEFORE_1920_BANDS):
+        raise Refused("the housing-age groups are not in the expected order")
+    out = {}
+    for a in AREAS + (BOSTON_AREA,):
+        pre = sum(bands[b][a]["buildings"] for b in BEFORE_1920_BANDS)
+        rec = sum(bands[b][a]["buildings"] for b in AGE_BANDS)
+        out[a] = {"built_before_1920": pre, "recorded_year": rec, "share_percent": share_half_up(pre, rec)}
+    return out
+
+
 # ---------------------------------------------------------------- the whole export
 
 def build_districts(run_dir, buildings_dir, pins_run=PINNED_RUN, pins_buildings=PINNED_BUILDINGS,
@@ -696,6 +726,7 @@ def build_districts(run_dir, buildings_dir, pins_run=PINNED_RUN, pins_buildings=
         "headline": headline_counts(rows),
         "buildings": buildings,
         "ordinance_points": points,
+        "age_before_1920": before_1920_block(buildings["age"]),
     }
 
 

@@ -389,7 +389,7 @@ class MadeUp(unittest.TestCase):
 
 # ---------------------------------------------------------------- the committed data
 
-TOP = ["provenance", "counts", "one_change", "headline", "buildings", "ordinance_points"]
+TOP = ["provenance", "counts", "one_change", "headline", "buildings", "ordinance_points", "age_before_1920"]
 POINTS_KEYS = ["input_file_sha256", "intro_facts", "owners_with_at_least_one_point",
                "citywide_owners_within_two_points", "point_sources"]
 DISTRICT_KEYS = {"district", "complaints", "rental_units", "rate", "lower_95", "upper_95", "class_95",
@@ -453,6 +453,9 @@ class Committed(unittest.TestCase):
     def test_existing_values_unchanged(self):
         """Without the one new key, the data file is byte for byte the file before it (962872d6...)."""
         d = committed()
+        d.pop("age_before_1920")
+        self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
+                         "dffbaa0962df84e28067f536b089e43972439ba8f44edee005fd87162ecb5759")
         pts = d.pop("ordinance_points")
         self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
                          "962872d680b7a5921e68f7459e29e973295c97a6c93c5f8b2196ef0ea46fd875")
@@ -555,9 +558,27 @@ def strip_fragments(page):
     return page
 
 
+AGE_1920_NOTE = ("Across Boston, 4,280 rental buildings are recorded as built in exactly 1920. "
+                 "They are not counted as built before 1920.")
+AGE_CMP_ROWS = [("District 1", "4,477", "5,839", "76.7"), ("District 2", "3,532", "4,814", "73.4"),
+                ("District 3", "4,547", "6,325", "71.9"), ("District 4", "4,384", "6,640", "66.0"),
+                ("District 5", "2,755", "6,229", "44.2"), ("District 6", "2,590", "5,120", "50.6"),
+                ("District 7", "2,882", "3,827", "75.3"), ("District 8", "1,415", "2,475", "57.2"),
+                ("District 9", "2,044", "4,739", "43.1"), ("Boston", "28,692", "46,151", "62.2")]
+
+
+def strip_age_compare(page):
+    """A district page without the nine-district comparison (T13l), its wrapper and its styles."""
+    page, k = re.subn(r'</div>\n<div class="age-cmp">.*?<p class="note">%s</p>\n</div>\n' % re.escape(AGE_1920_NOTE),
+                      "", page, flags=re.S)
+    assert k == 1
+    return page.replace('<div class="age-own">', "", 1).replace(bd.AGE_CMP_CSS, "")
+
+
 def strip_points(page):
     """A district page with the ordinance section and its styles and script taken out: what the
     page was before the section was added."""
+    page = strip_age_compare(page)
     page = re.sub(r'<section class="points-sec".*?</section>\n', "", page, flags=re.S)
     page = page.replace(bd.POINTS_CSS, "")
     new, old = bd.script_text(True), bd.script_text(True).replace(bd.SCRIPT_POINTS, "")
@@ -765,7 +786,7 @@ class Pages(unittest.TestCase):
         for n in range(1, 10):
             p = self.on["%d/index.html" % n]
             tables = re.findall(r"<table.*?</table>", p, re.S)
-            self.assertEqual(len(tables), 10)
+            self.assertEqual(len(tables), 11)
             for t in tables:
                 self.assertIn("<caption", t)
                 ths = re.findall(r"<th[ >][^>]*", t)
@@ -840,7 +861,7 @@ class Pages(unittest.TestCase):
         self.assertGreaterEqual(len(labels), 80)
         for text, source in labels.items():
             self.assertTrue(source.startswith(("older page", "run", "brief", "T13f", "the owner's words of 2026-11-22",
-                                               "the owner's words of 2026-11-26")), text)
+                                               "the owner's words of 2026-11-26", "her answer of 2026-11-27", "T13l")), text)
         d = committed()
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston"):
@@ -988,6 +1009,100 @@ class Pages(unittest.TestCase):
                     self.assertNotIn(line, p, rel)
                 h.update(rel.encode() + b"\0" + p.encode("utf-8") + b"\0")
             self.assertEqual(h.hexdigest(), before[wider])
+
+    # ------------------------------------------------ before 1920, nine districts (T13l, 2026-11-27)
+
+    def cmp_block(self, p):
+        return re.search(r'<div class="age-cmp">.*?<p class="note">[^<]*</p>\n</div>\n', p, re.S).group(0)
+
+    def test_age_cmp_figures(self):
+        """AC1: the figures, from the band file's two groups before 1920, shares half up from the exact fraction."""
+        d = committed()
+        got = d["age_before_1920"]
+        self.assertEqual(list(got), AREAS + ["boston"])
+        bands = {b["band"]: b["areas"] for b in d["buildings"]["age"]["bands"]}
+        for (label, pre, rec, share), a in zip(AGE_CMP_ROWS, AREAS + ["boston"]):
+            v = got[a]
+            self.assertEqual(list(v), ["built_before_1920", "recorded_year", "share_percent"])
+            self.assertEqual((bd.n0(v["built_before_1920"]), bd.n0(v["recorded_year"]), v["share_percent"]), (pre, rec, share))
+            self.assertEqual(v["built_before_1920"], bands["built <1900"][a]["buildings"] + bands["built 1900-1919"][a]["buildings"])
+            self.assertEqual(v["recorded_year"], sum(bands[b][a]["buildings"] for b in ex.AGE_BANDS))
+        for part, whole, want in ((1, 8, "12.5"), (1, 16, "6.3"), (3, 16, "18.8"), (1, 3, "33.3"), (2, 3, "66.7"),
+                                  (0, 7, "0.0"), (7, 7, "100.0"), (1, 2000, "0.1"), (1, 2001, "0.0")):
+            self.assertEqual(ex.share_half_up(part, whole), want, (part, whole))
+        text = json.dumps(got)
+        for never in ("1920-", "exactly", "units", "rental_units", "4280"):
+            self.assertNotIn(never, text)
+
+    def test_age_cmp_made_up_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run, bdir, pdir = (os.path.join(tmp, x) for x in ("run", "bld", "pts"))
+            for x in (run, bdir, pdir):
+                os.makedirs(x)
+            pins, bpins = make_run(run, bdir)
+            data = ex.build_districts(run, bdir, pins, bpins, "2001-02-03", "2001-02-04", MADE_UP_WITHHELD,
+                                      MADE_UP_SMALL, pdir, write_points(pdir, made_up_points()))
+        v = data["age_before_1920"]
+        self.assertEqual(v["district_3"], {"built_before_1920": 200, "recorded_year": 700, "share_percent": "28.6"})
+        self.assertEqual(v["boston"], {"built_before_1920": 1800, "recorded_year": 6300, "share_percent": "28.6"})
+
+    def test_age_cmp_order_and_copy(self):
+        """AC2 and AC3: district order then Boston in the source, no ranking words, title and note exact."""
+        first = None
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                b = self.cmp_block(p)
+                self.assertTrue(b.startswith('<div class="age-cmp"><h3 id="age-cmp">Share of rental buildings built before 1920</h3>\n'))
+                self.assertTrue(b.endswith('<p class="note">%s</p>\n</div>\n' % AGE_1920_NOTE))
+                self.assertEqual(p.count(AGE_1920_NOTE), 1)
+                rows = re.findall(r'<tr(?: class="[a-z]+")?(?: aria-current="true")?><th scope="row">(.*?)</th>'
+                                  r'<td class="n">(.*?)</td><td class="n">(.*?)</td><td class="share"><span class="sh"><span class="pct">(.*?)%</span>', b)
+                self.assertEqual(rows, [tuple(r) for r in AGE_CMP_ROWS])
+                self.assertEqual(b.count("<tr"), 11)
+                cur = re.findall(r'<tr class="cur" aria-current="true"><th scope="row">(.*?)</th>', b)
+                self.assertEqual(cur, ["District %d" % n])
+                self.assertEqual(b.count("aria-current"), 1)
+                # the same block on every page but for the marked row
+                same = b.replace(' class="cur" aria-current="true"', "")
+                first = first or same
+                self.assertEqual(same, first)
+                # inside the housing-age part, after its own content, before the section ends
+                sec = p[p.index('<section class="age-sec"'):]
+                sec = sec[:sec.index("</section>")]
+                self.assertIn(b, sec + "</section>")
+                self.assertGreater(sec.index('<div class="age-cmp">'), sec.index('<p class="note">%s' % "130 of Boston"))
+                low = (_html.unescape(text_of(b)) + " " + " ".join(re.findall(r'(?:aria-[a-z]+|title)="([^"]*)"', b))).lower()
+                for w in ("old" + "est", "new" + "est", "high" + "est", "low" + "est", "ra" + "nk", "fir" + "st",
+                          "la" + "st", "lea" + "ds"):
+                    self.assertIsNone(re.search(r"\b%s" % w, low), w)
+                self.assertNotIn("<button", b)
+                self.assertNotIn("sort", b.lower())
+        for w in ("old" + "est", "ra" + "nk", "fir" + "st", "la" + "st", "lea" + "ds", "content:"):
+            self.assertNotIn(w, bd.AGE_CMP_CSS.lower())
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        self.assertEqual(blocks["age-1920-note"]["text"], AGE_1920_NOTE)
+        self.assertTrue(blocks["age-1920-note"]["source"].startswith("her answer of 2026-11-27; figure checked in T13k"))
+        labels = bd.read_labels(os.path.join(FOLDER, bd.PROSE))
+        self.assertTrue(labels["Share of rental buildings built before 1920"].startswith("her answer of 2026-11-27"))
+        for lab in ("Built before 1920", "With a recorded build year", "Area", "Share", "Boston", "District {n}"):
+            self.assertIn(lab, labels)
+
+    def test_age_cmp_switches_leave_it_alone(self):
+        """AC4: buildings only; no switch reaches it; print shows the table, not the bars."""
+        for pages in (self.on, self.off):
+            b = self.cmp_block(pages["7/index.html"])
+            self.assertNotIn("data-age", b)
+            self.assertNotIn("data-view", b)
+            self.assertNotIn(" hidden", b)
+            self.assertNotIn("units", _html.unescape(text_of(b)).lower())
+        self.assertEqual(self.cmp_block(self.on["7/index.html"]), self.cmp_block(self.off["7/index.html"]))
+        css = bd.AGE_CMP_CSS
+        prnt = css.split("@media print{", 1)[1]
+        self.assertIn(".cmp-bar{display:none!important}", prnt)
+        self.assertIn(".age-cmp{break-inside:avoid}", prnt)
+        self.assertNotIn("font-size", css)
+        self.assertNotIn("age-cmp", self.on["how-to-use.html"] + self.on["index.html"])
 
     # ------------------------------------------------ ordinance points (2026-11-26)
 

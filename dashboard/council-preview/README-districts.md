@@ -69,6 +69,7 @@ refuses if any cannot, and refuses if the cells of 1 to 4 buildings change (`EXP
 | `headline` | for each district the middle sentence's key and the rule's counts under four definitions |
 | `buildings` | totals for the nine districts and Boston, and three dimensions of bands |
 | `ordinance_points` | a closed list from the points file (2026-11-26): its SHA-256; the three facts the section's intro states; owners with at least one point in each district; Boston's owners within two points of the threshold, as "fewer than 5" only; and two of Boston's point sources (the Problem Properties list and unpaid fines over $1,000) in both positions of the switch. Any count of 1 to 4 is written as "fewer than 5". Nothing else in the file is copied: not its notes, its reading, its placement rule, its citywide totals or its larger-fines line |
+| `age_before_1920` | T13l (2026-11-27): for the nine districts in order and then Boston, rental buildings in the two housing-age groups before 1920 (before 1900, 1900 to 1919) added together, rental buildings with a recorded year, and the share as text with one decimal, from the exact fraction rounded half up. Summed from the already-pinned buildings file; buildings only, no units, and no figure for any single year |
 
 ## `build_districts.py`
 

@@ -5040,5 +5040,57 @@
         "unpaid_fines_over_1000": 70
       }
     }
+  },
+  "age_before_1920": {
+    "district_1": {
+      "built_before_1920": 4477,
+      "recorded_year": 5839,
+      "share_percent": "76.7"
+    },
+    "district_2": {
+      "built_before_1920": 3532,
+      "recorded_year": 4814,
+      "share_percent": "73.4"
+    },
+    "district_3": {
+      "built_before_1920": 4547,
+      "recorded_year": 6325,
+      "share_percent": "71.9"
+    },
+    "district_4": {
+      "built_before_1920": 4384,
+      "recorded_year": 6640,
+      "share_percent": "66.0"
+    },
+    "district_5": {
+      "built_before_1920": 2755,
+      "recorded_year": 6229,
+      "share_percent": "44.2"
+    },
+    "district_6": {
+      "built_before_1920": 2590,
+      "recorded_year": 5120,
+      "share_percent": "50.6"
+    },
+    "district_7": {
+      "built_before_1920": 2882,
+      "recorded_year": 3827,
+      "share_percent": "75.3"
+    },
+    "district_8": {
+      "built_before_1920": 1415,
+      "recorded_year": 2475,
+      "share_percent": "57.2"
+    },
+    "district_9": {
+      "built_before_1920": 2044,
+      "recorded_year": 4739,
+      "share_percent": "43.1"
+    },
+    "boston": {
+      "built_before_1920": 28692,
+      "recorded_year": 46151,
+      "share_percent": "62.2"
+    }
   }
 }
