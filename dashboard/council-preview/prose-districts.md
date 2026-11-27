@@ -261,10 +261,10 @@ Kind: own
 > {count} of Boston's {total} rental buildings have no build year on record and are left out.
 
 ### age-cmp-caption
-Source: Own, written for this page (T13l): names the nine-district table (title: her answer of 2026-11-27, listed under Labels). Rows in district order, then Boston; nothing is ranked.
-Kind: own
+Source: her words of 2026-11-27 (T13q): the caption of the nine-district table, replacing the builder's caption (title: her answer of 2026-11-27, listed under Labels). Rows in district order, then Boston; nothing is ranked.
+Kind: owner
 
-> The nine council districts and Boston: rental buildings built before 1920, rental buildings with a recorded build year, and the share built before 1920.
+> All nine council districts and Boston, counting only rental buildings with a recorded build year.
 
 ### age-1920-note
 Source: her answer of 2026-11-27; figure checked in T13k. Directly under the nine-district table, once per page, on screen and in print.
@@ -551,14 +551,14 @@ Headings:
 
 Column headers and table labels:
 
-- `Area` — T13f
-- `Rental units` — older page, Table 1 header
+- `Area` — T13f. Approved as is by her words of 2026-11-27 (T13q), as a heading of the before-1920 and citations tables.
+- `Rental units` — older page, Table 1 header. Approved as is by her words of 2026-11-27 (T13q), as a heading of the citations table.
 - `Rate per 1,000 rental units` — older page, Table 1 header
 - `Boston’s limits, 95%` — T13f (the coordinator's "Boston's limits for the district")
 - `Boston’s limits, 99.8%` — T13f
 - `Class, 95%` — T13f (older page, Table 1's "Class" under "At 95%")
 - `Class, 99.8%` — T13f (older page, Table 1's "Class" under "At 99.8%")
-- `Boston` — older page, Table 1 row label
+- `Boston` — older page, Table 1 row label. Approved as is by her words of 2026-11-27 (T13q), as a row label of the before-1920 and citations tables.
 - `Way of counting` — T13f
 - `Rate` — T13f
 - `Boston’s rate` — T13f (older page, chart legend "Boston’s rate")
@@ -626,7 +626,7 @@ Housing age:
 - `Housing age chart, District {n} and Boston, rental buildings` — T13f (the chart's title)
 - `Housing age chart, District {n} and Boston, rental units` — T13f (the chart's title)
 - `Period` — T13f
-- `Share` — T13f
+- `Share` — T13f. Approved as is by her words of 2026-11-27 (T13q), as a heading of the before-1920 table.
 - `Total with a recorded year` — T13f
 - `Counts only buildings with a recorded build year` — the owner's words of 2026-11-22 (a caption to the housing-age table, no full stop)
 - `Continued on page 2: wards, rental buildings and housing age.` — the owner's words of 2026-11-22 (print only, once, at the foot of page 1 with the page link)
@@ -638,15 +638,15 @@ Housing age:
 - `1980 to 1999` — T13f (the coordinator's group names)
 - `2000 or later` — T13f (the coordinator's group names; the file's band "built 2000+")
 - `Share of rental buildings built before 1920` — her answer of 2026-11-27 (the nine-district comparison's title)
-- `Built before 1920` — T13l (column header: the two groups before 1920 added together)
-- `With a recorded build year` — T13l (column header; as the existing caption "Counts only buildings with a recorded build year")
+- `Built before 1920` — her words of 2026-11-27 (T13q: approved as is; T13l column header, the two groups before 1920 added together)
+- `With a recorded build year` — her words of 2026-11-27 (T13q: approved as is; T13l column header, as the existing caption "Counts only buildings with a recorded build year")
 
 Inspector citations:
 
 - `Inspector citations` — brief (page structure, item 7: the part's heading)
-- `Buildings with a citation` — her words of 2026-11-27 (T13o, column header: the main figure)
-- `Per 1,000 rental units` — her words of 2026-11-27 (T13o, column header, twice: each tied to the count before it by header associations)
-- `Citations` — her words of 2026-11-27 (T13o, column header)
+- `Buildings with a citation` — her words of 2026-11-27 (T13o, column header: the main figure; approved as is, T13q)
+- `Per 1,000 rental units` — her words of 2026-11-27 (T13o, column header, twice: each tied to the count before it by header associations; approved as is, T13q)
+- `Citations` — her words of 2026-11-27 (T13o, column header; approved as is, T13q)
 
 Ordinance points:
 

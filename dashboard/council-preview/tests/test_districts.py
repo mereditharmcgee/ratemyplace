@@ -604,6 +604,8 @@ def strip_fragments(page):
 
 AGE_1920_NOTE = ("Across Boston, 4,280 rental buildings are recorded as built in exactly 1920. "
                  "They are not counted as built before 1920.")
+AGE_CMP_CAPTION = "All nine council districts and Boston, counting only rental buildings with a recorded build year."
+AGE_CMP_OLD_CAPTION = "The nine council districts and Boston: rental buil" + "dings built before 1920"  # T13l, replaced in T13q
 AGE_CMP_ROWS = [("District 1", "4,477", "5,839", "76.7"), ("District 2", "3,532", "4,814", "73.4"),
                 ("District 3", "4,547", "6,325", "71.9"), ("District 4", "4,384", "6,640", "66.0"),
                 ("District 5", "2,755", "6,229", "44.2"), ("District 6", "2,590", "5,120", "50.6"),
@@ -1107,6 +1109,10 @@ class Pages(unittest.TestCase):
                 self.assertTrue(b.startswith('<div class="age-cmp"><h3 id="age-cmp">Share of rental buildings built before 1920</h3>\n'))
                 self.assertTrue(b.endswith('<p class="note">%s</p>\n</div>\n' % AGE_1920_NOTE))
                 self.assertEqual(p.count(AGE_1920_NOTE), 1)
+                # T13q: her caption, once, as the table's caption; the builder's earlier caption nowhere
+                self.assertEqual(p.count(AGE_CMP_CAPTION), 1)
+                self.assertIn('<caption id="age-before-1920-cap">%s</caption>' % AGE_CMP_CAPTION, b)
+                self.assertNotIn(AGE_CMP_OLD_CAPTION, p)
                 rows = re.findall(r'<tr(?: class="[a-z]+")?(?: aria-current="true")?><th scope="row">(.*?)</th>'
                                   r'<td class="n">(.*?)</td><td class="n">(.*?)</td><td class="share"><span class="sh"><span class="pct">(.*?)%</span>', b)
                 self.assertEqual(rows, [tuple(r) for r in AGE_CMP_ROWS])
@@ -1136,6 +1142,20 @@ class Pages(unittest.TestCase):
         self.assertTrue(blocks["age-1920-note"]["source"].startswith("her answer of 2026-11-27; figure checked in T13k"))
         labels = bd.read_labels(os.path.join(FOLDER, bd.PROSE))
         self.assertTrue(labels["Share of rental buildings built before 1920"].startswith("her answer of 2026-11-27"))
+        # T13q: her approval of the column headings is recorded; the caption is hers
+        for lab in ("Built before 1920", "With a recorded build year"):
+            self.assertTrue(labels[lab].startswith("her words of 2026-11-27 (T13q: approved as is"), lab)
+        for lab in ("Area", "Share", "Boston", "Rental units", "Buildings with a citation", "Per 1,000 rental units",
+                    "Citations"):
+            self.assertIn("2026-11-27", labels[lab], lab)
+            self.assertIn("T13q", labels[lab], lab)
+        self.assertEqual(blocks["age-cmp-caption"]["text"], AGE_CMP_CAPTION)
+        self.assertTrue(blocks["age-cmp-caption"]["source"].startswith("her words of 2026-11-27"))
+        for dirpath, dirnames, files in os.walk(FOLDER):
+            dirnames[:] = [x for x in dirnames if x != "__pycache__"]
+            for name in files:
+                with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                    self.assertNotIn(AGE_CMP_OLD_CAPTION, f.read(), name)
         for lab in ("Built before 1920", "With a recorded build year", "Area", "Share", "Boston", "District {n}"):
             self.assertIn(lab, labels)
 
