@@ -1192,6 +1192,8 @@ class Pages(unittest.TestCase):
                 "instead, so the two won't match.")
     # The earlier last sentence (T13o, held, then dropped in T13p), in pieces so no file holds it.
     CIT_OLD_LAST = "so its num" + "bers are larger"
+    # The coordinator's earlier caption (T13o), replaced by hers in T13q, in pieces.
+    CIT_OLD_CAPTION = "rental units they are div" + "ided by"
 
     def cit_section(self, p):
         return re.search(r'<section class="cit-sec".*?</section>', p, re.S).group(0)
@@ -1282,9 +1284,11 @@ class Pages(unittest.TestCase):
                     self.assertNotIn("<strong>", s)
                     self.assertEqual(_html.unescape(text_of(s)).count("Inspector citations"), 1)  # the heading only
                     n = int(rel.split("/")[0])
-                    self.assertIn("<caption id=\"citations-table-cap\">District %d and Boston, 2025: rental buildings "
-                                  "with at least one citation, citations, each per 1,000 rental units, and the rental "
-                                  "units they are divided by.</caption>" % n, s)
+                    cap = ("District %d and Boston, calendar year 2025. Rates use the main count of rental units, "
+                           "the same one the complaints section starts on." % n)
+                    self.assertIn('<caption id="citations-table-cap">%s</caption>' % cap, s)
+                    self.assertEqual(p.count(cap), 1, rel)
+                    self.assertNotIn(self.CIT_OLD_CAPTION, p, rel)
         self.assertFalse(hasattr(bd, "CITATION_NOTE_" + "ENABLED"))
         for dirpath, dirnames, files in os.walk(FOLDER):
             dirnames[:] = [x for x in dirnames if x != "__pycache__"]
@@ -1296,7 +1300,19 @@ class Pages(unittest.TestCase):
                     "Rental units", "Area", "Boston", "District {n}"):
             self.assertIn(lab, labels)
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
-        self.assertTrue(blocks["citations-caption"]["source"].startswith("T13o"))
+        self.assertTrue(blocks["citations-caption"]["source"].startswith("her words of 2026-11-27 (T13q)"))
+        self.assertEqual(blocks["citations-caption"]["kind"], "owner")
+        for dirpath, dirnames, files in os.walk(FOLDER):
+            dirnames[:] = [x for x in dirnames if x != "__pycache__"]
+            for name in files:
+                with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                    self.assertNotIn(self.CIT_OLD_CAPTION, f.read(), name)
+        # the same caption in both views of the count switch
+        for n in range(1, 10):
+            caps = [re.search(r"<caption id=\"citations-table-cap\">.*?</caption>", pages["%d/index.html" % n]).group(0)
+                    for pages in (self.on, self.off)]
+            self.assertEqual(caps[0], caps[1])
+            self.assertNotIn("data-view", caps[0])
         self.assertNotIn("citations-held", blocks)
         self.assertEqual(blocks["citations-intro"]["text"], self.CIT_PARA)
         self.assertTrue(blocks["citations-intro"]["source"].startswith("her words of 2026-11-27 (T13p)"))

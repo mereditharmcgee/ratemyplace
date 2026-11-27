@@ -34,10 +34,8 @@ DISTRICTS = tuple(range(1, 10))
 MIN_COMPLAINTS = 20
 UNDER_20 = "fewer than 20 complaints"
 FEWER_THAN_5 = "fewer than 5"
-# The owner's own blocks with square-bracket fill-ins (her words of 2026-11-26).
-OWNER_FILL_INS = ("points-district", "points-unseen")
-# The coordinator's caption with a district fill-in (T13o, pending the owner's approval).
-COORDINATOR_FILL_INS = ("citations-caption",)
+# The owner's own blocks with fill-ins (her words of 2026-11-26; the citations caption, 2026-11-27).
+OWNER_FILL_INS = ("points-district", "points-unseen", "citations-caption")
 NOT_SHOWN = "not shown"
 SENTENCES = ("higher_all", "higher_almost", "lower_all", "lower_almost", "mixed")
 DEFINITIONS = ("run_rows", "without_part_year", "with_baseline", "one_choice_only")
@@ -169,7 +167,7 @@ class Prose:
         self.used.add(block_id)
         text = b["text"]
         if fill:
-            if b["kind"] not in ("approved", "own") and block_id not in OWNER_FILL_INS + COORDINATOR_FILL_INS:
+            if b["kind"] not in ("approved", "own") and block_id not in OWNER_FILL_INS:
                 raise ValueError("only approved fill-ins and own blocks take values: " + block_id)
             text = text.format(**fill)
         elif "{" in text:

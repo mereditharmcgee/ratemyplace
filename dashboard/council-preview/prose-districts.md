@@ -287,10 +287,10 @@ Kind: owner
 > When a city inspector confirms a violation of the State Sanitary Code, it becomes a citation. This shows how many rental buildings in the district had at least one citation in 2025, and how many citations there were in all, both also per 1,000 rental units, with Boston alongside. City data doesn't say whether an inspection started with a tenant's complaint or a routine visit, so citations partly depend on who calls, too. The rental buildings table above counts citations from 2023 and 2024 instead, so the two won't match.
 
 ### citations-caption
-Source: T13o, the coordinator's words (2026-11-27), pending the owner's approval. Fill-in: the district.
-Kind: coordinator
+Source: her words of 2026-11-27 (T13q), replacing the coordinator's caption. Fill-in: the district ("The district number changes by page"); the same in both views of the count switch and in ward views.
+Kind: owner
 
-> {district} and Boston, 2025: rental buildings with at least one citation, citations, each per 1,000 rental units, and the rental units they are divided by.
+> {district} and Boston, calendar year 2025. Rates use the main count of rental units, the same one the complaints section starts on.
 
 ## Ordinance points
 
