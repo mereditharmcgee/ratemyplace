@@ -11,7 +11,7 @@ Standard library only. Run from this folder.
 
 ```
 # 1. Figures from the verified run folders (read-only)
-python -I -B export_districts.py --run-dir RUN_DIR --buildings-dir BUILDINGS_DIR \
+python -I -B export_districts.py --run-dir RUN_DIR --buildings-dir BUILDINGS_DIR --points-dir POINTS_DIR \
     --out data/districts.json --snapshot-date 2026-11-17 --run-date 2026-11-18
 
 # 2. The pages
@@ -22,12 +22,13 @@ python -I -B -m unittest discover -s tests -v
 ```
 
 `RUN_DIR` is the main run's output folder (the same four files and pins as `export_counts.py`);
-`BUILDINGS_DIR` is the folder of the all-district buildings table. Nothing else in either
-folder is opened.
+`BUILDINGS_DIR` is the folder of the all-district buildings table; `POINTS_DIR` is the folder
+of the ordinance points figures (`for_page_v2.json`, added 2026-11-26). Nothing else in any of
+the three folders is opened.
 
 ## What `export_districts.py` reads and refuses
 
-- Only the five files in `PINNED_RUN` and `PINNED_BUILDINGS`, each checked against its SHA-256
+- Only the six files in `PINNED_RUN`, `PINNED_BUILDINGS` and `PINNED_POINTS`, each checked against its SHA-256
   before it is parsed. Any other name, a link or a changed file is refused.
 - The one-change rows are the G1 rows of `results.csv` whose label is not `grid`, in the run's
   order; the export refuses any other list or order. The row that was not run (D3) is recorded
@@ -67,6 +68,7 @@ refuses if any cannot, and refuses if the cells of 1 to 4 buildings change (`EXP
 | `one_change` | `not_run` (labels) and `rows`: label, plain-language name (the existing preview's District 7 names; `null` where none exists), specification, how many choices it changes, part-year flag, what it divides by, Boston's rate, and the nine districts |
 | `headline` | for each district the middle sentence's key and the rule's counts under four definitions |
 | `buildings` | totals for the nine districts and Boston, and three dimensions of bands |
+| `ordinance_points` | a closed list from the points file (2026-11-26): its SHA-256; the three facts the section's intro states; owners with at least one point in each district; Boston's owners within two points of the threshold, as "fewer than 5" only; and two of Boston's point sources (the Problem Properties list and unpaid fines over $1,000) in both positions of the switch. Any count of 1 to 4 is written as "fewer than 5". Nothing else in the file is copied: not its notes, its reading, its placement rule, its citywide totals or its larger-fines line |
 
 ## `build_districts.py`
 

@@ -129,6 +129,38 @@ def made_up_buildings(totals_units):
             "code_commit": "d" * 40, "frame": frame, "dimensions": dims}
 
 
+def made_up_points():
+    """A made-up points file with the real file's shape: the closed list plus keys that must never
+    be read (a note, a reading, a placement rule, a citywide total and the over-$10,000 line)."""
+    return {
+        "label": "made-up label",
+        "date": "2001-02-05",
+        "reading": "made-up reading NEVER-READ-1",
+        "intro_facts": {"per_owner_any_owner_reaches_threshold": False,
+                        "per_building_some_owner_reaches_threshold_all_tickets": True,
+                        "per_building_some_owner_reaches_threshold_without_trash_and_snow": False},
+        "district_placement_rule": "NEVER-READ-2",
+        "owners_with_at_least_one_point_by_district": {"District %d" % d: 10 + d for d in range(1, 10)},
+        "citywide_owners_within_two_points": "fewer than 5",
+        "citywide_owners_with_any_fine_point": {"all_tickets": 991, "without_trash_and_snow": 992},
+        "citywide_point_sources_note": "NEVER-READ-3",
+        "citywide_point_sources": {
+            "all_tickets": {"Problem Properties list": "fewer than 5", "Unpaid fines over $1,000": 991,
+                            "of which unpaid fines over $10,000": 77713},
+            "without_trash_and_snow": {"Problem Properties list": 3, "Unpaid fines over $1,000": 992,
+                                       "of which unpaid fines over $10,000": 77714}},
+        "input_sha256": {"x": "e" * 64},
+    }
+
+
+def write_points(pdir, doc):
+    path = os.path.join(pdir, "for_page_v2.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f)
+    with open(path, "rb") as f:
+        return {"for_page_v2.json": hashlib.sha256(f.read()).hexdigest()}
+
+
 def make_run(run, bdir):
     """Made-up run and buildings folders. Returns (run pins, buildings pins)."""
     ward_counts = {w: (7 if w == 2 else 50 + w, 2 ** (w + 4)) for w in range(1, 23)}
@@ -195,9 +227,12 @@ class MadeUp(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.run = os.path.join(self.tmp.name, "run")
         self.bdir = os.path.join(self.tmp.name, "bld")
+        self.pdir = os.path.join(self.tmp.name, "pts")
         os.makedirs(self.run)
         os.makedirs(self.bdir)
+        os.makedirs(self.pdir)
         self.pins, self.bpins = make_run(self.run, self.bdir)
+        self.ppins = write_points(self.pdir, made_up_points())
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -205,7 +240,40 @@ class MadeUp(unittest.TestCase):
     def export(self, **kw):
         kw.setdefault("withheld", MADE_UP_WITHHELD)
         kw.setdefault("expected_small", MADE_UP_SMALL)
+        kw.setdefault("points_dir", self.pdir)
+        kw.setdefault("pins_points", self.ppins)
         return ex.build_districts(self.run, self.bdir, self.pins, self.bpins, "2001-02-03", "2001-02-04", **kw)
+
+    def test_points_closed_list(self):
+        data = self.export()
+        check_closed_list(self, data)
+        pts = data["ordinance_points"]
+        self.assertEqual(pts["owners_with_at_least_one_point"], {"district_%d" % d: 10 + d for d in range(1, 10)})
+        self.assertEqual(pts["point_sources"], {
+            "all_tickets": {"problem_properties_list": {"shown": "fewer than 5"}, "unpaid_fines_over_1000": 991},
+            "without_trash_and_snow": {"problem_properties_list": {"shown": "fewer than 5"}, "unpaid_fines_over_1000": 992}})
+        text = ex.dump(data)
+        for never in ("NEVER-READ", "77713", "77714", "10,000", "10000", "of which", "made-up label", "2001-02-05",
+                      "input_sha256", "eeeeeeee", "reading", "placement", "any_fine"):
+            self.assertNotIn(never, text)
+
+    def test_points_refuses_a_changed_file_and_a_bad_count(self):
+        with open(os.path.join(self.pdir, "for_page_v2.json"), "a") as f:
+            f.write(" ")
+        with self.assertRaisesRegex(ex.Refused, "SHA-256"):
+            self.export()
+        doc = made_up_points()
+        del doc["owners_with_at_least_one_point_by_district"]["District 9"]
+        with self.assertRaisesRegex(ex.Refused, "nine districts"):
+            self.export(pins_points=write_points(self.pdir, doc))
+        doc = made_up_points()
+        doc["citywide_owners_within_two_points"] = 3
+        with self.assertRaisesRegex(ex.Refused, "small-count mark"):
+            self.export(pins_points=write_points(self.pdir, doc))
+        doc = made_up_points()
+        doc["owners_with_at_least_one_point_by_district"]["District 2"] = 3
+        self.assertEqual(self.export(pins_points=write_points(self.pdir, doc))["ordinance_points"]
+                         ["owners_with_at_least_one_point"]["district_2"], {"shown": "fewer than 5"})
 
     def test_made_up_export(self):
         data = self.export()
@@ -278,7 +346,7 @@ class MadeUp(unittest.TestCase):
         finally:
             builtins.open = real_open
         names = {os.path.basename(p) for p in opened}
-        self.assertEqual(names, set(ex.PINNED_RUN) | set(ex.PINNED_BUILDINGS))
+        self.assertEqual(names, set(ex.PINNED_RUN) | set(ex.PINNED_BUILDINGS) | set(ex.PINNED_POINTS))
 
     def test_refuses_a_suppression_flag_that_disagrees(self):
         path = os.path.join(self.run, "results.csv")
@@ -304,7 +372,7 @@ class MadeUp(unittest.TestCase):
 
     def test_command_line_uses_the_pinned_hashes(self):
         out = os.path.join(self.tmp.name, "out.json")
-        rc = ex.main(["--run-dir", self.run, "--buildings-dir", self.bdir, "--out", out,
+        rc = ex.main(["--run-dir", self.run, "--buildings-dir", self.bdir, "--points-dir", self.pdir, "--out", out,
                       "--snapshot-date", "2001-02-03", "--run-date", "2001-02-04"])
         self.assertEqual(rc, 2)  # made-up files do not match the real pins
         self.assertFalse(os.path.exists(out))
@@ -320,7 +388,9 @@ class MadeUp(unittest.TestCase):
 
 # ---------------------------------------------------------------- the committed data
 
-TOP = ["provenance", "counts", "one_change", "headline", "buildings"]
+TOP = ["provenance", "counts", "one_change", "headline", "buildings", "ordinance_points"]
+POINTS_KEYS = ["input_file_sha256", "intro_facts", "owners_with_at_least_one_point",
+               "citywide_owners_within_two_points", "point_sources"]
 DISTRICT_KEYS = {"district", "complaints", "rental_units", "rate", "lower_95", "upper_95", "class_95",
                  "lower_99_8", "upper_99_8", "class_99_8"}
 HIDDEN_KEYS = {"district", "complaints", "rental_units", "hidden"}
@@ -331,6 +401,22 @@ def check_closed_list(tc, data):
     tc.assertEqual(set(data["provenance"]), {"engine_commit", "snapshot_date", "run_date", "snapshot_manifest_sha256",
                                              "ward_layer_manifest_sha256", "buildings_code_commit", "input_files_sha256"})
     tc.assertEqual([c["count"] for c in data["counts"]], ["main", "wider"])
+    pts = data["ordinance_points"]
+    tc.assertEqual(list(pts), POINTS_KEYS)
+    tc.assertRegex(pts["input_file_sha256"], "^[0-9a-f]{64}$")
+    tc.assertEqual(list(pts["intro_facts"]), list(ex.INTRO_FACTS))
+    tc.assertTrue(all(isinstance(v, bool) for v in pts["intro_facts"].values()))
+    tc.assertEqual(list(pts["owners_with_at_least_one_point"]), AREAS)
+    tc.assertEqual(pts["citywide_owners_within_two_points"], {"shown": "fewer than 5"})
+    tc.assertEqual(list(pts["point_sources"]), ["all_tickets", "without_trash_and_snow"])
+    for pos in pts["point_sources"].values():
+        tc.assertEqual(list(pos), ["problem_properties_list", "unpaid_fines_over_1000"])
+    for v in list(pts["owners_with_at_least_one_point"].values()) + [
+            x for pos in pts["point_sources"].values() for x in pos.values()]:
+        if isinstance(v, dict):
+            tc.assertEqual(v, {"shown": "fewer than 5"})
+        else:
+            tc.assertTrue(isinstance(v, int) and not isinstance(v, bool) and not 1 <= v <= 4, v)
     for c in data["counts"]:
         for d in c["districts"]:
             tc.assertEqual(set(d), DISTRICT_KEYS)
@@ -362,6 +448,15 @@ def committed():
 class Committed(unittest.TestCase):
     def test_closed_list(self):
         check_closed_list(self, committed())
+
+    def test_existing_values_unchanged(self):
+        """Without the one new key, the data file is byte for byte the file before it (962872d6...)."""
+        d = committed()
+        pts = d.pop("ordinance_points")
+        self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
+                         "962872d680b7a5921e68f7459e29e973295c97a6c93c5f8b2196ef0ea46fd875")
+        self.assertEqual(pts["input_file_sha256"], ex.PINNED_POINTS["for_page_v2.json"])
+        self.assertEqual(pts["intro_facts"], bd.INTRO_FACTS)
 
     def test_verified_facts(self):
         d = committed()
@@ -446,6 +541,56 @@ def build_pages(wider):
 def text_of(page):
     t = re.sub(r"<style>.*?</style>|<script>.*?</script>", " ", page, flags=re.S)
     return _html.unescape(re.sub(r"<[^>]+>", " ", t))
+
+
+def fragments():
+    blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+    return bd.points_fragments({k: b["text"] for k, b in blocks.items()})
+
+
+def strip_fragments(page):
+    for f in fragments():
+        page = page.replace(f, " ", 1)
+    return page
+
+
+def strip_points(page):
+    """A district page with the ordinance section and its styles and script taken out: what the
+    page was before the section was added."""
+    page = re.sub(r'<section class="points-sec".*?</section>\n', "", page, flags=re.S)
+    page = page.replace(bd.POINTS_CSS, "")
+    new, old = bd.script_text(True), bd.script_text(True).replace(bd.SCRIPT_POINTS, "")
+    if new not in page:
+        new, old = bd.script_text(False), bd.script_text(False).replace(bd.SCRIPT_POINTS, "")
+    digest = lambda s: base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode("ascii")  # noqa: E731
+    return page.replace(new, old).replace(digest(new), digest(old))
+
+
+POINTS_LABEL = "This analysis is an estimate built from partial public data. It is not the list and must never be presented as one."
+POINTS_INTRO = (
+    "How Docket #1958 would work, using public data. The proposed ordinance gives owners points for certain problems, "
+    "and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public "
+    "data. The answer depends on something the ordinance leaves open: whether fines add up per owner or per building. "
+    "Counted per owner, no one reaches the threshold. Counted per building, one owner does, only because of trash and "
+    "snow tickets. Two of the six kinds of points can't be checked with public data at all.")
+POINTS_TABLE = [
+    ("Property is on the city's Problem Properties list", "4 per property", "Yes"),
+    ("Owner doesn't fix a violation an inspector cited, and the city takes enforcement action", "2 per violation",
+     "Partly, through the city's housing court cases, which undercount"),
+    ("Emergency violation that reaches court", "3 per violation", "No, court records don't say which are emergencies"),
+    ("Unregistered rental unit", "1 per unit", "No, there's no public registry"),
+    ("Unpaid fines over $1,000, up to $10,000", "2", "Mostly, from open city tickets"),
+    ("Unpaid fines over $10,000", "4", "Mostly, from open city tickets"),
+]
+POINTS_UNDER = ["Owners make the list at 6 points if they own 1 to 50 units, 10 points for 51 to 500, and 14 points "
+                "for 501 or more.",
+                "The counts on this page do not include points from housing court cases."]
+POINTS_CAPTION = "An owner with buildings that earn points in more than one district is counted in each of them."
+POINTS_UNSEEN = (
+    "What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, "
+    "and unregistered rental units. Across Boston, fewer than 5 owners are within two points of the threshold, so a "
+    "single unseen violation could put them on the list.")
+POINTS_COUNTS = {1: 22, 2: 24, 3: 38, 4: 52, 5: 30, 6: 17, 7: 34, 8: 51, 9: 37}
 
 
 BRIEF_HEADLINE_D7 = ("In 2025, District 7 had 32.7 living-conditions complaints for every 1,000 rental units, compared "
@@ -599,6 +744,9 @@ class Pages(unittest.TestCase):
     def test_banned_words_and_gated_parts_absent(self):
         for pages in (self.on, self.off):
             for rel, p in pages.items():
+                # The owner's approved fragments may hold the held-back words; nothing else may.
+                if rel[0].isdigit():
+                    p = strip_fragments(p)
                 low = text_of(p).lower()
                 # Spelled in pieces so that this file never holds the words (see test_council_preview).
                 for w in BANNED:
@@ -615,7 +763,7 @@ class Pages(unittest.TestCase):
         for n in range(1, 10):
             p = self.on["%d/index.html" % n]
             tables = re.findall(r"<table.*?</table>", p, re.S)
-            self.assertEqual(len(tables), 8)
+            self.assertEqual(len(tables), 10)
             for t in tables:
                 self.assertIn("<caption", t)
                 ths = re.findall(r"<th[ >][^>]*", t)
@@ -689,7 +837,8 @@ class Pages(unittest.TestCase):
         labels = bd.read_labels(os.path.join(FOLDER, bd.PROSE))
         self.assertGreaterEqual(len(labels), 80)
         for text, source in labels.items():
-            self.assertTrue(source.startswith(("older page", "run", "brief", "T13f", "the owner's words of 2026-11-22")), text)
+            self.assertTrue(source.startswith(("older page", "run", "brief", "T13f", "the owner's words of 2026-11-22",
+                                               "the owner's words of 2026-11-26")), text)
         d = committed()
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston"):
@@ -813,6 +962,7 @@ class Pages(unittest.TestCase):
             for rel in sorted(pages):
                 p = pages[rel]
                 if rel[0].isdigit():
+                    p = strip_points(p)  # the ordinance section (2026-11-26) is checked on its own
                     self.assertEqual(p.count(line), 1, rel)
                     self.assertEqual(p.count(element), 1, rel)
                     # at the foot of page 1: straight after the page link, the last thing in the printed sources
@@ -836,6 +986,151 @@ class Pages(unittest.TestCase):
                     self.assertNotIn(line, p, rel)
                 h.update(rel.encode() + b"\0" + p.encode("utf-8") + b"\0")
             self.assertEqual(h.hexdigest(), before[wider])
+
+    # ------------------------------------------------ ordinance points (2026-11-26)
+
+    def section(self, p):
+        return re.search(r'<section class="points-sec".*?</section>', p, re.S).group(0)
+
+    def test_points_copy_exact(self):
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                s = self.section(p)
+                flat = " ".join(_html.unescape(text_of(s)).split())
+                self.assertTrue(s.startswith('<section class="points-sec" aria-labelledby="points">'
+                                             '<h2 id="points">Docket #1958</h2>\n<p class="points-label">%s</p>'
+                                             % POINTS_LABEL))
+                self.assertIn('<p class="why"><strong>How Docket #1958 would work, using public data.</strong> ', s)
+                for text in [POINTS_LABEL, POINTS_INTRO, POINTS_CAPTION, POINTS_UNSEEN] + POINTS_UNDER:
+                    self.assertEqual(flat.count(text), 1, text)
+                self.assertIn("<h3 id=\"points-src\">Where the points come from</h3>", s)
+                self.assertNotIn("This part is shown for the main count only.", s)
+                self.assertNotIn("data-view", s)
+                # after housing age, before how to use this page
+                self.assertLess(p.index('<section class="age-sec"'), p.index('<section class="points-sec"'))
+                self.assertLess(p.index('<section class="points-sec"'), p.index('<section class="how-sec"'))
+
+    def test_points_table_cells(self):
+        p = self.on["4/index.html"]
+        t = re.search(r'<table id="points-table">.*?</table>', p, re.S).group(0)
+        self.assertEqual([_html.unescape(x) for x in re.findall(r'<th scope="col">(.*?)</th>', t)],
+                         ["Kind of point", "Points", "Can we check it?"])
+        rows = re.findall(r'<tr><th scope="row">(.*?)</th><td>(.*?)</td><td>(.*?)</td></tr>', t)
+        self.assertEqual([tuple(_html.unescape(c) for c in r) for r in rows], POINTS_TABLE)
+        self.assertEqual(_html.unescape(re.search(r"<caption[^>]*>(.*?)</caption>", t).group(1)),
+                         "The kinds of points in the proposed ordinance, how many points each gives, and whether "
+                         "public data can check it.")
+
+    def test_points_district_sentence(self):
+        d = committed()["ordinance_points"]["owners_with_at_least_one_point"]
+        self.assertEqual({n: d["district_%d" % n] for n in range(1, 10)}, POINTS_COUNTS)
+        for pages in (self.on, self.off):
+            for n, c in POINTS_COUNTS.items():
+                s = self.section(pages["%d/index.html" % n])
+                self.assertIn('<p class="points-district">In District %d, %d owners have at least one point.</p>\n'
+                              '<p class="points-cap">%s</p>' % (n, c, POINTS_CAPTION), s)
+                self.assertEqual(len(re.findall(r"owners have at least one point", s)), 1)
+
+    def test_points_sources_table_and_switch(self):
+        s = self.section(self.on["7/index.html"])
+        t = re.search(r'<table id="points-sources">.*?</table>', s, re.S).group(0)
+        self.assertEqual(_html.unescape(re.search(r"<caption[^>]*>(.*?)</caption>", t).group(1)),
+                         "Boston as a whole: how many owners have points from each source. Fines are added up per owner.")
+        self.assertIn('<th scope="col">Source</th><th scope="col" class="n" data-pts="all">All tickets</th>'
+                      '<th scope="col" class="n" data-pts="without">Without trash and snow tickets</th>', t)
+        self.assertIn('<tr><th scope="row">Problem Properties list</th><td class="n" data-pts="all">fewer than 5 owners</td>'
+                      '<td class="n" data-pts="without">fewer than 5 owners</td></tr>', t)
+        self.assertIn('<tr><th scope="row">Unpaid fines over $1,000</th><td class="n" data-pts="all">247 owners</td>'
+                      '<td class="n" data-pts="without">70 owners</td></tr>', t)
+        self.assertEqual(len(re.findall(r"<tr>", t)), 3)
+        # the switch: built like the others, hidden until the script runs; the script shows one column
+        self.assertIn('<div class="switch-row" id="pts-switch-row" hidden><span id="pts-lab-a">All tickets</span>'
+                      '<button type="button" class="switch" id="pts-switch" role="switch" aria-checked="false" '
+                      'aria-labelledby="pts-lab-w"><span class="knob"></span></button>'
+                      '<span id="pts-lab-w">Without trash and snow tickets</span></div>', s)
+        self.assertIn(bd.SCRIPT_POINTS, self.on["7/index.html"])
+        self.assertIn(bd.SCRIPT_POINTS, self.off["7/index.html"])
+        self.assertIn("pv('all');pr.hidden=false;", bd.SCRIPT_POINTS)
+        self.assertIn("pv(w?'without':'all')", bd.SCRIPT_POINTS)
+        d = committed()["ordinance_points"]["point_sources"]
+        self.assertEqual(d, {"all_tickets": {"problem_properties_list": {"shown": "fewer than 5"}, "unpaid_fines_over_1000": 247},
+                             "without_trash_and_snow": {"problem_properties_list": {"shown": "fewer than 5"},
+                                                        "unpaid_fines_over_1000": 70}})
+
+    def test_points_scripts_off_and_print(self):
+        s = self.section(self.on["7/index.html"])
+        # scripts off: no cell carries hidden, so both columns show; the switch row stays hidden
+        self.assertNotRegex(s, r'data-pts="[a-z]+" hidden')
+        self.assertEqual(s.count('data-pts="all"'), 3)
+        self.assertEqual(s.count('data-pts="without"'), 3)
+        css = bd.POINTS_CSS
+        self.assertIn("@media print{.points-sec{order:5;break-inside:avoid}", css)
+        self.assertIn(".points-src th[data-pts][hidden],.points-src td[data-pts][hidden]{display:table-cell!important}", css)
+        for size in re.findall(r"font-size:([0-9.]+)pt", css.split("@media print{", 1)[1]):
+            self.assertGreaterEqual(float(size), 9)
+        self.assertIn(css, self.on["7/index.html"])
+        self.assertNotIn("points-", self.on["how-to-use.html"])
+        self.assertNotIn("points-", self.on["index.html"])
+
+    def test_points_build_refuses_other_intro_facts(self):
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        for k in bd.INTRO_FACTS:
+            d = committed()
+            d["ordinance_points"]["intro_facts"][k] = not d["ordinance_points"]["intro_facts"][k]
+            with self.assertRaisesRegex(ValueError, "intro's facts"):
+                bd.render_district(d, blocks, 7)
+        d = committed()
+        d["ordinance_points"]["owners_with_at_least_one_point"]["district_7"] = 3
+        with self.assertRaisesRegex(ValueError, "fewer than 5"):
+            bd.render_district(d, blocks, 7)
+
+    def test_points_old_wordings_absent(self):
+        olds = ("entirely through " + "trash and snow tickets", "Unpaid fines of " + "$1,000 to $10,000")
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                for o in olds:
+                    self.assertNotIn(o, _html.unescape(p), rel)
+        for dirpath, dirnames, files in os.walk(FOLDER):
+            dirnames[:] = [x for x in dirnames if x != "__pycache__"]
+            for name in files:
+                with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                    text = f.read()
+                for o in olds:
+                    self.assertNotIn(o, text, name)
+
+    def test_held_terms_only_in_the_approved_copy(self):
+        frags = fragments()
+        self.assertEqual(len(frags), 7)
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                if rel[0].isdigit():
+                    for f in frags:
+                        self.assertEqual(p.count(f), 1, (rel, f))
+                    bd.check_held_terms(p, frags)  # passes as built
+                rest = strip_fragments(p) if rel[0].isdigit() else p
+                rest = re.sub(r"[0-9a-f]{40,64}|'sha256-[A-Za-z0-9+/=]+'", " ", rest)
+                self.assertIsNone(bd.HELD_TERMS_RE.search(rest), rel)
+        p = self.on["7/index.html"]
+        word = {"d": "Doc" + "ket", "y": "19" + "58", "c": "cou" + "rt"}
+        planted = [
+            p.replace("<h3 id=\"wards\">", "<h3 id=\"wards\">%s " % word["d"]),           # outside the section
+            p.replace("<h3 id=\"points-src\">", "<h3 id=\"points-src\">%s " % word["y"]),  # inside it, off the copy
+            p.replace('<p class="points-cap">', '<p class="points-cap">The %s ' % word["c"]),
+            p.replace('<p class="points-cap">', '<p class="points-cap">38 %s cases. ' % word["c"]),  # a number by it
+            p.replace("</main>", '<p hidden>%s</p></main>' % word["c"].upper()),
+            p.replace('id="points-src"', 'id="%s-src"' % word["c"]),                     # in an attribute
+            p.replace("Yes</td>", "Yes, %s</td>" % word["c"]),                           # inside a table cell
+            p.replace('<p class="note">The counts', '<p class="note">The counts', 1).replace(frags[2], frags[2] * 2),
+        ]
+        for i, bad in enumerate(planted):
+            self.assertNotEqual(bad, p, i)
+            with self.assertRaises(ValueError, msg=i):
+                bd.check_held_terms(bad, frags)
+        # each other banned word still fails on a district page, in the section as elsewhere
+        for w in BANNED:
+            bad = p.replace('<p class="points-cap">', '<p class="points-cap">%s ' % w)
+            self.assertIsNotNone(re.search(r"\b%ss?\b" % re.escape(w), text_of(strip_fragments(bad)).lower()), w)
 
     def test_housing_age_scripts_off_and_order(self):
         for pages in (self.on, self.off):

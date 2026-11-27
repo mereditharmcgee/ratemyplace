@@ -34,6 +34,8 @@ DISTRICTS = tuple(range(1, 10))
 MIN_COMPLAINTS = 20
 UNDER_20 = "fewer than 20 complaints"
 FEWER_THAN_5 = "fewer than 5"
+# The owner's own blocks with square-bracket fill-ins (her words of 2026-11-26).
+OWNER_FILL_INS = ("points-district", "points-unseen")
 NOT_SHOWN = "not shown"
 SENTENCES = ("higher_all", "higher_almost", "lower_all", "lower_almost", "mixed")
 DEFINITIONS = ("run_rows", "without_part_year", "with_baseline", "one_choice_only")
@@ -165,7 +167,7 @@ class Prose:
         self.used.add(block_id)
         text = b["text"]
         if fill:
-            if b["kind"] not in ("approved", "own"):
+            if b["kind"] not in ("approved", "own") and block_id not in OWNER_FILL_INS:
                 raise ValueError("only approved fill-ins and own blocks take values: " + block_id)
             text = text.format(**fill)
         elif "{" in text:
@@ -533,6 +535,114 @@ def age_section(data, n, prose, view, note):
     return "".join(out)
 
 
+# ---------------------------------------------------------------- ordinance points
+
+# The points table, cell for cell from the owner's brief ("Points table"), with one cell in her
+# words of 2026-11-26 ("Unpaid fines over $1,000, up to $10,000").
+POINTS_ROWS = (
+    ("Property is on the city's Problem Properties list", "4 per property", "Yes"),
+    ("Owner doesn't fix a violation an inspector cited, and the city takes enforcement action", "2 per violation",
+     "Partly, through the city's housing court cases, which undercount"),
+    ("Emergency violation that reaches court", "3 per violation", "No, court records don't say which are emergencies"),
+    ("Unregistered rental unit", "1 per unit", "No, there's no public registry"),
+    ("Unpaid fines over $1,000, up to $10,000", "2", "Mostly, from open city tickets"),
+    ("Unpaid fines over $10,000", "4", "Mostly, from open city tickets"),
+)
+POINTS_HEADING = "Docket #1958"  # the owner's section heading (brief, page structure item 9)
+# The two point sources (Boston as a whole) and the switch's two positions.
+POINT_SOURCE_ROWS = (("problem_properties_list", "Problem Properties list"),
+                     ("unpaid_fines_over_1000", "Unpaid fines over $1,000"))
+POINT_POSITIONS = (("all_tickets", "all", "All tickets"),
+                   ("without_trash_and_snow", "without", "Without trash and snow tickets"))
+# The facts the intro states (the owner's copy). The build refuses data that says otherwise.
+INTRO_FACTS = {"per_owner_any_owner_reaches_threshold": False,
+               "per_building_some_owner_reaches_threshold_all_tickets": True,
+               "per_building_some_owner_reaches_threshold_without_trash_and_snow": False}
+# The three words held back everywhere else on these pages; allowed only in the fragments that
+# points_fragments() lists (each must appear exactly once on a district page).
+HELD_TERMS_RE = re.compile(r"docket|1958|court", re.I)
+
+
+def owners(v):
+    if isinstance(v, dict):
+        if v != {"shown": FEWER_THAN_5}:
+            raise ValueError("an owner count that is neither a number nor the small-count mark")
+        return FEWER_THAN_5
+    if not is_num(v) or 1 <= v <= 4:
+        raise ValueError("an owner count of 1 to 4 must be shown as fewer than 5")
+    return n0(v)
+
+
+def points_fragments(prose_text):
+    """The exact HTML fragments of the owner's approved copy that may carry the held-back words.
+    prose_text: block id -> the block's text."""
+    t = lambda k: html.escape(prose_text[k], quote=False)  # noqa: E731
+    out = ['<h2 id="points">%s</h2>' % POINTS_HEADING,
+           '<p class="why"><strong>%s</strong> %s</p>' % (t("points-intro-title"), t("points-intro-rest")),
+           '<p class="note">%s</p>' % t("points-no-cases"),
+           '<p class="points-unseen">%s</p>' % t("points-unseen").replace("{count}", FEWER_THAN_5)]
+    for kind, pts, check in POINTS_ROWS:
+        for cell in ('<th scope="row">%s</th>' % html.escape(kind, quote=False),
+                     '<td>%s</td>' % html.escape(check, quote=False)):
+            if HELD_TERMS_RE.search(cell) and cell not in out:
+                out.append(cell)
+    return out
+
+
+def check_held_terms(page, fragments):
+    """Refuse a page where "docket", "1958" or "court" occur outside the allowed fragments. Each
+    fragment given must occur exactly once."""
+    rest = page
+    for f in fragments:
+        if rest.count(f) != 1:
+            raise ValueError("an approved fragment is missing or repeated: %r" % f[:60])
+        rest = rest.replace(f, " ")
+    rest = re.sub(r"[0-9a-f]{40,64}|'sha256-[A-Za-z0-9+/=]+'", " ", rest)
+    m = HELD_TERMS_RE.search(rest)
+    if m:
+        raise ValueError("a held-back word outside the approved copy: %r" % rest[max(0, m.start() - 40):m.end() + 40])
+
+
+def points_section(data, n, prose):
+    pts = data["ordinance_points"]
+    if pts.get("intro_facts") != INTRO_FACTS:
+        raise ValueError("the ordinance figures do not bear out the intro's facts")
+    if pts.get("citywide_owners_within_two_points") != {"shown": FEWER_THAN_5}:
+        raise ValueError("the within-two-points figure is not the small-count mark")
+    name = "District %d" % n
+    out = ['<section class="points-sec" aria-labelledby="points"><h2 id="points">%s</h2>\n' % POINTS_HEADING]
+    out.append('<p class="points-label">%s</p>\n' % prose("points-label"))
+    out.append('<p class="why"><strong>%s</strong> %s</p>\n' % (prose("points-intro-title"), prose("points-intro-rest")))
+    rows = "".join('<tr><th scope="row">%s</th><td>%s</td><td>%s</td></tr>'
+                   % (html.escape(k, quote=False), html.escape(p, quote=False), html.escape(c, quote=False))
+                   for k, p, c in POINTS_ROWS)
+    head = ('<thead><tr><th scope="col">Kind of point</th><th scope="col">Points</th>'
+            '<th scope="col">Can we check it?</th></tr></thead>')
+    out.append(table_box("points-table", prose("points-table-caption"), head, "<tbody>%s</tbody>" % rows))
+    out.append('<p class="note">%s</p>\n' % prose("points-thresholds"))
+    out.append('<p class="note">%s</p>\n' % prose("points-no-cases"))
+    count = owners(pts["owners_with_at_least_one_point"]["district_%d" % n])
+    out.append('<p class="points-district">%s</p>\n' % prose("points-district", district=name, count=count))
+    out.append('<p class="points-cap">%s</p>\n' % prose("points-district-caption"))
+    out.append('<h3 id="points-src">Where the points come from</h3>\n')
+    out.append('<div class="switch-row" id="pts-switch-row" hidden><span id="pts-lab-a">All tickets</span>'
+               '<button type="button" class="switch" id="pts-switch" role="switch" aria-checked="false" '
+               'aria-labelledby="pts-lab-w"><span class="knob"></span></button>'
+               '<span id="pts-lab-w">Without trash and snow tickets</span></div>\n')
+    srows = []
+    for key, label in POINT_SOURCE_ROWS:
+        cells = "".join('<td class="n" data-pts="%s">%s owners</td>' % (v, owners(pts["point_sources"][pos][key]))
+                        for pos, v, _ in POINT_POSITIONS)
+        srows.append('<tr><th scope="row">%s</th>%s</tr>' % (e(label), cells))
+    shead = ('<thead><tr><th scope="col">Source</th>%s</tr></thead>'
+             % "".join('<th scope="col" class="n" data-pts="%s">%s</th>' % (v, e(word)) for _, v, word in POINT_POSITIONS))
+    out.append(table_box("points-sources", prose("points-sources-caption"), shead,
+                         "<tbody>%s</tbody>" % "".join(srows), "points-src"))
+    out.append('<p class="points-unseen">%s</p>\n</section>\n' % prose("points-unseen", count=owners(
+        pts["citywide_owners_within_two_points"])))
+    return "".join(out)
+
+
 def building_tables(data, n, prose):
     b = data["buildings"]
     area = "district_%d" % n
@@ -716,6 +826,13 @@ SCRIPT_AGE = (
     "var e=d.querySelectorAll('[data-age]');for(var i=0;i<e.length;i++){"
     "e[i].hidden=e[i].getAttribute('data-age')!==v;}});}"
 )
+SCRIPT_POINTS = (
+    "var pr=d.getElementById('pts-switch-row'),ps=d.getElementById('pts-switch');"
+    "if(pr&&ps){var pc=d.querySelectorAll('[data-pts]'),pv=function(v){for(var i=0;i<pc.length;i++){"
+    "pc[i].hidden=pc[i].getAttribute('data-pts')!==v;}};pv('all');pr.hidden=false;"
+    "ps.addEventListener('click',function(){var w=ps.getAttribute('aria-checked')!=='true';"
+    "ps.setAttribute('aria-checked',w?'true':'false');pv(w?'without':'all');});}"
+)
 SCRIPT_END = (
     "var p=d.getElementById('print-button');if(p){d.getElementById('actions').hidden=false;"
     "p.addEventListener('click',function(){window.print();});}})();"
@@ -723,7 +840,21 @@ SCRIPT_END = (
 
 
 def script_text(wider):
-    return (SCRIPT_WIDER if wider else SCRIPT_MAIN) + SCRIPT_AGE + SCRIPT_END
+    return (SCRIPT_WIDER if wider else SCRIPT_MAIN) + SCRIPT_AGE + SCRIPT_POINTS + SCRIPT_END
+
+
+# District pages only: the ordinance points section's styles (kept out of CSS, which the picker
+# and the how-to file share, so those stay byte for byte). Print: the section prints whole after
+# housing age, with both columns of the sources table; the switch row is hidden like the others.
+POINTS_CSS = (".points-label{margin:0 0 12px;font-size:14px;color:var(--ink-3);font-weight:500}"
+              ".points-district{font-size:17px;font-weight:600;margin:16px 0 2px}"
+              ".points-cap{font-size:13px;font-weight:500;color:var(--ink-3)}"
+              ".points-src{max-width:640px}"
+              "@media print{.points-sec{order:5;break-inside:avoid}"
+              ".points-label,.points-cap{font-size:9pt;margin:0 0 3px}"
+              ".points-district{font-size:10pt;margin:3px 0 1px}"
+              ".points-src{max-width:5.2in}"
+              ".points-src th[data-pts][hidden],.points-src td[data-pts][hidden]{display:table-cell!important}}")
 
 
 def head(title, script, robots=True, extra_css=""):
@@ -793,7 +924,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     main, wide = data["counts"][0], data["counts"][1]
     script = script_text(wider)
 
-    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING)]
+    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS)]
     a = p.append
     a(site_header(prose, link, ward_anchors(data, n)))
     a('<main id="main" class="wrap">\n')
@@ -842,6 +973,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     a("</section>\n")
     # 5b. housing age (after rental buildings, as in the brief's order)
     a(age_section(data, n, prose, view, age_note))
+    # 5c. ordinance points (after housing age; the owner's section, her answers of 2026-11-26)
+    a(points_section(data, n, prose))
     # 6. how to use this page
     a('<div class="cols">\n<section class="how-sec" aria-labelledby="how"><h2 id="how">How to use this page</h2>\n<ol class="how">%s</ol>\n</section>\n'
       % "".join("<li>%s</li>" % prose("how-%d" % i) for i in range(1, 6)))
@@ -878,7 +1011,9 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
         used -= set(WIDER_ONLY_BLOCKS)
     if used != expected:
         raise ValueError("prose blocks used and expected differ: %s" % ", ".join(sorted(used ^ expected)))
-    return checked("".join(p), prose, labels)
+    page = "".join(p)
+    check_held_terms(page, points_fragments({k: b["text"] for k, b in blocks.items()}))
+    return checked(page, prose, labels)
 
 
 def render_index(data, blocks, labels=None):

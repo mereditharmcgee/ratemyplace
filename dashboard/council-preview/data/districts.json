@@ -5004,5 +5004,41 @@
       ],
       "boston_no_year_buildings": 130
     }
+  },
+  "ordinance_points": {
+    "input_file_sha256": "489f54e63a5f89cc011c9450620dfdadb8c4907b7709565d8fe9352418107bb7",
+    "intro_facts": {
+      "per_owner_any_owner_reaches_threshold": false,
+      "per_building_some_owner_reaches_threshold_all_tickets": true,
+      "per_building_some_owner_reaches_threshold_without_trash_and_snow": false
+    },
+    "owners_with_at_least_one_point": {
+      "district_1": 22,
+      "district_2": 24,
+      "district_3": 38,
+      "district_4": 52,
+      "district_5": 30,
+      "district_6": 17,
+      "district_7": 34,
+      "district_8": 51,
+      "district_9": 37
+    },
+    "citywide_owners_within_two_points": {
+      "shown": "fewer than 5"
+    },
+    "point_sources": {
+      "all_tickets": {
+        "problem_properties_list": {
+          "shown": "fewer than 5"
+        },
+        "unpaid_fines_over_1000": 247
+      },
+      "without_trash_and_snow": {
+        "problem_properties_list": {
+          "shown": "fewer than 5"
+        },
+        "unpaid_fines_over_1000": 70
+      }
+    }
   }
 }

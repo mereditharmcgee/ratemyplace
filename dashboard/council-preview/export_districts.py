@@ -1,9 +1,9 @@
 """Export the district pages' figures from the verified run folders.
 
     python -I -B export_districts.py --run-dir RUN_DIR --buildings-dir BUILDINGS_DIR \
-        --out data/districts.json --snapshot-date YYYY-MM-DD --run-date YYYY-MM-DD
+        --points-dir POINTS_DIR --out data/districts.json --snapshot-date YYYY-MM-DD --run-date YYYY-MM-DD
 
-Reads only the five files named in PINNED, each checked against its pinned SHA-256 before it is
+Reads only the six files named in PINNED, each checked against its pinned SHA-256 before it is
 parsed, and refuses any other file. Writes figures from a closed list (see README-districts.md).
 Standard library only. Copies numbers at full precision; the only things it works out are the
 headline rule's counts (how many one-change rows put a district above or below Boston), the
@@ -38,7 +38,12 @@ PINNED_RUN = dict(ec.PINNED)
 PINNED_BUILDINGS = {
     "district_buildings_by_band.json": "f47cd66cb26e7dce1b3dfc834e01f31a2478bdd7a1350b58386285fa05f5c259",
 }
-ALLOW_LIST_CEILING = frozenset(set(ec.ALLOW_LIST_CEILING) | set(PINNED_BUILDINGS))
+# The ordinance points figures (the owner's figures of 2026-11-26, verified privately). Only the
+# closed list in points_block() is read from it; every other key in it is left alone.
+PINNED_POINTS = {
+    "for_page_v2.json": "489f54e63a5f89cc011c9450620dfdadb8c4907b7709565d8fe9352418107bb7",
+}
+ALLOW_LIST_CEILING = frozenset(set(ec.ALLOW_LIST_CEILING) | set(PINNED_BUILDINGS) | set(PINNED_POINTS))
 
 MAIN_G1 = "P1.C1.D1.O1.G1.Y2025.Q0"
 MAIN_G2 = "P1.C1.D1.O1.G2.Y2025.Q0"
@@ -548,10 +553,64 @@ def age_block(dims, totals):
     }
 
 
+# ---------------------------------------------------------------- ordinance points
+
+# The closed list read from the points file. The two point sources, by the file's own row names.
+POINT_SOURCES = (("Problem Properties list", "problem_properties_list"),
+                 ("Unpaid fines over $1,000", "unpaid_fines_over_1000"))
+POINT_POSITIONS = ("all_tickets", "without_trash_and_snow")
+INTRO_FACTS = ("per_owner_any_owner_reaches_threshold",
+               "per_building_some_owner_reaches_threshold_all_tickets",
+               "per_building_some_owner_reaches_threshold_without_trash_and_snow")
+
+
+def _owner_count(v):
+    """An owner count as published: 0 or 5 and over as the number; 1 to 4, or the file's own
+    small-count mark, as "fewer than 5". Anything else is refused."""
+    if v == FEWER_THAN_5:
+        return {"shown": FEWER_THAN_5}
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        raise Refused("an owner count is not a count")
+    return {"shown": FEWER_THAN_5} if 1 <= v <= SMALL_MAX else v
+
+
+def points_block(doc, digest):
+    """The ordinance points figures, from a closed list: owners with at least one point in each
+    district, the citywide within-two-points mark, two citywide point sources in both positions,
+    and the three facts the intro states. Nothing else in the file is read."""
+    by = doc.get("owners_with_at_least_one_point_by_district")
+    if not isinstance(by, dict) or set(by) != {"District %s" % d for d in DISTRICTS}:
+        raise Refused("district owner counts differ from the nine districts")
+    within = doc.get("citywide_owners_within_two_points")
+    if within != FEWER_THAN_5:
+        raise Refused("the within-two-points figure is not the small-count mark")
+    src = doc.get("citywide_point_sources")
+    if not isinstance(src, dict) or not all(isinstance(src.get(k), dict) for k in POINT_POSITIONS):
+        raise Refused("point sources missing")
+    facts = doc.get("intro_facts")
+    if not isinstance(facts, dict) or not all(isinstance(facts.get(k), bool) for k in INTRO_FACTS):
+        raise Refused("intro facts missing")
+    sources = {}
+    for pos in POINT_POSITIONS:
+        sources[pos] = {}
+        for name, key in POINT_SOURCES:
+            if name not in src[pos]:
+                raise Refused("point source missing")
+            sources[pos][key] = _owner_count(src[pos][name])
+    return {
+        "input_file_sha256": digest,
+        "intro_facts": {k: facts[k] for k in INTRO_FACTS},
+        "owners_with_at_least_one_point": {"district_%s" % d: _owner_count(by["District %s" % d]) for d in DISTRICTS},
+        "citywide_owners_within_two_points": {"shown": FEWER_THAN_5},
+        "point_sources": sources,
+    }
+
+
 # ---------------------------------------------------------------- the whole export
 
 def build_districts(run_dir, buildings_dir, pins_run=PINNED_RUN, pins_buildings=PINNED_BUILDINGS,
-                    snapshot_date=None, run_date=None, withheld=WITHHELD, expected_small=EXPECTED_SMALL):
+                    snapshot_date=None, run_date=None, withheld=WITHHELD, expected_small=EXPECTED_SMALL,
+                    points_dir=None, pins_points=PINNED_POINTS):
     for d in (snapshot_date, run_date):
         if d is None or not DATE_RE.match(d):
             raise Refused("snapshot and run dates must be YYYY-MM-DD")
@@ -564,6 +623,11 @@ def build_districts(run_dir, buildings_dir, pins_run=PINNED_RUN, pins_buildings=
     raw[name], hashes[name] = read_pinned(buildings_dir, name, pins_buildings)
     docs = {n: json.loads(raw[n].decode("utf-8")) for n in ("verdicts.json", "descriptive.json", "run_info.json")}
     bdoc = json.loads(raw[name].decode("utf-8"))
+    if points_dir is None:
+        raise Refused("the points folder is required")
+    pname = "for_page_v2.json"
+    praw, pdigest = read_pinned(os.path.abspath(points_dir), pname, pins_points)
+    points = points_block(json.loads(praw.decode("utf-8")), pdigest)
 
     g1 = docs["verdicts.json"]["by_geography"]["G1"]
     if g1.get("baseline_spec_id") != MAIN_G1:
@@ -631,6 +695,7 @@ def build_districts(run_dir, buildings_dir, pins_run=PINNED_RUN, pins_buildings=
         "one_change": {"not_run": not_run, "rows": rows},
         "headline": headline_counts(rows),
         "buildings": buildings,
+        "ordinance_points": points,
     }
 
 
@@ -655,14 +720,15 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--run-dir", required=True)
     p.add_argument("--buildings-dir", required=True)
+    p.add_argument("--points-dir", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--snapshot-date", required=True, help="YYYY-MM-DD; the run's outputs do not carry it")
     p.add_argument("--run-date", required=True, help="YYYY-MM-DD (UTC); the run's outputs do not carry it")
     a = p.parse_args(argv)
     try:
         data = build_districts(a.run_dir, a.buildings_dir, PINNED_RUN, PINNED_BUILDINGS,
-                               a.snapshot_date, a.run_date)
-        write_out(data, a.out, a.run_dir, a.buildings_dir)
+                               a.snapshot_date, a.run_date, points_dir=a.points_dir)
+        write_out(data, a.out, a.run_dir, a.buildings_dir, a.points_dir)
     except Refused as e:
         print("Refused: %s" % e, file=sys.stderr)
         return 2

@@ -260,6 +260,76 @@ Kind: own
 
 > {count} of Boston's {total} rental buildings have no build year on record and are left out.
 
+## Ordinance points
+
+After housing age. The owner's brief (page structure, item 9, and its sections on the ordinance)
+with her answers of 2026-11-26, passed word for word by the coordinator: no slider, a shorter
+district sentence, her paragraph in place of the slider text, two phrases changed, one line
+added under the table, and her label first. The figures come from one pinned file (see
+README-districts.md); the owner's three intro facts are checked at build time. The section's
+heading, its intro, the table's cells, the line under it and her last paragraph hold words that
+are allowed there and nowhere else on the pages (`points_fragments` in build_districts.py).
+
+### points-label
+Source: the owner's standing label, shown first in the section by her words of 2026-11-26.
+Kind: owner
+
+> This analysis is an estimate built from partial public data. It is not the list and must never be presented as one.
+
+### points-intro-title
+Source: the brief, the ordinance section's intro, sentence 1 (the bold lead-in, as in the other parts).
+Kind: approved
+
+> How Docket #1958 would work, using public data.
+
+### points-intro-rest
+Source: the brief, the ordinance section's intro, sentences 2 to 7, with sentence 6 changed in the owner's words of 2026-11-26 ("only because of trash and snow tickets"). The build refuses data whose three intro facts differ from what these sentences state.
+Kind: owner
+
+> The proposed ordinance gives owners points for certain problems, and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public data. The answer depends on something the ordinance leaves open: whether fines add up per owner or per building. Counted per owner, no one reaches the threshold. Counted per building, one owner does, only because of trash and snow tickets. Two of the six kinds of points can't be checked with public data at all.
+
+### points-table-caption
+Source: Own, written for this page (2026-11-26): names the points table. The table's cells are the brief's "Points table", listed under Labels.
+Kind: own
+
+> The kinds of points in the proposed ordinance, how many points each gives, and whether public data can check it.
+
+### points-thresholds
+Source: the brief, "Points table", the line under it.
+Kind: approved
+
+> Owners make the list at 6 points if they own 1 to 50 units, 10 points for 51 to 500, and 14 points for 501 or more.
+
+### points-no-cases
+Source: the coordinator's line, accepted by the owner 2026-11-26; under the points table.
+Kind: owner
+
+> The counts on this page do not include points from housing court cases.
+
+### points-district
+Source: the owner's words of 2026-11-26 (the brief's district sentence, shortened). Fill-ins: the district and its count of owners with at least one point.
+Kind: owner
+
+> In {district}, {count} owners have at least one point.
+
+### points-district-caption
+Source: the coordinator's caption (2026-11-26), a fact of the run; directly under the district sentence.
+Kind: coordinator
+
+> An owner with buildings that earn points in more than one district is counted in each of them.
+
+### points-sources-caption
+Source: Own, a builder caption (2026-11-26): says Boston as a whole, owners with points from each source, and that fines are added up per owner.
+Kind: own
+
+> Boston as a whole: how many owners have points from each source. Fines are added up per owner.
+
+### points-unseen
+Source: the owner's words of 2026-11-26, in place of the brief's slider text. Fill-in: the small-count mark for the owners within two points of the threshold across Boston.
+Kind: owner
+
+> What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, and unregistered rental units. Across Boston, {count} owners are within two points of the threshold, so a single unseen violation could put them on the list.
+
 ## How to use this page
 
 ### how-1
@@ -529,3 +599,33 @@ Housing age:
 - `1960 to 1979` — T13f (the coordinator's group names)
 - `1980 to 1999` — T13f (the coordinator's group names)
 - `2000 or later` — T13f (the coordinator's group names; the file's band "built 2000+")
+
+Ordinance points:
+
+- `Docket #1958` — brief (page structure, item 9: the section's heading)
+- `Kind of point` — brief ("Points table", column header)
+- `Points` — brief ("Points table", column header)
+- `Can we check it?` — brief ("Points table", column header)
+- `Property is on the city's Problem Properties list` — brief ("Points table")
+- `4 per property` — brief ("Points table")
+- `Yes` — brief ("Points table")
+- `Owner doesn't fix a violation an inspector cited, and the city takes enforcement action` — brief ("Points table")
+- `2 per violation` — brief ("Points table")
+- `Partly, through the city's housing court cases, which undercount` — brief ("Points table")
+- `Emergency violation that reaches court` — brief ("Points table")
+- `3 per violation` — brief ("Points table")
+- `No, court records don't say which are emergencies` — brief ("Points table")
+- `Unregistered rental unit` — brief ("Points table")
+- `1 per unit` — brief ("Points table")
+- `No, there's no public registry` — brief ("Points table")
+- `Unpaid fines over $1,000, up to $10,000` — the owner's words of 2026-11-26 (the brief's "Points table" row, changed)
+- `Mostly, from open city tickets` — brief ("Points table")
+- `Unpaid fines over $10,000` — brief ("Points table")
+- `Where the points come from` — brief ("Your district": the "where the points come from" chart, here a table)
+- `Source` — T13f (the sources table's first column)
+- `All tickets` — the owner's words of 2026-11-26 (the switch's first position)
+- `Without trash and snow tickets` — the owner's words of 2026-11-26 (the switch's second position)
+- `Problem Properties list` — the owner's words of 2026-11-26 (a row of the sources table)
+- `Unpaid fines over $1,000` — the owner's words of 2026-11-26 (a row of the sources table)
+- `{n} owners` — the owner's words of 2026-11-26 (a cell of the sources table)
+- `fewer than 5 owners` — the owner's words of 2026-11-26 (a cell of the sources table; the small-count rule)
