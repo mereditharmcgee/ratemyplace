@@ -11,7 +11,7 @@ Standard library only. Run from this folder.
 
 ```
 # 1. Figures from the verified run folders (read-only)
-python -I -B export_districts.py --run-dir RUN_DIR --buildings-dir BUILDINGS_DIR --points-dir POINTS_DIR \
+python -I -B export_districts.py --run-dir RUN_DIR --buildings-dir BUILDINGS_DIR --points-dir POINTS_DIR --citations-dir CITATIONS_DIR \
     --out data/districts.json --snapshot-date 2026-11-17 --run-date 2026-11-18
 
 # 2. The pages
@@ -23,12 +23,13 @@ python -I -B -m unittest discover -s tests -v
 
 `RUN_DIR` is the main run's output folder (the same four files and pins as `export_counts.py`);
 `BUILDINGS_DIR` is the folder of the all-district buildings table; `POINTS_DIR` is the folder
-of the ordinance points figures (`for_page_v2.json`, added 2026-11-26). Nothing else in any of
-the three folders is opened.
+of the ordinance points figures (`for_page_v2.json`, added 2026-11-26); `CITATIONS_DIR` is the
+folder of the 2025 inspector-citation counts and rates (`for_page_rates.json`, added 2026-11-27).
+Nothing else in any of the four folders is opened.
 
 ## What `export_districts.py` reads and refuses
 
-- Only the six files in `PINNED_RUN`, `PINNED_BUILDINGS` and `PINNED_POINTS`, each checked against its SHA-256
+- Only the seven files in `PINNED_RUN`, `PINNED_BUILDINGS`, `PINNED_POINTS` and `PINNED_CITATIONS`, each checked against its SHA-256
   before it is parsed. Any other name, a link or a changed file is refused.
 - The one-change rows are the G1 rows of `results.csv` whose label is not `grid`, in the run's
   order; the export refuses any other list or order. The row that was not run (D3) is recorded
@@ -70,6 +71,7 @@ refuses if any cannot, and refuses if the cells of 1 to 4 buildings change (`EXP
 | `buildings` | totals for the nine districts and Boston, and three dimensions of bands |
 | `ordinance_points` | a closed list from the points file (2026-11-26): its SHA-256; the three facts the section's intro states; owners with at least one point in each district; Boston's owners within two points of the threshold, as "fewer than 5" only; and two of Boston's point sources (the Problem Properties list and unpaid fines over $1,000) in both positions of the switch. Any count of 1 to 4 is written as "fewer than 5". Nothing else in the file is copied: not its notes, its reading, its placement rule, its citywide totals or its larger-fines line |
 | `age_before_1920` | T13l (2026-11-27): for the nine districts in order and then Boston, rental buildings in the two housing-age groups before 1920 (before 1900, 1900 to 1919) added together, rental buildings with a recorded year, and the share as text with one decimal, from the exact fraction rounded half up. Summed from the already-pinned buildings file; buildings only, no units, and no figure for any single year |
+| `citations_2025` | T13o (2026-11-27): for the nine districts in order and then Boston, rental buildings with at least one 2025 inspector citation and the number of citations, each per 1,000 rental units (as text, two decimals), and the rental units. From the pinned `for_page_rates.json` (`PINNED_CITATIONS`, read from `--citations-dir`): the export refuses rental units that differ from the complaints section's main count and a rate that is not the exact fraction rounded half up; a count under 20 keeps no rate. Its description strings are not copied; nothing by type, owner, date, ward or wider count |
 
 ## `build_districts.py`
 

@@ -1,9 +1,9 @@
 """Export the district pages' figures from the verified run folders.
 
     python -I -B export_districts.py --run-dir RUN_DIR --buildings-dir BUILDINGS_DIR \
-        --points-dir POINTS_DIR --out data/districts.json --snapshot-date YYYY-MM-DD --run-date YYYY-MM-DD
+        --points-dir POINTS_DIR --citations-dir CITATIONS_DIR --out data/districts.json --snapshot-date YYYY-MM-DD --run-date YYYY-MM-DD
 
-Reads only the six files named in PINNED, each checked against its pinned SHA-256 before it is
+Reads only the seven files named in PINNED, each checked against its pinned SHA-256 before it is
 parsed, and refuses any other file. Writes figures from a closed list (see README-districts.md).
 Standard library only. Copies numbers at full precision; the only things it works out are the
 headline rule's counts (how many one-change rows put a district above or below Boston), the
@@ -44,7 +44,13 @@ PINNED_BUILDINGS = {
 PINNED_POINTS = {
     "for_page_v2.json": "489f54e63a5f89cc011c9450620dfdadb8c4907b7709565d8fe9352418107bb7",
 }
-ALLOW_LIST_CEILING = frozenset(set(ec.ALLOW_LIST_CEILING) | set(PINNED_BUILDINGS) | set(PINNED_POINTS))
+# The 2025 inspector-citation counts and rates (T13o, the owner's decisions of 2026-11-27). Only
+# the counts and rates in citations_block() are read from it; its description strings are not.
+PINNED_CITATIONS = {
+    "for_page_rates.json": "616bc437bdd1c69395692040a96238d7898dca506a09ab8380d21d3cf04ff781",
+}
+ALLOW_LIST_CEILING = frozenset(set(ec.ALLOW_LIST_CEILING) | set(PINNED_BUILDINGS) | set(PINNED_POINTS)
+                               | set(PINNED_CITATIONS))
 
 MAIN_G1 = "P1.C1.D1.O1.G1.Y2025.Q0"
 MAIN_G2 = "P1.C1.D1.O1.G2.Y2025.Q0"
@@ -636,11 +642,60 @@ def before_1920_block(age):
     return out
 
 
+# ---------------------------------------------------------------- inspector citations (T13o)
+
+CITATION_COUNTS = (("buildings_with_a_citation", "buildings_with_a_citation_per_1000_rental_units"),
+                   ("citations", "citations_per_1000_rental_units"))
+
+
+def rate_half_up(count, units):
+    """count x 1000 / units from the exact fraction, rounded half up to two decimals, as text."""
+    if units <= 0 or count < 0:
+        raise Refused("a rate without a positive denominator")
+    hundredths = fractions.Fraction(count * 100000, units)
+    q = int((hundredths * 2 + 1) // 2)
+    return "%d.%02d" % (q // 100, q % 100)
+
+
+def citations_block(doc, main_count):
+    """The nine districts and Boston (in that order): rental buildings with at least one 2025
+    citation and the number of citations, each per 1,000 rental units, and the rental units. The
+    rental units must be the complaints section's main count; each rate must be the exact fraction
+    rounded half up; a count under the 20 minimum keeps no rate."""
+    areas = doc.get("areas")
+    names = ["District %s" % d for d in DISTRICTS] + ["Boston"]
+    if not isinstance(areas, dict) or set(areas) != set(names):
+        raise Refused("citation areas differ from the nine districts and Boston")
+    units = {"District %s" % d["district"]: d["rental_units"] for d in main_count["districts"]}
+    units["Boston"] = main_count["boston"]["rental_units"]
+    out = {}
+    for name, key in zip(names, AREAS + (BOSTON_AREA,)):
+        a = areas[name]
+        if not isinstance(a, dict):
+            raise Refused("a citation area is not a record")
+        u = a.get("rental_units")
+        if isinstance(u, bool) or not isinstance(u, int) or u != units[name]:
+            raise Refused("citation rental units differ from the complaints section's main count")
+        row = {}
+        for count_key, rate_key in CITATION_COUNTS:
+            c = a.get(count_key)
+            if isinstance(c, bool) or not isinstance(c, int) or c < 0:
+                raise Refused("a citation count is not a count")
+            row[count_key] = c
+            if c >= MIN_COMPLAINTS:
+                if a.get(rate_key) != rate_half_up(c, u):
+                    raise Refused("a citation rate is not the exact fraction rounded half up")
+                row[rate_key] = a[rate_key]
+        row["rental_units"] = u
+        out[key] = row
+    return out
+
+
 # ---------------------------------------------------------------- the whole export
 
 def build_districts(run_dir, buildings_dir, pins_run=PINNED_RUN, pins_buildings=PINNED_BUILDINGS,
                     snapshot_date=None, run_date=None, withheld=WITHHELD, expected_small=EXPECTED_SMALL,
-                    points_dir=None, pins_points=PINNED_POINTS):
+                    points_dir=None, pins_points=PINNED_POINTS, citations_dir=None, pins_citations=PINNED_CITATIONS):
     for d in (snapshot_date, run_date):
         if d is None or not DATE_RE.match(d):
             raise Refused("snapshot and run dates must be YYYY-MM-DD")
@@ -658,6 +713,10 @@ def build_districts(run_dir, buildings_dir, pins_run=PINNED_RUN, pins_buildings=
     pname = "for_page_v2.json"
     praw, pdigest = read_pinned(os.path.abspath(points_dir), pname, pins_points)
     points = points_block(json.loads(praw.decode("utf-8")), pdigest)
+    if citations_dir is None:
+        raise Refused("the citations folder is required")
+    craw, _ = read_pinned(os.path.abspath(citations_dir), "for_page_rates.json", pins_citations)
+    cdoc = json.loads(craw.decode("utf-8"))
 
     g1 = docs["verdicts.json"]["by_geography"]["G1"]
     if g1.get("baseline_spec_id") != MAIN_G1:
@@ -727,6 +786,7 @@ def build_districts(run_dir, buildings_dir, pins_run=PINNED_RUN, pins_buildings=
         "buildings": buildings,
         "ordinance_points": points,
         "age_before_1920": before_1920_block(buildings["age"]),
+        "citations_2025": citations_block(cdoc, counts[0]),
     }
 
 
@@ -752,14 +812,16 @@ def main(argv=None):
     p.add_argument("--run-dir", required=True)
     p.add_argument("--buildings-dir", required=True)
     p.add_argument("--points-dir", required=True)
+    p.add_argument("--citations-dir", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--snapshot-date", required=True, help="YYYY-MM-DD; the run's outputs do not carry it")
     p.add_argument("--run-date", required=True, help="YYYY-MM-DD (UTC); the run's outputs do not carry it")
     a = p.parse_args(argv)
     try:
         data = build_districts(a.run_dir, a.buildings_dir, PINNED_RUN, PINNED_BUILDINGS,
-                               a.snapshot_date, a.run_date, points_dir=a.points_dir)
-        write_out(data, a.out, a.run_dir, a.buildings_dir, a.points_dir)
+                               a.snapshot_date, a.run_date, points_dir=a.points_dir,
+                               citations_dir=a.citations_dir)
+        write_out(data, a.out, a.run_dir, a.buildings_dir, a.points_dir, a.citations_dir)
     except Refused as e:
         print("Refused: %s" % e, file=sys.stderr)
         return 2

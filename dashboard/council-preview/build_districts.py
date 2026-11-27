@@ -28,6 +28,9 @@ OUT_DIR = os.path.join("dist", "districts")
 WIDER_COUNT_ENABLED = True
 # The owner's note under the housing-age chart (on since her answer of 2026-11-22).
 AGE_NOTE_ENABLED = True
+# The owner's last sentence for the inspector-citations part, held (T13o, 2026-11-27): it is not
+# true on every page (District 6), so it is back with her. Off, it leaves no trace on any page.
+CITATION_NOTE_ENABLED = False
 
 SITE = "ratemyplace.org"
 DISTRICTS = tuple(range(1, 10))
@@ -36,6 +39,8 @@ UNDER_20 = "fewer than 20 complaints"
 FEWER_THAN_5 = "fewer than 5"
 # The owner's own blocks with square-bracket fill-ins (her words of 2026-11-26).
 OWNER_FILL_INS = ("points-district", "points-unseen")
+# The coordinator's caption with a district fill-in (T13o, pending the owner's approval).
+COORDINATOR_FILL_INS = ("citations-caption",)
 NOT_SHOWN = "not shown"
 SENTENCES = ("higher_all", "higher_almost", "lower_all", "lower_almost", "mixed")
 DEFINITIONS = ("run_rows", "without_part_year", "with_baseline", "one_choice_only")
@@ -167,7 +172,7 @@ class Prose:
         self.used.add(block_id)
         text = b["text"]
         if fill:
-            if b["kind"] not in ("approved", "own") and block_id not in OWNER_FILL_INS:
+            if b["kind"] not in ("approved", "own") and block_id not in OWNER_FILL_INS + COORDINATOR_FILL_INS:
                 raise ValueError("only approved fill-ins and own blocks take values: " + block_id)
             text = text.format(**fill)
         elif "{" in text:
@@ -571,6 +576,58 @@ def age_compare(data, n, prose):
                prose("age-1920-note")))
 
 
+# ---------------------------------------------------------------- inspector citations (T13o)
+
+CITATION_COLS = (("buildings_with_a_citation", "buildings_with_a_citation_per_1000_rental_units", "cit-b"),
+                 ("citations", "citations_per_1000_rental_units", "cit-c"))
+
+
+def citations_section(data, n, prose, view, held):
+    """The owner's paragraph and one table: the district, then Boston. Main count only; nothing by
+    ward. Each "Per 1,000 rental units" header names the count it divides (headers attributes)."""
+    cit = data["citations_2025"]
+    name = "District %d" % n
+    out = ['<section class="cit-sec" aria-labelledby="citations"><h2 id="citations">Inspector citations</h2>\n']
+    out.append(view.only_wider(prose("main-only-age"), cls="main-only"))
+    rest = prose("citations-intro-rest")
+    if held:
+        rest += " " + prose("citations-held")
+    out.append('<p class="why"><strong>%s</strong> %s</p>\n' % (prose("citations-intro-title"), rest))
+    head = ('<thead><tr><th scope="col" id="cit-area">Area</th>'
+            '<th scope="col" class="n" id="cit-b">Buildings with a citation</th>'
+            '<th scope="col" class="n" id="cit-b-rate" headers="cit-b">Per 1,000 rental units</th>'
+            '<th scope="col" class="n" id="cit-c">Citations</th>'
+            '<th scope="col" class="n" id="cit-c-rate" headers="cit-c">Per 1,000 rental units</th>'
+            '<th scope="col" class="n" id="cit-u">Rental units</th></tr></thead>')
+    rows = []
+    for key, label, rid in (("district_%d" % n, name, "cit-d"), ("boston", "Boston", "cit-bos")):
+        v = cit[key]
+        cells = []
+        for count_key, rate_key, cid in CITATION_COLS:
+            c = v[count_key]
+            if not is_num(c) or c != int(c) or c < 0:
+                raise ValueError("a citation count is not a count")
+            cells.append('<td class="n" headers="%s %s">%s</td>' % (rid, cid, n0(c)))
+            if c < MIN_COMPLAINTS:
+                if rate_key in v:
+                    raise ValueError("a citation count under 20 carries a rate")
+                raise ValueError("a citation count under 20: the page has no words for it")
+            if not re.match(r"^[0-9]+\.[0-9]{2}$", v.get(rate_key, "")):
+                raise ValueError("a citation rate is not in the closed form")
+            cells.append('<td class="n" headers="%s %s %s-rate">%s</td>' % (rid, cid, cid, v[rate_key]))
+        cells.append('<td class="n" headers="%s cit-u">%s</td>' % (rid, n0(v["rental_units"])))
+        cls = ' class="boston"' if key == "boston" else ""
+        rows.append('<tr%s><th scope="row" id="%s">%s</th>%s</tr>' % (cls, rid, label, "".join(cells)))
+    main = data["counts"][0]
+    if (cit["district_%d" % n]["rental_units"], cit["boston"]["rental_units"]) != (
+            main["districts"][n - 1]["rental_units"], main["boston"]["rental_units"]):
+        raise ValueError("citation rental units differ from the complaints section's main count")
+    out.append(table_box("citations-table", prose("citations-caption", district=name), head,
+                         "<tbody>%s</tbody>" % "".join(rows)))
+    out.append("</section>\n")
+    return "".join(out)
+
+
 # ---------------------------------------------------------------- ordinance points
 
 # The points table, cell for cell from the owner's brief ("Points table"), with one cell in her
@@ -905,6 +962,8 @@ AGE_CMP_CSS = (".age-cmp-box{max-width:640px}"
                "@media print{.age-sec{break-inside:auto}.age-own{break-inside:avoid}.cmp-bar{display:none!important}.age-cmp{break-inside:avoid}"
                ".age-cmp-box{max-width:5.2in}.age-cmp-box tr.cur th{box-shadow:none;padding-left:0}"
                ".age-cmp-box tr.cur th,.age-cmp-box tr.cur td{background:none}}")
+# District pages only: the inspector-citations part prints whole, after housing age.
+CIT_CSS = "@media print{.cit-sec{order:4;break-inside:avoid}}"
 
 
 def head(title, script, robots=True, extra_css=""):
@@ -961,7 +1020,8 @@ def ward_print_names(data, n):
     return spans, "<style>.pw{display:none}@media print{%s}</style>\n" % css
 
 
-def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age_note=AGE_NOTE_ENABLED):
+def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age_note=AGE_NOTE_ENABLED,
+                    citation_note=CITATION_NOTE_ENABLED):
     prose = Prose(blocks)
     view = View(wider)
     pv = data["provenance"]
@@ -974,7 +1034,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     main, wide = data["counts"][0], data["counts"][1]
     script = script_text(wider)
 
-    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS + AGE_CMP_CSS)]
+    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS + AGE_CMP_CSS + CIT_CSS)]
     a = p.append
     a(site_header(prose, link, ward_anchors(data, n)))
     a('<main id="main" class="wrap">\n')
@@ -1023,6 +1083,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     a("</section>\n")
     # 5b. housing age (after rental buildings, as in the brief's order)
     a(age_section(data, n, prose, view, age_note))
+    # 5b2. inspector citations (after housing age and its comparison; T13o)
+    a(citations_section(data, n, prose, view, citation_note))
     # 5c. ordinance points (after housing age; the owner's section, her answers of 2026-11-26)
     a(points_section(data, n, prose))
     # 6. how to use this page
@@ -1055,6 +1117,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     expected = set(blocks) - {"headline-" + k for k in SENTENCES if k != sentence}
     if not age_note:
         expected.discard("age-note")
+    if not citation_note:
+        expected.discard("citations-held")
     used = set(prose.used)
     if not wider:  # View drops the wider-count text; only the main-count blocks reach the page
         expected -= set(WIDER_ONLY_BLOCKS)
@@ -1101,11 +1165,12 @@ def checked(page, prose, labels):
     return page
 
 
-def render_all(data, blocks, wider=WIDER_COUNT_ENABLED, labels=None, age_note=AGE_NOTE_ENABLED):
+def render_all(data, blocks, wider=WIDER_COUNT_ENABLED, labels=None, age_note=AGE_NOTE_ENABLED,
+               citation_note=CITATION_NOTE_ENABLED):
     """path relative to dist/districts -> page text."""
     pages = {"index.html": render_index(data, blocks, labels), "how-to-use.html": render_how_to(blocks, labels)}
     for n in DISTRICTS:
-        pages["%d/index.html" % n] = render_district(data, blocks, n, wider, labels, age_note)
+        pages["%d/index.html" % n] = render_district(data, blocks, n, wider, labels, age_note, citation_note)
     return pages
 
 

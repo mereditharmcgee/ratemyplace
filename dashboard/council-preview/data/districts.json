@@ -5092,5 +5092,77 @@
       "recorded_year": 46151,
       "share_percent": "62.2"
     }
+  },
+  "citations_2025": {
+    "district_1": {
+      "buildings_with_a_citation": 68,
+      "buildings_with_a_citation_per_1000_rental_units": "3.93",
+      "citations": 301,
+      "citations_per_1000_rental_units": "17.41",
+      "rental_units": 17291
+    },
+    "district_2": {
+      "buildings_with_a_citation": 52,
+      "buildings_with_a_citation_per_1000_rental_units": "3.49",
+      "citations": 159,
+      "citations_per_1000_rental_units": "10.67",
+      "rental_units": 14902
+    },
+    "district_3": {
+      "buildings_with_a_citation": 116,
+      "buildings_with_a_citation_per_1000_rental_units": "8.35",
+      "citations": 537,
+      "citations_per_1000_rental_units": "38.66",
+      "rental_units": 13891
+    },
+    "district_4": {
+      "buildings_with_a_citation": 187,
+      "buildings_with_a_citation_per_1000_rental_units": "14.06",
+      "citations": 831,
+      "citations_per_1000_rental_units": "62.46",
+      "rental_units": 13304
+    },
+    "district_5": {
+      "buildings_with_a_citation": 83,
+      "buildings_with_a_citation_per_1000_rental_units": "7.58",
+      "citations": 414,
+      "citations_per_1000_rental_units": "37.83",
+      "rental_units": 10943
+    },
+    "district_6": {
+      "buildings_with_a_citation": 85,
+      "buildings_with_a_citation_per_1000_rental_units": "7.74",
+      "citations": 376,
+      "citations_per_1000_rental_units": "34.23",
+      "rental_units": 10984
+    },
+    "district_7": {
+      "buildings_with_a_citation": 92,
+      "buildings_with_a_citation_per_1000_rental_units": "8.97",
+      "citations": 352,
+      "citations_per_1000_rental_units": "34.30",
+      "rental_units": 10262
+    },
+    "district_8": {
+      "buildings_with_a_citation": 75,
+      "buildings_with_a_citation_per_1000_rental_units": "4.85",
+      "citations": 209,
+      "citations_per_1000_rental_units": "13.52",
+      "rental_units": 15453
+    },
+    "district_9": {
+      "buildings_with_a_citation": 135,
+      "buildings_with_a_citation_per_1000_rental_units": "7.34",
+      "citations": 467,
+      "citations_per_1000_rental_units": "25.41",
+      "rental_units": 18382
+    },
+    "boston": {
+      "buildings_with_a_citation": 893,
+      "buildings_with_a_citation_per_1000_rental_units": "7.10",
+      "citations": 3646,
+      "citations_per_1000_rental_units": "28.99",
+      "rental_units": 125776
+    }
   }
 }

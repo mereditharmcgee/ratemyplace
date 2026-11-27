@@ -162,6 +162,39 @@ def write_points(pdir, doc):
         return {"for_page_v2.json": hashlib.sha256(f.read()).hexdigest()}
 
 
+def made_up_units():
+    """The made-up run's main-count rental units: {"District d": units, "Boston": units} (as make_run)."""
+    ward_counts = {w: (7 if w == 2 else 50 + w, 2 ** (w + 4)) for w in range(1, 23)}
+    totals = {d: 0 for d in range(1, 10)}
+    for p in SPLIT_PIECES:
+        totals[int(p.split("|")[1])] += 900
+    for w, d in PLACEMENT.items():
+        totals[d] += ward_counts[w][1]
+    out = {"District %d" % d: u for d, u in totals.items()}
+    out["Boston"] = sum(totals.values())
+    return out
+
+
+def made_up_citations():
+    """A made-up citations file with the real file's shape, plus strings and a key never read."""
+    areas = {}
+    for i, (name, units) in enumerate(made_up_units().items()):
+        b, c = 30 + i, 100 + 7 * i
+        areas[name] = {"buildings_with_a_citation": b,
+                       "buildings_with_a_citation_per_1000_rental_units": ex.rate_half_up(b, units),
+                       "citations": c, "citations_per_1000_rental_units": ex.rate_half_up(c, units),
+                       "rental_units": units, "by_type": {"NEVER-READ-TYPE": 5}}
+    return {"what": "NEVER-READ-WHAT", "rounding": "NEVER-READ-ROUNDING", "areas": areas}
+
+
+def write_citations(cdir, doc):
+    path = os.path.join(cdir, "for_page_rates.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f)
+    with open(path, "rb") as f:
+        return {"for_page_rates.json": hashlib.sha256(f.read()).hexdigest()}
+
+
 def make_run(run, bdir):
     """Made-up run and buildings folders. Returns (run pins, buildings pins)."""
     ward_counts = {w: (7 if w == 2 else 50 + w, 2 ** (w + 4)) for w in range(1, 23)}
@@ -229,11 +262,14 @@ class MadeUp(unittest.TestCase):
         self.run = os.path.join(self.tmp.name, "run")
         self.bdir = os.path.join(self.tmp.name, "bld")
         self.pdir = os.path.join(self.tmp.name, "pts")
+        self.cdir = os.path.join(self.tmp.name, "cit")
         os.makedirs(self.run)
         os.makedirs(self.bdir)
         os.makedirs(self.pdir)
+        os.makedirs(self.cdir)
         self.pins, self.bpins = make_run(self.run, self.bdir)
         self.ppins = write_points(self.pdir, made_up_points())
+        self.cpins = write_citations(self.cdir, made_up_citations())
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -243,6 +279,8 @@ class MadeUp(unittest.TestCase):
         kw.setdefault("expected_small", MADE_UP_SMALL)
         kw.setdefault("points_dir", self.pdir)
         kw.setdefault("pins_points", self.ppins)
+        kw.setdefault("citations_dir", self.cdir)
+        kw.setdefault("pins_citations", self.cpins)
         return ex.build_districts(self.run, self.bdir, self.pins, self.bpins, "2001-02-03", "2001-02-04", **kw)
 
     def test_points_closed_list(self):
@@ -347,7 +385,8 @@ class MadeUp(unittest.TestCase):
         finally:
             builtins.open = real_open
         names = {os.path.basename(p) for p in opened}
-        self.assertEqual(names, set(ex.PINNED_RUN) | set(ex.PINNED_BUILDINGS) | set(ex.PINNED_POINTS))
+        self.assertEqual(names, set(ex.PINNED_RUN) | set(ex.PINNED_BUILDINGS) | set(ex.PINNED_POINTS)
+                         | set(ex.PINNED_CITATIONS))
 
     def test_refuses_a_suppression_flag_that_disagrees(self):
         path = os.path.join(self.run, "results.csv")
@@ -373,7 +412,8 @@ class MadeUp(unittest.TestCase):
 
     def test_command_line_uses_the_pinned_hashes(self):
         out = os.path.join(self.tmp.name, "out.json")
-        rc = ex.main(["--run-dir", self.run, "--buildings-dir", self.bdir, "--points-dir", self.pdir, "--out", out,
+        rc = ex.main(["--run-dir", self.run, "--buildings-dir", self.bdir, "--points-dir", self.pdir,
+                      "--citations-dir", self.cdir, "--out", out,
                       "--snapshot-date", "2001-02-03", "--run-date", "2001-02-04"])
         self.assertEqual(rc, 2)  # made-up files do not match the real pins
         self.assertFalse(os.path.exists(out))
@@ -389,7 +429,8 @@ class MadeUp(unittest.TestCase):
 
 # ---------------------------------------------------------------- the committed data
 
-TOP = ["provenance", "counts", "one_change", "headline", "buildings", "ordinance_points", "age_before_1920"]
+TOP = ["provenance", "counts", "one_change", "headline", "buildings", "ordinance_points", "age_before_1920",
+       "citations_2025"]
 POINTS_KEYS = ["input_file_sha256", "intro_facts", "owners_with_at_least_one_point",
                "citywide_owners_within_two_points", "point_sources"]
 DISTRICT_KEYS = {"district", "complaints", "rental_units", "rate", "lower_95", "upper_95", "class_95",
@@ -453,6 +494,9 @@ class Committed(unittest.TestCase):
     def test_existing_values_unchanged(self):
         """Without the one new key, the data file is byte for byte the file before it (962872d6...)."""
         d = committed()
+        d.pop("citations_2025")
+        self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
+                         "84cb06b4e12151dc1635ad8466e06d3fd2ed9a844ab41f1dd1b5adcdadbedea8")
         d.pop("age_before_1920")
         self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
                          "dffbaa0962df84e28067f536b089e43972439ba8f44edee005fd87162ecb5759")
@@ -579,6 +623,9 @@ def strip_points(page):
     """A district page with the ordinance section and its styles and script taken out: what the
     page was before the section was added."""
     page = strip_age_compare(page)
+    page, k = re.subn(r'<section class="cit-sec".*?</section>\n', "", page, flags=re.S)
+    assert k == 1
+    page = page.replace(bd.CIT_CSS, "")
     page = re.sub(r'<section class="points-sec".*?</section>\n', "", page, flags=re.S)
     page = page.replace(bd.POINTS_CSS, "")
     new, old = bd.script_text(True), bd.script_text(True).replace(bd.SCRIPT_POINTS, "")
@@ -712,6 +759,9 @@ class Pages(unittest.TestCase):
         for k, b in blocks.items():
             if "{" in b["text"]:
                 continue
+            if k == "citations-held" and not bd.CITATION_NOTE_ENABLED:  # held: no trace (T13o)
+                self.assertNotIn(_html.unescape(b["text"]), allp)
+                continue
             self.assertIn(_html.unescape(b["text"]), allp, k)
 
     def test_toggle_on(self):
@@ -721,7 +771,7 @@ class Pages(unittest.TestCase):
             self.assertIn('<div class="switch-row" id="switch-row" hidden>', p)
             self.assertIn('<span id="lab-main">Main count</span>', p)
             self.assertIn('<span id="lab-wider">Wider count, includes estimates.</span>', p)
-            self.assertEqual(p.count(MAIN_ONLY), 3)
+            self.assertEqual(p.count(MAIN_ONLY), 4)  # T13o: the citations part adds one (was 3)
             self.assertIn('data-view="wider" hidden>Showing the wider count, which includes estimates.</span>', p)
             self.assertIn(CONTEXT_START, p)
             for chunk in re.findall(r'<[a-z]+[^>]*data-view="wider"[^>]*>', p):
@@ -779,14 +829,16 @@ class Pages(unittest.TestCase):
                     self.assertNotIn(w, top, (rel, w))
                 self.assertEqual(excluded_hits(p), [], rel)
                 headings = " ".join(re.findall(r"<h[1-6][^>]*>(.*?)</h[1-6]>", p)).lower()
-                for w in ("inspector citations", "language", "ordinance", "slider"):
+                for w in ("language", "ordinance", "slider"):
                     self.assertNotIn(w, headings)
+                # T13o: the inspector-citations part is on the district pages, once (was: absent)
+                self.assertEqual(headings.count("inspector citations"), 1 if rel[0].isdigit() else 0, rel)
 
     def test_tables_have_captions_and_scopes(self):
         for n in range(1, 10):
             p = self.on["%d/index.html" % n]
             tables = re.findall(r"<table.*?</table>", p, re.S)
-            self.assertEqual(len(tables), 11)
+            self.assertEqual(len(tables), 12)
             for t in tables:
                 self.assertIn("<caption", t)
                 ths = re.findall(r"<th[ >][^>]*", t)
@@ -861,7 +913,8 @@ class Pages(unittest.TestCase):
         self.assertGreaterEqual(len(labels), 80)
         for text, source in labels.items():
             self.assertTrue(source.startswith(("older page", "run", "brief", "T13f", "the owner's words of 2026-11-22",
-                                               "the owner's words of 2026-11-26", "her answer of 2026-11-27", "T13l")), text)
+                                               "the owner's words of 2026-11-26", "her answer of 2026-11-27", "T13l",
+                                               "her words of 2026-11-27")), text)
         d = committed()
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston"):
@@ -1036,12 +1089,13 @@ class Pages(unittest.TestCase):
 
     def test_age_cmp_made_up_export(self):
         with tempfile.TemporaryDirectory() as tmp:
-            run, bdir, pdir = (os.path.join(tmp, x) for x in ("run", "bld", "pts"))
-            for x in (run, bdir, pdir):
+            run, bdir, pdir, cdir = (os.path.join(tmp, x) for x in ("run", "bld", "pts", "cit"))
+            for x in (run, bdir, pdir, cdir):
                 os.makedirs(x)
             pins, bpins = make_run(run, bdir)
             data = ex.build_districts(run, bdir, pins, bpins, "2001-02-03", "2001-02-04", MADE_UP_WITHHELD,
-                                      MADE_UP_SMALL, pdir, write_points(pdir, made_up_points()))
+                                      MADE_UP_SMALL, pdir, write_points(pdir, made_up_points()),
+                                      cdir, write_citations(cdir, made_up_citations()))
         v = data["age_before_1920"]
         self.assertEqual(v["district_3"], {"built_before_1920": 200, "recorded_year": 700, "share_percent": "28.6"})
         self.assertEqual(v["boston"], {"built_before_1920": 1800, "recorded_year": 6300, "share_percent": "28.6"})
@@ -1103,6 +1157,166 @@ class Pages(unittest.TestCase):
         self.assertIn(".age-cmp{break-inside:avoid}", prnt)
         self.assertNotIn("font-size", css)
         self.assertNotIn("age-cmp", self.on["how-to-use.html"] + self.on["index.html"])
+
+    # ------------------------------------------------ inspector citations (T13o, 2026-11-27)
+
+    CIT_EXPECTED = {1: (68, "3.93", 301, "17.41", 17291), 2: (52, "3.49", 159, "10.67", 14902),
+                    3: (116, "8.35", 537, "38.66", 13891), 4: (187, "14.06", 831, "62.46", 13304),
+                    5: (83, "7.58", 414, "37.83", 10943), 6: (85, "7.74", 376, "34.23", 10984),
+                    7: (92, "8.97", 352, "34.30", 10262), 8: (75, "4.85", 209, "13.52", 15453),
+                    9: (135, "7.34", 467, "25.41", 18382), 0: (893, "7.10", 3646, "28.99", 125776)}
+    CIT_KEYS = ["buildings_with_a_citation", "buildings_with_a_citation_per_1000_rental_units", "citations",
+                "citations_per_1000_rental_units", "rental_units"]
+    CIT_PARA = ("Inspector citations. When a city inspector confirms a violation of the State Sanitary Code, it becomes "
+                "a citation. This shows how many rental buildings in the district had at least one citation in 2025, and "
+                "how many citations there were in all, both also per 1,000 rental units, with Boston alongside. City data "
+                "doesn't say whether an inspection started with a tenant's complaint or a routine visit, so citations "
+                "partly depend on who calls, too.")
+    CIT_HELD = "The rental buildings table above counts citations from 2023 and 2024, so its numbers are larger."
+
+    def cit_section(self, p):
+        return re.search(r'<section class="cit-sec".*?</section>', p, re.S).group(0)
+
+    def test_citations_figures(self):
+        """CT1: the figures, exact rounding, the complaints section's main-count denominator."""
+        d = committed()
+        cit = d["citations_2025"]
+        self.assertEqual(list(cit), AREAS + ["boston"])
+        main = d["counts"][0]
+        for n, want in self.CIT_EXPECTED.items():
+            v = cit["boston" if n == 0 else "district_%d" % n]
+            self.assertEqual(list(v), self.CIT_KEYS)
+            self.assertEqual(tuple(v[k] for k in self.CIT_KEYS), want)
+            units = main["boston"]["rental_units"] if n == 0 else main["districts"][n - 1]["rental_units"]
+            self.assertEqual(v["rental_units"], units)
+            self.assertEqual(v["buildings_with_a_citation_per_1000_rental_units"],
+                             ex.rate_half_up(v["buildings_with_a_citation"], units))
+            self.assertEqual(v["citations_per_1000_rental_units"], ex.rate_half_up(v["citations"], units))
+        for c, u, want in ((1, 8000, "0.13"), (1, 400000, "0.00"), (1, 200000, "0.01"), (3, 1000, "3.00"),
+                           (1, 3, "333.33"), (2, 3, "666.67"), (5, 2000000, "0.00"), (1, 199999, "0.01")):
+            self.assertEqual(ex.rate_half_up(c, u), want, (c, u))
+        for n, (b, br, c, cr, u) in self.CIT_EXPECTED.items():
+            if n:
+                s = self.cit_section(self.on["%d/index.html" % n])
+                self.assertIn('<td class="n" headers="cit-d cit-b">%s</td><td class="n" headers="cit-d cit-b cit-b-rate">%s</td>'
+                              '<td class="n" headers="cit-d cit-c">%s</td><td class="n" headers="cit-d cit-c cit-c-rate">%s</td>'
+                              '<td class="n" headers="cit-d cit-u">%s</td>' % (bd.n0(b), br, bd.n0(c), cr, bd.n0(u)), s)
+
+    def test_citations_export_checks(self):
+        """CT1 and CT6 on made-up data: a wrong rate or denominator is refused; under 20 keeps no rate."""
+        with tempfile.TemporaryDirectory() as tmp:
+            run, bdir, pdir, cdir = (os.path.join(tmp, x) for x in ("run", "bld", "pts", "cit"))
+            for x in (run, bdir, pdir, cdir):
+                os.makedirs(x)
+            pins, bpins = make_run(run, bdir)
+            ppins = write_points(pdir, made_up_points())
+
+            def export(doc):
+                return ex.build_districts(run, bdir, pins, bpins, "2001-02-03", "2001-02-04", MADE_UP_WITHHELD,
+                                          MADE_UP_SMALL, pdir, ppins, cdir, write_citations(cdir, doc))
+            data = export(made_up_citations())
+            text = ex.dump(data["citations_2025"])
+            for never in ("NEVER-READ", "by_type", "what", "rounding"):
+                self.assertNotIn(never, text)
+            doc = made_up_citations()
+            doc["areas"]["District 3"]["citations_per_1000_rental_units"] = "999.99"
+            with self.assertRaisesRegex(ex.Refused, "rounded half up"):
+                export(doc)
+            doc = made_up_citations()
+            doc["areas"]["Boston"]["rental_units"] += 1
+            with self.assertRaisesRegex(ex.Refused, "main count"):
+                export(doc)
+            doc = made_up_citations()
+            del doc["areas"]["District 9"]
+            with self.assertRaisesRegex(ex.Refused, "nine districts and Boston"):
+                export(doc)
+            doc = made_up_citations()
+            doc["areas"]["District 2"]["buildings_with_a_citation"] = 19
+            v = export(doc)["citations_2025"]["district_2"]
+            self.assertEqual(list(v), ["buildings_with_a_citation", "citations", "citations_per_1000_rental_units",
+                                       "rental_units"])
+        # the page refuses a count under 20, with or without a rate (it has no words for one)
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        for with_rate in (True, False):
+            d = committed()
+            v = d["citations_2025"]["district_7"]
+            v["citations"] = 19
+            if not with_rate:
+                del v["citations_per_1000_rental_units"]
+            with self.assertRaisesRegex(ValueError, "under 20"):
+                bd.render_district(d, blocks, 7)
+
+    def test_citations_copy(self):
+        """CT2: the paragraph word for word; the held sentence nowhere; the earlier third sentence nowhere."""
+        old = "by ty" + "pe, and how concentrated they are among owners"
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                flat = " ".join(_html.unescape(text_of(p)).split())
+                self.assertNotIn(self.CIT_HELD, p, rel)
+                self.assertNotIn("citations-held", p, rel)
+                self.assertNotIn(old, flat, rel)
+                if rel[0].isdigit():
+                    s = self.cit_section(p)
+                    self.assertEqual(flat.count(self.CIT_PARA), 1, rel)
+                    self.assertIn('<h2 id="citations">Inspector citations</h2>', s)
+                    self.assertIn('<p class="why"><strong>Inspector citations.</strong> %s</p>'
+                                  % _html.escape(self.CIT_PARA[len("Inspector citations. "):], quote=False), s)
+                    n = int(rel.split("/")[0])
+                    self.assertIn("<caption id=\"citations-table-cap\">District %d and Boston, 2025: rental buildings "
+                                  "with at least one citation, citations, each per 1,000 rental units, and the rental "
+                                  "units they are divided by.</caption>" % n, s)
+        self.assertFalse(bd.CITATION_NOTE_ENABLED)
+        on = bd.render_all(committed(), bd.read_prose(os.path.join(FOLDER, bd.PROSE)), True, None, True, True)
+        self.assertEqual(" ".join(text_of(on["6/index.html"]).split()).count(self.CIT_PARA + " " + self.CIT_HELD), 1)
+        for dirpath, dirnames, files in os.walk(FOLDER):
+            dirnames[:] = [x for x in dirnames if x != "__pycache__"]
+            for name in files:
+                with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                    self.assertNotIn(old, f.read(), name)
+        labels = bd.read_labels(os.path.join(FOLDER, bd.PROSE))
+        for lab in ("Inspector citations", "Buildings with a citation", "Per 1,000 rental units", "Citations",
+                    "Rental units", "Area", "Boston", "District {n}"):
+            self.assertIn(lab, labels)
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        self.assertTrue(blocks["citations-caption"]["source"].startswith("T13o"))
+        self.assertEqual(blocks["citations-held"]["text"], self.CIT_HELD)
+
+    def test_citations_order(self):
+        """CT3: buildings with a citation before citations; the district, then Boston; after the
+        housing-age comparison, before the ordinance points; headers tie each rate to its count."""
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                s = self.cit_section(p)
+                heads = re.findall(r"<th scope=\"col\"[^>]*>(.*?)</th>", s)
+                self.assertEqual(heads, ["Area", "Buildings with a citation", "Per 1,000 rental units", "Citations",
+                                         "Per 1,000 rental units", "Rental units"])
+                self.assertIn('id="cit-b-rate" headers="cit-b"', s)
+                self.assertIn('id="cit-c-rate" headers="cit-c"', s)
+                self.assertEqual(re.findall(r'<th scope="row" id="[a-z-]+">(.*?)</th>', s), ["District %d" % n, "Boston"])
+                self.assertLess(p.index('<div class="age-cmp">'), p.index('<section class="cit-sec"'))
+                self.assertLess(p.index('</section>', p.index('<section class="age-sec"')), p.index('<section class="cit-sec"'))
+                self.assertLess(p.index('<section class="cit-sec"'), p.index('<section class="points-sec"'))
+
+    def test_citations_stays_out(self):
+        """CT4 and CT5: totals only; nothing by type, owner, date or ward; no wider-count figures."""
+        d = committed()
+        for v in d["citations_2025"].values():
+            self.assertTrue(set(v) <= set(self.CIT_KEYS))
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                s = self.cit_section(pages["%d/index.html" % n])
+                low = _html.unescape(text_of(s)).lower()
+                for w in ("type", "owner", "ward", "2023", "2024", "wider", "estimate"):
+                    self.assertNotIn(w, low.replace("main count only", ""), (n, w))
+                self.assertNotIn("data-age", s)
+                self.assertEqual(len(re.findall(r"<tr", s)), 3)
+        # the switch shows one line in the wider view and changes no figure
+        on, off = self.cit_section(self.on["7/index.html"]), self.cit_section(self.off["7/index.html"])
+        self.assertEqual(on.replace('<p class="main-only" data-view="wider" hidden>%s</p>' % MAIN_ONLY, ""), off)
+        self.assertEqual(on.count("data-view"), 1)
+        # ward views are the same page: no ward anchor, row or figure in this part
+        self.assertNotIn("ward-", on)
 
     # ------------------------------------------------ ordinance points (2026-11-26)
 

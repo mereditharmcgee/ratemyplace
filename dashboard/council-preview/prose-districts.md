@@ -272,6 +272,38 @@ Kind: owner
 
 > Across Boston, 4,280 rental buildings are recorded as built in exactly 1920. They are not counted as built before 1920.
 
+## Inspector citations
+
+After housing age (and its nine-district comparison), before the ordinance points. The owner's
+decisions of 2026-11-27 (T13o): totals only, no violation types, nothing by owner; buildings with
+a citation first, then citations, each also per 1,000 rental units on the complaints section's
+main count, with Boston alongside. Main count only; under the wider count the part shows the
+housing-age part's line (`main-only-age`), and its figures do not change.
+
+### citations-intro-title
+Source: her words of 2026-11-27 (T13o), the paragraph's first words, as the bold lead-in.
+Kind: owner
+
+> Inspector citations.
+
+### citations-intro-rest
+Source: her words of 2026-11-27 (T13o), the rest of the paragraph.
+Kind: owner
+
+> When a city inspector confirms a violation of the State Sanitary Code, it becomes a citation. This shows how many rental buildings in the district had at least one citation in 2025, and how many citations there were in all, both also per 1,000 rental units, with Boston alongside. City data doesn't say whether an inspection started with a tenant's complaint or a routine visit, so citations partly depend on who calls, too.
+
+### citations-held
+Source: her words of 2026-11-27 (T13o), the paragraph's last sentence. HELD: not true on every page (District 6), so it is back with her. Shown only when CITATION_NOTE_ENABLED is True (False: no trace on any page).
+Kind: owner
+
+> The rental buildings table above counts citations from 2023 and 2024, so its numbers are larger.
+
+### citations-caption
+Source: T13o, the coordinator's words (2026-11-27), pending the owner's approval. Fill-in: the district.
+Kind: coordinator
+
+> {district} and Boston, 2025: rental buildings with at least one citation, citations, each per 1,000 rental units, and the rental units they are divided by.
+
 ## Ordinance points
 
 After housing age. The owner's brief (page structure, item 9, and its sections on the ordinance)
@@ -620,6 +652,13 @@ Housing age:
 - `Share of rental buildings built before 1920` — her answer of 2026-11-27 (the nine-district comparison's title)
 - `Built before 1920` — T13l (column header: the two groups before 1920 added together)
 - `With a recorded build year` — T13l (column header; as the existing caption "Counts only buildings with a recorded build year")
+
+Inspector citations:
+
+- `Inspector citations` — brief (page structure, item 7: the part's heading)
+- `Buildings with a citation` — her words of 2026-11-27 (T13o, column header: the main figure)
+- `Per 1,000 rental units` — her words of 2026-11-27 (T13o, column header, twice: each tied to the count before it by header associations)
+- `Citations` — her words of 2026-11-27 (T13o, column header)
 
 Ordinance points:
 
