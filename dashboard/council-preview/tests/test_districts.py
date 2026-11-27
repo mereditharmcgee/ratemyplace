@@ -759,9 +759,6 @@ class Pages(unittest.TestCase):
         for k, b in blocks.items():
             if "{" in b["text"]:
                 continue
-            if k == "citations-held" and not bd.CITATION_NOTE_ENABLED:  # held: no trace (T13o)
-                self.assertNotIn(_html.unescape(b["text"]), allp)
-                continue
             self.assertIn(_html.unescape(b["text"]), allp, k)
 
     def test_toggle_on(self):
@@ -1167,12 +1164,14 @@ class Pages(unittest.TestCase):
                     9: (135, "7.34", 467, "25.41", 18382), 0: (893, "7.10", 3646, "28.99", 125776)}
     CIT_KEYS = ["buildings_with_a_citation", "buildings_with_a_citation_per_1000_rental_units", "citations",
                 "citations_per_1000_rental_units", "rental_units"]
-    CIT_PARA = ("Inspector citations. When a city inspector confirms a violation of the State Sanitary Code, it becomes "
+    CIT_PARA = ("When a city inspector confirms a violation of the State Sanitary Code, it becomes "
                 "a citation. This shows how many rental buildings in the district had at least one citation in 2025, and "
                 "how many citations there were in all, both also per 1,000 rental units, with Boston alongside. City data "
                 "doesn't say whether an inspection started with a tenant's complaint or a routine visit, so citations "
-                "partly depend on who calls, too.")
-    CIT_HELD = "The rental buildings table above counts citations from 2023 and 2024, so its numbers are larger."
+                "partly depend on who calls, too. The rental buildings table above counts citations from 2023 and 2024 "
+                "instead, so the two won't match.")
+    # The earlier last sentence (T13o, held, then dropped in T13p), in pieces so no file holds it.
+    CIT_OLD_LAST = "so its num" + "bers are larger"
 
     def cit_section(self, p):
         return re.search(r'<section class="cit-sec".*?</section>', p, re.S).group(0)
@@ -1252,22 +1251,21 @@ class Pages(unittest.TestCase):
         for pages in (self.on, self.off):
             for rel, p in pages.items():
                 flat = " ".join(_html.unescape(text_of(p)).split())
-                self.assertNotIn(self.CIT_HELD, p, rel)
+                self.assertNotIn(self.CIT_OLD_LAST, p, rel)
                 self.assertNotIn("citations-held", p, rel)
                 self.assertNotIn(old, flat, rel)
                 if rel[0].isdigit():
                     s = self.cit_section(p)
                     self.assertEqual(flat.count(self.CIT_PARA), 1, rel)
                     self.assertIn('<h2 id="citations">Inspector citations</h2>', s)
-                    self.assertIn('<p class="why"><strong>Inspector citations.</strong> %s</p>'
-                                  % _html.escape(self.CIT_PARA[len("Inspector citations. "):], quote=False), s)
+                    self.assertIn('<p class="why">%s</p>' % _html.escape(self.CIT_PARA, quote=False), s)
+                    self.assertNotIn("<strong>", s)
+                    self.assertEqual(_html.unescape(text_of(s)).count("Inspector citations"), 1)  # the heading only
                     n = int(rel.split("/")[0])
                     self.assertIn("<caption id=\"citations-table-cap\">District %d and Boston, 2025: rental buildings "
                                   "with at least one citation, citations, each per 1,000 rental units, and the rental "
                                   "units they are divided by.</caption>" % n, s)
-        self.assertFalse(bd.CITATION_NOTE_ENABLED)
-        on = bd.render_all(committed(), bd.read_prose(os.path.join(FOLDER, bd.PROSE)), True, None, True, True)
-        self.assertEqual(" ".join(text_of(on["6/index.html"]).split()).count(self.CIT_PARA + " " + self.CIT_HELD), 1)
+        self.assertFalse(hasattr(bd, "CITATION_NOTE_" + "ENABLED"))
         for dirpath, dirnames, files in os.walk(FOLDER):
             dirnames[:] = [x for x in dirnames if x != "__pycache__"]
             for name in files:
@@ -1279,7 +1277,9 @@ class Pages(unittest.TestCase):
             self.assertIn(lab, labels)
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         self.assertTrue(blocks["citations-caption"]["source"].startswith("T13o"))
-        self.assertEqual(blocks["citations-held"]["text"], self.CIT_HELD)
+        self.assertNotIn("citations-held", blocks)
+        self.assertEqual(blocks["citations-intro"]["text"], self.CIT_PARA)
+        self.assertTrue(blocks["citations-intro"]["source"].startswith("her words of 2026-11-27 (T13p)"))
 
     def test_citations_order(self):
         """CT3: buildings with a citation before citations; the district, then Boston; after the
@@ -1306,7 +1306,10 @@ class Pages(unittest.TestCase):
         for pages in (self.on, self.off):
             for n in range(1, 10):
                 s = self.cit_section(pages["%d/index.html" % n])
-                low = _html.unescape(text_of(s)).lower()
+                low = " ".join(_html.unescape(text_of(s)).split())
+                self.assertEqual(low.count(self.CIT_PARA), 1)
+                # her paragraph names 2023 and 2024 (the rental buildings table's years, T13p); outside it, nothing may
+                low = low.replace(self.CIT_PARA, " ").lower()
                 for w in ("type", "owner", "ward", "2023", "2024", "wider", "estimate"):
                     self.assertNotIn(w, low.replace("main count only", ""), (n, w))
                 self.assertNotIn("data-age", s)

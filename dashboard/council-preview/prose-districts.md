@@ -280,23 +280,11 @@ a citation first, then citations, each also per 1,000 rental units on the compla
 main count, with Boston alongside. Main count only; under the wider count the part shows the
 housing-age part's line (`main-only-age`), and its figures do not change.
 
-### citations-intro-title
-Source: her words of 2026-11-27 (T13o), the paragraph's first words, as the bold lead-in.
+### citations-intro
+Source: her words of 2026-11-27 (T13p): the paragraph with no lead-in (the heading already names the part) and her new last sentence.
 Kind: owner
 
-> Inspector citations.
-
-### citations-intro-rest
-Source: her words of 2026-11-27 (T13o), the rest of the paragraph.
-Kind: owner
-
-> When a city inspector confirms a violation of the State Sanitary Code, it becomes a citation. This shows how many rental buildings in the district had at least one citation in 2025, and how many citations there were in all, both also per 1,000 rental units, with Boston alongside. City data doesn't say whether an inspection started with a tenant's complaint or a routine visit, so citations partly depend on who calls, too.
-
-### citations-held
-Source: her words of 2026-11-27 (T13o), the paragraph's last sentence. HELD: not true on every page (District 6), so it is back with her. Shown only when CITATION_NOTE_ENABLED is True (False: no trace on any page).
-Kind: owner
-
-> The rental buildings table above counts citations from 2023 and 2024, so its numbers are larger.
+> When a city inspector confirms a violation of the State Sanitary Code, it becomes a citation. This shows how many rental buildings in the district had at least one citation in 2025, and how many citations there were in all, both also per 1,000 rental units, with Boston alongside. City data doesn't say whether an inspection started with a tenant's complaint or a routine visit, so citations partly depend on who calls, too. The rental buildings table above counts citations from 2023 and 2024 instead, so the two won't match.
 
 ### citations-caption
 Source: T13o, the coordinator's words (2026-11-27), pending the owner's approval. Fill-in: the district.
