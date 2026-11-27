@@ -270,6 +270,12 @@ README-districts.md); the owner's three intro facts are checked at build time. T
 heading, its intro, the table's cells, the line under it and her last paragraph hold words that
 are allowed there and nowhere else on the pages (`points_fragments` in build_districts.py).
 
+### points-heading
+Source: the brief, page structure, item 9 (the section's heading).
+Kind: approved
+
+> Docket #1958
+
 ### points-label
 Source: the owner's standing label, shown first in the section by her words of 2026-11-26.
 Kind: owner
@@ -602,7 +608,6 @@ Housing age:
 
 Ordinance points:
 
-- `Docket #1958` — brief (page structure, item 9: the section's heading)
 - `Kind of point` — brief ("Points table", column header)
 - `Points` — brief ("Points table", column header)
 - `Can we check it?` — brief ("Points table", column header)

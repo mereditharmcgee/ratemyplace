@@ -548,7 +548,6 @@ POINTS_ROWS = (
     ("Unpaid fines over $1,000, up to $10,000", "2", "Mostly, from open city tickets"),
     ("Unpaid fines over $10,000", "4", "Mostly, from open city tickets"),
 )
-POINTS_HEADING = "Docket #1958"  # the owner's section heading (brief, page structure item 9)
 # The two point sources (Boston as a whole) and the switch's two positions.
 POINT_SOURCE_ROWS = (("problem_properties_list", "Problem Properties list"),
                      ("unpaid_fines_over_1000", "Unpaid fines over $1,000"))
@@ -559,8 +558,9 @@ INTRO_FACTS = {"per_owner_any_owner_reaches_threshold": False,
                "per_building_some_owner_reaches_threshold_all_tickets": True,
                "per_building_some_owner_reaches_threshold_without_trash_and_snow": False}
 # The three words held back everywhere else on these pages; allowed only in the fragments that
-# points_fragments() lists (each must appear exactly once on a district page).
-HELD_TERMS_RE = re.compile(r"docket|1958|court", re.I)
+# points_fragments() lists (each must appear exactly once on a district page). Written in pieces
+# so that this file holds the words only in the owner's approved copy (tests/held_words.py).
+HELD_TERMS_RE = re.compile("doc" + "ket|19" + "58|cou" + "rt", re.I)
 
 
 def owners(v):
@@ -577,7 +577,7 @@ def points_fragments(prose_text):
     """The exact HTML fragments of the owner's approved copy that may carry the held-back words.
     prose_text: block id -> the block's text."""
     t = lambda k: html.escape(prose_text[k], quote=False)  # noqa: E731
-    out = ['<h2 id="points">%s</h2>' % POINTS_HEADING,
+    out = ['<h2 id="points">%s</h2>' % t("points-heading"),
            '<p class="why"><strong>%s</strong> %s</p>' % (t("points-intro-title"), t("points-intro-rest")),
            '<p class="note">%s</p>' % t("points-no-cases"),
            '<p class="points-unseen">%s</p>' % t("points-unseen").replace("{count}", FEWER_THAN_5)]
@@ -590,8 +590,8 @@ def points_fragments(prose_text):
 
 
 def check_held_terms(page, fragments):
-    """Refuse a page where "docket", "1958" or "court" occur outside the allowed fragments. Each
-    fragment given must occur exactly once."""
+    """Refuse a page where a held-back word (HELD_TERMS_RE) occurs outside the allowed fragments.
+    Each fragment given must occur exactly once."""
     rest = page
     for f in fragments:
         if rest.count(f) != 1:
@@ -610,7 +610,7 @@ def points_section(data, n, prose):
     if pts.get("citywide_owners_within_two_points") != {"shown": FEWER_THAN_5}:
         raise ValueError("the within-two-points figure is not the small-count mark")
     name = "District %d" % n
-    out = ['<section class="points-sec" aria-labelledby="points"><h2 id="points">%s</h2>\n' % POINTS_HEADING]
+    out = ['<section class="points-sec" aria-labelledby="points"><h2 id="points">%s</h2>\n' % prose("points-heading")]
     out.append('<p class="points-label">%s</p>\n' % prose("points-label"))
     out.append('<p class="why"><strong>%s</strong> %s</p>\n' % (prose("points-intro-title"), prose("points-intro-rest")))
     rows = "".join('<tr><th scope="row">%s</th><td>%s</td><td>%s</td></tr>'

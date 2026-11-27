@@ -28,6 +28,7 @@ import build  # noqa: E402
 import build_districts as bd  # noqa: E402
 import export_districts as ex  # noqa: E402
 from test_council_preview import excluded_hits  # noqa: E402
+import held_words  # noqa: E402
 
 PROV = {"manifest_sha256": "a" * 64, "ward_layer_manifest_sha256": "b" * 64, "git_commit": "c" * 40, "scope": "full"}
 COLUMNS = ["spec_id", "labels", "geography", "area", "status", "events", "exposure", "rate", "rate_unit", "suppressed",
@@ -566,6 +567,7 @@ def strip_points(page):
     return page.replace(new, old).replace(digest(new), digest(old))
 
 
+POINTS_HEADING = "Docket #1958"
 POINTS_LABEL = "This analysis is an estimate built from partial public data. It is not the list and must never be presented as one."
 POINTS_INTRO = (
     "How Docket #1958 would work, using public data. The proposed ordinance gives owners points for certain problems, "
@@ -999,9 +1001,10 @@ class Pages(unittest.TestCase):
                 s = self.section(p)
                 flat = " ".join(_html.unescape(text_of(s)).split())
                 self.assertTrue(s.startswith('<section class="points-sec" aria-labelledby="points">'
-                                             '<h2 id="points">Docket #1958</h2>\n<p class="points-label">%s</p>'
-                                             % POINTS_LABEL))
-                self.assertIn('<p class="why"><strong>How Docket #1958 would work, using public data.</strong> ', s)
+                                             '<h2 id="points">%s</h2>\n<p class="points-label">%s</p>'
+                                             % (POINTS_HEADING, POINTS_LABEL)))
+                lead = POINTS_INTRO[:POINTS_INTRO.index(" using public data.") + len(" using public data.")]
+                self.assertIn('<p class="why"><strong>%s</strong> ' % lead, s)
                 for text in [POINTS_LABEL, POINTS_INTRO, POINTS_CAPTION, POINTS_UNSEEN] + POINTS_UNDER:
                     self.assertEqual(flat.count(text), 1, text)
                 self.assertIn("<h3 id=\"points-src\">Where the points come from</h3>", s)
@@ -1131,6 +1134,96 @@ class Pages(unittest.TestCase):
         for w in BANNED:
             bad = p.replace('<p class="points-cap">', '<p class="points-cap">%s ' % w)
             self.assertIsNotNone(re.search(r"\b%ss?\b" % re.escape(w), text_of(strip_fragments(bad)).lower()), w)
+
+    def test_held_words_in_source_files_only_on_the_allow_list(self):
+        for rel in held_words.SOURCE_FILES:
+            with open(os.path.join(FOLDER, rel), encoding="utf-8") as f:
+                held_words.check_source(rel, f.read())
+        self.assertEqual(sorted(held_words.ALLOW), sorted(held_words.SOURCE_FILES))
+
+    def test_held_words_planted_in_source_files_fail(self):
+        d, y, c = held_words.WORDS["{D}"], held_words.WORDS["{Y}"], held_words.WORDS["{C}"]
+        texts = {}
+        for rel in held_words.SOURCE_FILES:
+            with open(os.path.join(FOLDER, rel), encoding="utf-8") as f:
+                texts[rel] = f.read()
+        planted = [
+            ("README-districts.md", "\n%s %s\n" % (d, y)),
+            ("README-districts.md", "\nSee the %s line.\n" % c),
+            ("README-districts.md", "\n%s\n" % y),
+            ("prose-districts.md", "\nSource: the brief's %s %s part.\n" % (d, y)),
+            ("prose-districts.md", "\n> The %s figures: 38 cases.\n" % c),
+            ("build_districts.py", "\n# %s\n" % c.upper()),
+            ("export_districts.py", '\nX = "%s"\n' % d.lower()),
+            (os.path.join("data", "districts.json"), '\n"%s": 1\n' % y),
+            (os.path.join("tests", "test_districts.py"), "\n# %s %s\n" % (d, y)),
+        ]
+        for rel, extra in planted:
+            with self.assertRaises(ValueError, msg=(rel, extra)):
+                held_words.check_source(rel, texts[rel] + extra)
+        # an approved line repeated is one occurrence too many
+        line = held_words.allowed("prose-districts.md")[0]
+        with self.assertRaises(ValueError):
+            held_words.check_source("prose-districts.md", texts["prose-districts.md"] + "\n" + line + "\n")
+        # the list is exact: taking out any one entry fails
+        for rel, entries in held_words.ALLOW.items():
+            for i in range(len(entries)):
+                short = dict(held_words.ALLOW, **{rel: entries[:i] + entries[i + 1:]})
+                with self.assertRaises(ValueError, msg=(rel, i)):
+                    held_words.check_source(rel, texts[rel], short)
+        # a year inside a longer run of digits (a decimal in the data file) is not the word
+        self.assertEqual(held_words.held_lines('"x": 57.0961958561,\n"h": "ab%sfe"' % y), [])
+
+    def check_built_file(self, path):
+        with open(path, encoding="utf-8") as f:
+            page = f.read()
+        district = re.match(r"^\d+$", os.path.basename(os.path.dirname(path))) is not None
+        bd.check_held_terms(page, fragments() if district else [])
+
+    def test_held_words_in_the_built_files_on_disk(self):
+        """The pages under dist/districts as they are on disk, so a hand edit after the build fails."""
+        root = os.path.join(FOLDER, bd.OUT_DIR)
+        if not os.path.isdir(root):
+            self.skipTest("dist/districts not built")
+        seen = 0
+        for dirpath, dirnames, files in os.walk(root):
+            for name in files:
+                if name.endswith(".html"):
+                    self.check_built_file(os.path.join(dirpath, name))
+                    seen += 1
+        self.assertEqual(seen, 11)
+        # a hand edit to a built page fails the same check
+        d, c = held_words.WORDS["{D}"], held_words.WORDS["{C}"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for n, edit in ((7, lambda p: p.replace("<h3 id=\"wards\">", "<h3 id=\"wards\">%s " % d)),
+                            (4, lambda p: p.replace("</main>", "<p>Two %s cases.</p></main>" % c))):
+                with open(os.path.join(root, str(n), "index.html"), encoding="utf-8") as f:
+                    page = f.read()
+                os.makedirs(os.path.join(tmp, str(n)))
+                path = os.path.join(tmp, str(n), "index.html")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(edit(page))
+                with self.assertRaises(ValueError):
+                    self.check_built_file(path)
+            path = os.path.join(tmp, "how-to-use.html")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("<p>%s</p>" % c)
+            with self.assertRaises(ValueError):
+                self.check_built_file(path)
+
+    def test_held_words_in_freshly_built_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("build_districts.py", "prose-districts.md"):
+                shutil.copy(os.path.join(FOLDER, name), tmp)
+            os.makedirs(os.path.join(tmp, "data"))
+            shutil.copy(os.path.join(FOLDER, bd.DATA), os.path.join(tmp, "data"))
+            out = bd.main(tmp)
+            seen = 0
+            for dirpath, dirnames, files in os.walk(out):
+                for name in files:
+                    self.check_built_file(os.path.join(dirpath, name))
+                    seen += 1
+            self.assertEqual(seen, 11)
 
     def test_housing_age_scripts_off_and_order(self):
         for pages in (self.on, self.off):

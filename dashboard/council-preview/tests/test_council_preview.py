@@ -62,9 +62,9 @@ EXCLUDED = (
 )
 
 
-def excluded_hits(text, skip=()):
+def excluded_hits(text):
     words = re.findall(r"[a-z0-9]+", text.lower())
-    want = {d: n for d, n in EXCLUDED if d not in skip}
+    want = {d: n for d, n in EXCLUDED}
     hits = []
     for n in sorted(set(want.values())):
         for i in range(len(words) - n + 1):
@@ -664,20 +664,24 @@ class Build(unittest.TestCase):
         self.assertEqual(re.findall(r"Table \d", desc), ["Table 1"])
 
 
-# The district pages' files (the coordinator's decision of 2026-11-26, on the owner's brief): in
-# these files only, the two one-word terms below are not checked here, because the owner's
-# ordinance section uses them. tests/test_districts.py allows them on the built district pages
-# only inside her approved copy. Every other term stays excluded in these files, and every term
-# stays excluded in every other file.
-DISTRICT_FILES = ("build_districts.py", "export_districts.py", "prose-districts.md", "README-districts.md",
-                  os.path.join("tests", "test_districts.py"), os.path.join("data", "districts.json"))
+# The district pages' files (the coordinator's decisions of 2026-11-26 and 2026-11-27, on the
+# owner's brief). Every excluded term is checked in them, as everywhere, after taking out only
+# the owner's approved copy for the ordinance section: in a source file, the exact lines on the
+# allow-list in tests/held_words.py; in a built district page, the exact approved fragments the
+# build lists (build_districts.points_fragments). Nothing else in them is exempt.
 DISTRICT_DIST = os.path.join("dist", "districts")
-DISTRICT_SKIP = ("7051dca8ac20aa91a4bb88d012c51caa72770847bbb54685998e4d12b786622e",
-                 "522e6198a268c62c01c9944cc2c06902d8308d65e6444eb8ad10bbe98dc362b6")
 
 
-def district_file(rel):
-    return rel in DISTRICT_FILES or rel.startswith(DISTRICT_DIST + os.sep)
+def district_text(rel, text):
+    import held_words  # noqa: E402  (tests/; imported here so the older tests load without it)
+    if rel in held_words.SOURCE_FILES:
+        return held_words.strip_allowed(rel, text)
+    if rel.startswith(DISTRICT_DIST + os.sep) and re.match(r"^\d+$", os.path.basename(os.path.dirname(rel))):
+        import build_districts as bd  # noqa: E402
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        for f in bd.points_fragments({k: b["text"] for k, b in blocks.items()}):
+            text = text.replace(f, " ", 1)
+    return text
 
 
 class Folder(unittest.TestCase):
@@ -687,21 +691,14 @@ class Folder(unittest.TestCase):
             for name in files:
                 rel = os.path.relpath(os.path.join(dirpath, name), FOLDER)
                 with open(os.path.join(dirpath, name), encoding="utf-8") as f:
-                    skip = DISTRICT_SKIP if district_file(rel) else ()
-                    self.assertEqual(excluded_hits(f.read(), skip), [], name)
+                    self.assertEqual(excluded_hits(district_text(rel, f.read())), [], name)
 
     def test_district_exemption_is_narrow(self):
-        self.assertEqual(len(DISTRICT_SKIP), 2)
-        self.assertEqual(len({d for d, n in EXCLUDED} - set(DISTRICT_SKIP)), len(EXCLUDED) - 2)
-        self.assertTrue(set(DISTRICT_SKIP) <= {d for d, n in EXCLUDED if n == 1})
-        self.assertFalse(district_file("build.py"))
-        self.assertFalse(district_file(os.path.join("tests", "test_council_preview.py")))
-        self.assertFalse(district_file(os.path.join("dist", "index.html")))
-        self.assertTrue(district_file(os.path.join("dist", "districts", "7", "index.html")))
         planted = "doc" + "ket " + "19" + "58"
-        self.assertEqual(len(excluded_hits(planted)), 2)  # still caught outside the district files
-        self.assertEqual(excluded_hits(planted, DISTRICT_SKIP), [])
-        self.assertTrue(excluded_hits(hashlib.sha256(b"x").hexdigest() + " " + "SIGNIFI" + "CANT", DISTRICT_SKIP))
+        self.assertEqual(len(excluded_hits(planted)), 2)
+        for rel in ("README-districts.md", "prose-districts.md", "build_districts.py",
+                    os.path.join("dist", "districts", "7", "index.html"), "build.py"):
+            self.assertEqual(len(excluded_hits(district_text(rel, "x\n%s\ny" % planted))), 2, rel)
 
     def test_excluded_term_check_works(self):
         self.assertTrue(excluded_hits(hashlib.sha256(b"x").hexdigest() + " " + "SIGNIFI" + "CANT"))
