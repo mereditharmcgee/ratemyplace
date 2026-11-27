@@ -68,8 +68,9 @@ BUILDING_TABLES = (
 WIDER_ONLY_BLOCKS = ("main-only-age", "label-wider-start", "toggle-main", "toggle-wider", "context-1", "context-2",
                      "main-only-complaints", "main-only-buildings")
 PRINTED_LIMITS = ("limit-1", "limit-2")
-# The owner's words of 2026-11-22: printed once at the foot of page 1, with the page link; never on screen.
-P1_FOOT = "Continued on page 2: wards, rental buildings and housing age."
+# The owner's words of 2026-11-27 (T13r; first line 2026-11-22): printed once at the foot of page 1,
+# with the page link; never on screen.
+P1_FOOT = "Continued on pages 2 and 3, including inspector citations and Docket #1958."
 # District pages only, print only: tighter space between the blocks of printed page 1, so the line above fits
 # with room to spare in every view (coordinator's closed fix, 2026-11-22). Spacing only: no font size, line
 # height or @page margin changes. Kept out of CSS so the picker and how-to pages stay byte for byte.
@@ -666,7 +667,8 @@ def points_fragments(prose_text):
     out = ['<h2 id="points">%s</h2>' % t("points-heading"),
            '<p class="why"><strong>%s</strong> %s</p>' % (t("points-intro-title"), t("points-intro-rest")),
            '<p class="note">%s</p>' % t("points-no-cases"),
-           '<p class="points-unseen">%s</p>' % t("points-unseen").replace("{count}", FEWER_THAN_5)]
+           '<p class="points-unseen">%s</p>' % t("points-unseen").replace("{count}", FEWER_THAN_5),
+           '<p class="print-only">%s</p>' % P1_FOOT]  # her page-1 foot line (T13r)
     for kind, pts, check in POINTS_ROWS:
         for cell in ('<th scope="row">%s</th>' % html.escape(kind, quote=False),
                      '<td>%s</td>' % html.escape(check, quote=False)):

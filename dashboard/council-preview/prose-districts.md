@@ -629,7 +629,7 @@ Housing age:
 - `Share` — T13f. Approved as is by her words of 2026-11-27 (T13q), as a heading of the before-1920 table.
 - `Total with a recorded year` — T13f
 - `Counts only buildings with a recorded build year` — the owner's words of 2026-11-22 (a caption to the housing-age table, no full stop)
-- `Continued on page 2: wards, rental buildings and housing age.` — the owner's words of 2026-11-22 (print only, once, at the foot of page 1 with the page link)
+- `Continued on pages 2 and 3, including inspector citations and Docket #1958.` — the owner's words of 2026-11-27 (print only, once, at the foot of page 1 with the page link)
 - `before 1900` — T13f (the coordinator's group names, 2026-11-22; the file's band "built <1900")
 - `1900 to 1919` — T13f (the coordinator's group names)
 - `1920 to 1939` — T13f (the coordinator's group names)

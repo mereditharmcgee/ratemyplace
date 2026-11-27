@@ -26,6 +26,8 @@ SOURCE_FILES = ("build_districts.py", "export_districts.py", "prose-districts.md
 
 ALLOW = {
     "build_districts.py": [
+        # P1_FOOT: her page-1 foot line, printed once (the owner's words of 2026-11-27, T13r)
+        'P1_FOOT = "Continued on pages 2 and 3, including inspector citations and {D} #{Y}."',
         # POINTS_ROWS: two points-table cells (brief, "Points table")
         '"Partly, through the city\'s housing {C} cases, which undercount"),',
         '("Emergency violation that reaches {C}", "3 per violation", "No, {C} records don\'t say which are emergencies"),',
@@ -44,10 +46,14 @@ ALLOW = {
         "- `Partly, through the city's housing {C} cases, which undercount` — brief (\"Points table\")",
         "- `Emergency violation that reaches {C}` — brief (\"Points table\")",
         "- `No, {C} records don't say which are emergencies` — brief (\"Points table\")",
+        # Labels: her page-1 foot line (T13r)
+        "- `Continued on pages 2 and 3, including inspector citations and {D} #{Y}.` — the owner's words of "
+        "2026-11-27 (print only, once, at the foot of page 1 with the page link)",
     ],
     os.path.join("tests", "test_districts.py"): [
         # the tests' exact copies of the approved blocks
         'POINTS_HEADING = "{D} #{Y}"',
+        'line = "Continued on pages 2 and 3, including inspector citations and {D} #{Y}."',
         '"How {D} #{Y} would work, using public data. The proposed ordinance gives owners points for certain problems, "',
         '"Partly, through the city\'s housing {C} cases, which undercount"),',
         '("Emergency violation that reaches {C}", "3 per violation", "No, {C} records don\'t say which are emergencies"),',

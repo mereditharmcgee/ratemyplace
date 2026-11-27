@@ -913,7 +913,7 @@ class Pages(unittest.TestCase):
         for text, source in labels.items():
             self.assertTrue(source.startswith(("older page", "run", "brief", "T13f", "the owner's words of 2026-11-22",
                                                "the owner's words of 2026-11-26", "her answer of 2026-11-27", "T13l",
-                                               "her words of 2026-11-27")), text)
+                                               "her words of 2026-11-27", "the owner's words of 2026-11-27")), text)
         d = committed()
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston"):
@@ -1025,7 +1025,7 @@ class Pages(unittest.TestCase):
             self.assertIn(keep, text_of(printed))
 
     def test_page_one_foot_line(self):
-        line = "Continued on page 2: wards, rental buildings and housing age."
+        line = "Continued on pages 2 and 3, including inspector citations and Docket #1958."
         self.assertEqual(bd.P1_FOOT, line)
         element = '<p class="print-only">%s</p>\n' % line
         # All eleven pages as built at 5dc0184, before the line. Taking the one element out must give them back
@@ -1472,7 +1472,7 @@ class Pages(unittest.TestCase):
 
     def test_held_terms_only_in_the_approved_copy(self):
         frags = fragments()
-        self.assertEqual(len(frags), 7)
+        self.assertEqual(len(frags), 8)  # T13r: her page-1 foot line is the eighth (was 7)
         for pages in (self.on, self.off):
             for rel, p in pages.items():
                 if rel[0].isdigit():
@@ -1494,6 +1494,10 @@ class Pages(unittest.TestCase):
             p.replace("Yes</td>", "Yes, %s</td>" % word["c"]),                           # inside a table cell
             p.replace('<p class="note">The counts', '<p class="note">The counts', 1).replace(frags[2], frags[2] * 2),
         ]
+        # T13r: her page-1 foot line, with one word changed, fails (on the page and in the source)
+        foot = '<p class="print-only">%s</p>' % bd.P1_FOOT
+        planted.append(p.replace(foot, foot.replace("inspector", "the")))
+        planted.append(p.replace(foot, foot.replace("including", "with")))
         for i, bad in enumerate(planted):
             self.assertNotEqual(bad, p, i)
             with self.assertRaises(ValueError, msg=i):
@@ -1529,6 +1533,12 @@ class Pages(unittest.TestCase):
         for rel, extra in planted:
             with self.assertRaises(ValueError, msg=(rel, extra)):
                 held_words.check_source(rel, texts[rel] + extra)
+        # T13r: a one-word change to her page-1 foot line in the source fails
+        for old, new in (("including", "with"), ("2 and 3", "2 to 3")):
+            with self.assertRaises(ValueError, msg=old):
+                held_words.check_source("build_districts.py", texts["build_districts.py"].replace(
+                    'and 3, including inspector', 'and 3, including inspector'.replace(old, new) if old != "2 and 3"
+                    else 'to 3, including inspector'))
         # an approved line repeated is one occurrence too many
         line = held_words.allowed("prose-districts.md")[0]
         with self.assertRaises(ValueError):
