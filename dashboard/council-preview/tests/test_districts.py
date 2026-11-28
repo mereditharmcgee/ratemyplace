@@ -567,7 +567,7 @@ class Committed(unittest.TestCase):
         self.assertIsNone(re.search(r'"lower_(?:95|99_8)": 0\.0[,\n]', text))
 
     def test_export_floors_lower_limits_only(self):
-        row = {"lo95": "-0.2915587297499488", "hi95": "4.1", "class95": "within",
+        row = {"lo95": "-987.6543210987", "hi95": "4.1", "class95": "within",
                "lo99.8": "1.25", "hi99.8": "6.5", "class99.8": "above"}
         self.assertEqual(ex._limits(row, "x"), {"lower_95": 0, "upper_95": 4.1, "class_95": "within",
                                                 "lower_99_8": 1.25, "upper_99_8": 6.5, "class_99_8": "above"})
@@ -1930,7 +1930,7 @@ class Pages(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bd.lower(bad)
         d = committed()
-        d["one_change"]["rows"][3]["districts"][0]["lower_95"] = -0.29
+        d["one_change"]["rows"][3]["districts"][0]["lower_95"] = -987.65  # made up: no run limit, at any precision
         with self.assertRaises(ValueError):
             bd.render_district(d, bd.read_prose(os.path.join(FOLDER, bd.PROSE)), 1)
 
