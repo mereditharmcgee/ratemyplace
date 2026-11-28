@@ -645,9 +645,22 @@ INTRO_FACTS = {"per_owner_any_owner_reaches_threshold": False,
                "per_building_some_owner_reaches_threshold_all_tickets": True,
                "per_building_some_owner_reaches_threshold_without_trash_and_snow": False}
 # The three words held back everywhere else on these pages; allowed only in the fragments that
-# points_fragments() lists (each must appear exactly once on a district page). Written in pieces
+# points_fragments() lists (each must appear exactly once on a district page; the how-to file:
+# how_fragments()). Written in pieces
 # so that this file holds the words only in the owner's approved copy (tests/held_words.py).
 HELD_TERMS_RE = re.compile("doc" + "ket|19" + "58|cou" + "rt", re.I)
+# "How to use this page": four steps since the owner cut the slider step (2026-11-27, T13s).
+HOW_STEPS = ("how-1", "how-2", "how-3", "how-4")
+
+
+def how_fragments(prose_text):
+    """The how-to step that names the ordinance section (the owner's approval of 2026-11-27): the one
+    fragment of the how-to text allowed a held-back word, on each district page and in the how-to file."""
+    return ["<li>%s</li>" % html.escape(prose_text["how-2"], quote=False)]
+
+
+def how_list(prose):
+    return '<ol class="how">%s</ol>' % "".join("<li>%s</li>" % prose(k) for k in HOW_STEPS)
 
 
 def owners(v):
@@ -669,6 +682,7 @@ def points_fragments(prose_text):
            '<p class="note">%s</p>' % t("points-no-cases"),
            '<p class="points-unseen">%s</p>' % t("points-unseen").replace("{count}", FEWER_THAN_5),
            '<p class="print-only">%s</p>' % P1_FOOT]  # her page-1 foot line (T13r)
+    out += how_fragments(prose_text)  # the how-to step naming the section (T13s)
     for kind, pts, check in POINTS_ROWS:
         for cell in ('<th scope="row">%s</th>' % html.escape(kind, quote=False),
                      '<td>%s</td>' % html.escape(check, quote=False)):
@@ -1082,8 +1096,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     # 5c. ordinance points (after housing age; the owner's section, her answers of 2026-11-26)
     a(points_section(data, n, prose))
     # 6. how to use this page
-    a('<div class="cols">\n<section class="how-sec" aria-labelledby="how"><h2 id="how">How to use this page</h2>\n<ol class="how">%s</ol>\n</section>\n'
-      % "".join("<li>%s</li>" % prose("how-%d" % i) for i in range(1, 6)))
+    a('<div class="cols">\n<section class="how-sec" aria-labelledby="how"><h2 id="how">How to use this page</h2>\n%s\n</section>\n'
+      % how_list(prose))
     # 7. methods and sources
     a('<section class="methods" aria-labelledby="methods"><h2 id="methods">Methods and sources</h2>\n')
     a('<dl><div><dt>Complaints</dt><dd>calendar 2025</dd></div><div><dt>Data snapshot</dt><dd>%s</dd></div>'
@@ -1140,12 +1154,13 @@ def render_how_to(blocks, labels=None):
     p = [head("How to use this page | RateMyPlace", None)]
     a = p.append
     a(site_header(prose, link))
-    a('<main id="main" class="wrap how-file">\n<h1>How to use this page</h1>\n<ol class="how">%s</ol>\n'
-      % "".join("<li>%s</li>" % prose("how-%d" % i) for i in range(1, 6)))
+    a('<main id="main" class="wrap how-file">\n<h1>How to use this page</h1>\n%s\n' % how_list(prose))
     a('<p>Page link: <span class="page-link">%s</span></p>\n</main>\n</body>\n</html>\n' % e(link))
-    if prose.used != {"preview-line"} | {"how-%d" % i for i in range(1, 6)}:
+    if prose.used != {"preview-line"} | set(HOW_STEPS):
         raise ValueError("the how-to file holds other text")
-    return checked("".join(p), prose, labels)
+    page = "".join(p)
+    check_held_terms(page, how_fragments({k: b["text"] for k, b in blocks.items()}))
+    return checked(page, prose, labels)
 
 
 def checked(page, prose, labels):

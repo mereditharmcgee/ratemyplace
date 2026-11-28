@@ -602,6 +602,18 @@ def strip_fragments(page):
     return page
 
 
+def how_fragments():
+    blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+    return bd.how_fragments({k: b["text"] for k, b in blocks.items()})
+
+
+def strip_how(page):
+    """The how-to file without her step 2 (T13s), the one fragment there allowed a held-back word."""
+    for f in how_fragments():
+        page = page.replace(f, " ", 1)
+    return page
+
+
 AGE_1920_NOTE = ("Across Boston, 4,280 rental buildings are recorded as built in exactly 1920. "
                  "They are not counted as built before 1920.")
 AGE_CMP_CAPTION = "All nine council districts and Boston, counting only rental buildings with a recorded build year."
@@ -670,6 +682,38 @@ BRIEF_HEADLINE_D7 = ("In 2025, District 7 had 32.7 living-conditions complaints 
                      "districts differ a lot from one another, and District 7's gap falls within that usual spread.")
 LABEL_LINE = "Showing the main count. Based on public city data as of November 17, 2026. All figures are estimates."
 MAIN_ONLY = "This part is shown for the main count only."
+# "How to use this page", as the owner approved it on 2026-11-27 (T13s): four steps, the slider step cut.
+HOW_2 = "The headline gives the main result. Scroll down for complaints, rental buildings, housing age, inspector citations, and Docket #1958."
+HOW_TEXT = [
+    "Choose your district from the menu at the top. You can also pick a ward inside it.",
+    HOW_2,
+    "The switch under the headline changes between the main count and the wider count. "
+    "The headline and the complaints figures update. The other numbers stay the same.",
+    "To print or save a PDF, click Print or press Ctrl+P. You'll get a clean summary of whatever you're looking at, "
+    "with the district, the count, and the data date on it."]
+# The cut steps, in pieces (T13s): the old steps 2 and 3 and the slider step reach no page and no source.
+HOW_CUT = ["Scroll down for complaints, housing age, inspector citations, lang" + "uage, and the ordinance.",
+           "Every number on the page " + "updates.",
+           "In the ordinance section, the sli" + "der shows what would happen"]
+# The five steps as built up to aea7fdf, for the tests that prove earlier pages unchanged byte for byte.
+HOW_OLD = [HOW_TEXT[0],
+           "The headline gives the main result. " + HOW_CUT[0],
+           "The switch under the headline changes between the main count and the wider count. " + HOW_CUT[1],
+           HOW_CUT[2] + " if owners had points that public data can't see.",
+           HOW_TEXT[3]]
+
+
+def how_list_html(steps):
+    return '<ol class="how">%s</ol>' % "".join("<li>%s</li>" % _html.escape(s, quote=False) for s in steps)
+
+
+def old_how(page):
+    """The page with her four steps (T13s) put back to the five built before, so earlier hashes still hold.
+    The four must be there exactly once."""
+    new = how_list_html(HOW_TEXT)
+    if page.count(new) != 1:
+        raise AssertionError("her four how-to steps are not on the page exactly once")
+    return page.replace(new, how_list_html(HOW_OLD))
 CONTEXT_START = "To compare districts fairly, we need to know"
 
 
@@ -819,6 +863,8 @@ class Pages(unittest.TestCase):
                 # The owner's approved fragments may hold the held-back words; nothing else may.
                 if rel[0].isdigit():
                     p = strip_fragments(p)
+                elif rel == "how-to-use.html":
+                    p = strip_how(p)
                 low = text_of(p).lower()
                 # Spelled in pieces so that this file never holds the words (see test_council_preview).
                 for w in BANNED:
@@ -1036,6 +1082,8 @@ class Pages(unittest.TestCase):
             h = hashlib.sha256()
             for rel in sorted(pages):
                 p = pages[rel]
+                if rel != "index.html":
+                    p = old_how(p)  # her four how-to steps (T13s) are checked on their own
                 if rel[0].isdigit():
                     p = strip_points(p)  # the ordinance section (2026-11-26) is checked on its own
                     self.assertEqual(p.count(line), 1, rel)
@@ -1472,14 +1520,18 @@ class Pages(unittest.TestCase):
 
     def test_held_terms_only_in_the_approved_copy(self):
         frags = fragments()
-        self.assertEqual(len(frags), 8)  # T13r: her page-1 foot line is the eighth (was 7)
+        self.assertEqual(len(frags), 9)  # T13r: her page-1 foot line is the eighth; T13s: her how-to step 2 the ninth
+        self.assertEqual(how_fragments(), ["<li>%s</li>" % _html.escape(HOW_2, quote=False)])
+        self.assertIn(how_fragments()[0], frags)
         for pages in (self.on, self.off):
             for rel, p in pages.items():
                 if rel[0].isdigit():
                     for f in frags:
                         self.assertEqual(p.count(f), 1, (rel, f))
                     bd.check_held_terms(p, frags)  # passes as built
-                rest = strip_fragments(p) if rel[0].isdigit() else p
+                if rel == "how-to-use.html":
+                    bd.check_held_terms(p, how_fragments())  # passes as built
+                rest = strip_fragments(p) if rel[0].isdigit() else strip_how(p) if rel == "how-to-use.html" else p
                 rest = re.sub(r"[0-9a-f]{40,64}|'sha256-[A-Za-z0-9+/=]+'", " ", rest)
                 self.assertIsNone(bd.HELD_TERMS_RE.search(rest), rel)
         p = self.on["7/index.html"]
@@ -1498,10 +1550,24 @@ class Pages(unittest.TestCase):
         foot = '<p class="print-only">%s</p>' % bd.P1_FOOT
         planted.append(p.replace(foot, foot.replace("inspector", "the")))
         planted.append(p.replace(foot, foot.replace("including", "with")))
+        # T13s: her how-to step 2, with one word changed, fails on a district page and in the how-to file
+        step = how_fragments()[0]
+        one_word = [step.replace("inspector", "the"), step.replace("rental", "all"), step.replace("main", "first"),
+                    step.replace("and ", "", 1)]
+        for changed in one_word:
+            self.assertNotEqual(changed, step)
+            planted.append(p.replace(step, changed))
+        planted.append(p.replace(step, step * 2))  # repeated
         for i, bad in enumerate(planted):
             self.assertNotEqual(bad, p, i)
             with self.assertRaises(ValueError, msg=i):
                 bd.check_held_terms(bad, frags)
+        how = self.on["how-to-use.html"]
+        for i, bad in enumerate([how.replace(step, c) for c in one_word] + [how.replace(step, step * 2),
+                                 how.replace("</main>", "<p>%s</p></main>" % word["d"])]):
+            self.assertNotEqual(bad, how, i)
+            with self.assertRaises(ValueError, msg=("how-to", i)):
+                bd.check_held_terms(bad, how_fragments())
         # each other banned word still fails on a district page, in the section as elsewhere
         for w in BANNED:
             bad = p.replace('<p class="points-cap">', '<p class="points-cap">%s ' % w)
@@ -1534,6 +1600,13 @@ class Pages(unittest.TestCase):
             with self.assertRaises(ValueError, msg=(rel, extra)):
                 held_words.check_source(rel, texts[rel] + extra)
         # T13r: a one-word change to her page-1 foot line in the source fails
+        # T13s: a one-word change to her how-to step 2 in the source fails
+        step = "Scroll down for complaints, rental buildings, housing age, inspector citations, and"
+        self.assertEqual(texts["prose-districts.md"].count(step), 1)
+        for changed in ("Scroll down for complaints, rental buildings, housing age, the citations, and",
+                        "Scroll down to complaints, rental buildings, housing age, inspector citations, and"):
+            with self.assertRaises(ValueError, msg=changed):
+                held_words.check_source("prose-districts.md", texts["prose-districts.md"].replace(step, changed))
         for old, new in (("including", "with"), ("2 and 3", "2 to 3")):
             with self.assertRaises(ValueError, msg=old):
                 held_words.check_source("build_districts.py", texts["build_districts.py"].replace(
@@ -1556,7 +1629,8 @@ class Pages(unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             page = f.read()
         district = re.match(r"^\d+$", os.path.basename(os.path.dirname(path))) is not None
-        bd.check_held_terms(page, fragments() if district else [])
+        how_to = os.path.basename(path) == "how-to-use.html"
+        bd.check_held_terms(page, fragments() if district else how_fragments() if how_to else [])
 
     def test_held_words_in_the_built_files_on_disk(self):
         """The pages under dist/districts as they are on disk, so a hand edit after the build fails."""
@@ -1583,11 +1657,20 @@ class Pages(unittest.TestCase):
                     f.write(edit(page))
                 with self.assertRaises(ValueError):
                     self.check_built_file(path)
+            with open(os.path.join(root, "how-to-use.html"), encoding="utf-8") as f:
+                how = f.read()
+            step = how_fragments()[0]
             path = os.path.join(tmp, "how-to-use.html")
+            for bad in ("<p>%s</p>" % c, how.replace("</main>", "<p>%s</p></main>" % c),
+                        how.replace(step, step.replace("inspector", "the"))):
+                self.assertNotEqual(bad, how)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(bad)
+                with self.assertRaises(ValueError):
+                    self.check_built_file(path)
             with open(path, "w", encoding="utf-8") as f:
-                f.write("<p>%s</p>" % c)
-            with self.assertRaises(ValueError):
-                self.check_built_file(path)
+                f.write(how)
+            self.check_built_file(path)  # the page as built passes
 
     def test_held_words_in_freshly_built_pages(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1626,9 +1709,100 @@ class Pages(unittest.TestCase):
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         self.assertIn("<h1>How to use this page</h1>", p)
         items = re.findall(r"<li>(.*?)</li>", p)
-        self.assertEqual([_html.unescape(x) for x in items], [blocks["how-%d" % i]["text"] for i in range(1, 6)])
+        self.assertEqual([_html.unescape(x) for x in items], [blocks["how-%d" % i]["text"] for i in range(1, 5)])
+        self.assertEqual([_html.unescape(x) for x in items], HOW_TEXT)
         self.assertIn("ratemyplace.org/districts", p)
         self.assertEqual(self.on["how-to-use.html"], self.off["how-to-use.html"])
+
+    def test_how_to_steps(self):
+        """T13s: her four steps, word for word and in order, on the nine pages and in the how-to file."""
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        self.assertEqual(bd.HOW_STEPS, ("how-1", "how-2", "how-3", "how-4"))
+        self.assertEqual([blocks[k]["text"] for k in bd.HOW_STEPS], HOW_TEXT)
+        self.assertNotIn("how-5", blocks)
+        self.assertEqual([blocks[k]["kind"] for k in bd.HOW_STEPS], ["approved", "owner", "owner", "approved"])
+        for k in ("how-2", "how-3"):
+            self.assertTrue(blocks[k]["source"].startswith(
+                "the coordinator's wording, approved by the owner on 2026-11-27, in place of the brief's"), k)
+        self.assertTrue(blocks["how-4"]["source"].startswith('the brief, "How to use this page", item 5; shown as step 4'))
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                if rel == "index.html":
+                    self.assertNotIn('class="how"', p)
+                    continue
+                how = re.findall(r'<ol class="how">(.*?)</ol>', p)
+                self.assertEqual(len(how), 1, rel)
+                items = [_html.unescape(x) for x in re.findall(r"<li>(.*?)</li>", how[0])]
+                self.assertEqual(items, HOW_TEXT, rel)
+                text = " ".join(items).lower()
+                for w in ("slider", "language"):
+                    self.assertNotIn(w, text, (rel, w))
+                for old in HOW_CUT:
+                    self.assertNotIn(old, _html.unescape(p), rel)
+        self.assertEqual(len([r for r in self.on if r[0].isdigit()]), 9)
+        # no source that reaches a page holds a cut step
+        for name in (bd.PROSE, "build_districts.py", bd.DATA):
+            with open(os.path.join(FOLDER, name), encoding="utf-8") as f:
+                src = f.read()
+            for old in HOW_CUT:
+                self.assertNotIn(old, src, name)
+
+    def test_how_to_step_two_names_the_headings_in_order(self):
+        """T13s: the five parts step 2 names are h2 headings on every district page, in that order."""
+        parts = ["Complaints", "Rental buildings", "Housing age", "Inspector citations", "Doc" + "ket #" + "19" + "58"]
+        self.assertIn("complaints, rental buildings, housing age, inspector citations, and %s." % parts[4], HOW_2)
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                if rel[0].isdigit():
+                    heads = [_html.unescape(re.sub(r"<[^>]+>", "", h)) for h in re.findall(r"<h2[^>]*>(.*?)</h2>", p)]
+                    named = [h for h in heads if h in parts]
+                    self.assertEqual(named, parts, rel)
+
+    def test_how_to_step_three_holds(self):
+        """T13s: between the views, only numbers in the headline, the label line and the complaints
+        section (wards table included) change. Each district page holds both views (data-view); the
+        script shows one. Everything from the rental buildings section on has the same numbers in both."""
+        elem = re.compile(r'<(span|p)((?: class="[^"]*")?) data-view="(main|wider)"( hidden)?>(.*?)</\1>', re.S)
+
+        def view(page, v):
+            def keep(m):
+                self.assertNotIn("<" + m.group(1), m.group(5))  # no nesting, so the pattern is exact
+                return m.group(5) if m.group(3) == v else ""
+            return elem.sub(keep, page)
+
+        def numbers(t):
+            return re.findall(r"\d[\d,.]*", text_of(t))
+
+        seen = 0
+        for rel, p in self.on.items():
+            if not rel[0].isdigit():
+                continue
+            seen += 1
+            self.assertEqual(len(re.findall(r'<section class="complaints-sec"', p)), 1, rel)
+            self.assertEqual(len(re.findall(r'<section class="buildings-sec"', p)), 1, rel)
+            both = view(view(p, "main"), "wider")
+            self.assertNotIn("data-view", both[both.index("<main"):both.index("</main>")], rel)
+            parts = {}
+            for v in ("main", "wider"):
+                q = view(p, v)
+                q = q[q.index("<main"):]
+                c, b = q.index('<section class="complaints-sec"'), q.index('<section class="buildings-sec"')
+                self.assertLess(c, b, rel)
+                parts[v] = {"top": q[:c], "complaints": q[c:b], "rest": q[b:]}
+            # the headline, the label line and the complaints figures change ...
+            self.assertNotEqual(numbers(parts["main"]["top"]), numbers(parts["wider"]["top"]), rel)
+            self.assertNotEqual(numbers(parts["main"]["complaints"]), numbers(parts["wider"]["complaints"]), rel)
+            # ... and no other number does
+            self.assertTrue(numbers(parts["main"]["rest"]), rel)
+            self.assertEqual(numbers(parts["main"]["rest"]), numbers(parts["wider"]["rest"]), rel)
+            # in the top, only the headline and the label line carry view-specific text
+            for m in elem.finditer(p[p.index("<main"):p.index('<section class="complaints-sec"')]):
+                if re.search(r"\d", m.group(5)):
+                    before = p[:p.index(m.group(0))]
+                    tag = before[max(before.rfind('<p class="headline'), before.rfind('<p class="label-line'),
+                                     before.rfind("<h1")):]
+                    self.assertTrue(tag.startswith(('<p class="headline', '<p class="label-line')), (rel, m.group(0)[:80]))
+        self.assertEqual(seen, 9)
 
     def test_row_names(self):
         names = [r["name"] for r in committed()["one_change"]["rows"]]

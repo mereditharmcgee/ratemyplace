@@ -681,6 +681,11 @@ def district_text(rel, text):
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for f in bd.points_fragments({k: b["text"] for k, b in blocks.items()}):
             text = text.replace(f, " ", 1)
+    if rel == os.path.join(DISTRICT_DIST, "how-to-use.html"):  # her how-to step 2 (T13s)
+        import build_districts as bd  # noqa: E402
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        for f in bd.how_fragments({k: b["text"] for k, b in blocks.items()}):
+            text = text.replace(f, " ", 1)
     return text
 
 
@@ -697,8 +702,18 @@ class Folder(unittest.TestCase):
         planted = "doc" + "ket " + "19" + "58"
         self.assertEqual(len(excluded_hits(planted)), 2)
         for rel in ("README-districts.md", "prose-districts.md", "build_districts.py",
-                    os.path.join("dist", "districts", "7", "index.html"), "build.py"):
+                    os.path.join("dist", "districts", "7", "index.html"), "build.py",
+                    os.path.join("dist", "districts", "how-to-use.html")):
             self.assertEqual(len(excluded_hits(district_text(rel, "x\n%s\ny" % planted))), 2, rel)
+        # T13s: the how-to file is let off only her exact step 2; a one-word change is caught
+        rel = os.path.join(DISTRICT_DIST, "how-to-use.html")
+        with open(os.path.join(FOLDER, rel), encoding="utf-8") as f:
+            how = f.read()
+        self.assertEqual(excluded_hits(district_text(rel, how)), [])
+        self.assertTrue(excluded_hits(how))
+        changed = how.replace("inspector citations, and", "the citations, and")
+        self.assertNotEqual(changed, how)
+        self.assertTrue(excluded_hits(district_text(rel, changed)))
 
     def test_excluded_term_check_works(self):
         self.assertTrue(excluded_hits(hashlib.sha256(b"x").hexdigest() + " " + "SIGNIFI" + "CANT"))

@@ -4,7 +4,8 @@
 In the district source files, a held-back word may occur only on a line listed here, and every
 line listed here must occur, once each per entry. Every listed line is the owner's approved copy
 for the ordinance section: its heading, its intro, its three points-table cells, the line under
-the table and her last paragraph, or a test's exact copy of one of them. No other line
+the table and her last paragraph, her page-1 foot line, the how-to step that names the section
+(approved 2026-11-27, T13s), or a test's exact copy of one of them. No other line
 qualifies: a code line that needs a word builds it from pieces (HELD_TERMS_RE in
 build_districts.py) and the tests plant words in pieces.
 
@@ -49,11 +50,15 @@ ALLOW = {
         # Labels: her page-1 foot line (T13r)
         "- `Continued on pages 2 and 3, including inspector citations and {D} #{Y}.` — the owner's words of "
         "2026-11-27 (print only, once, at the foot of page 1 with the page link)",
+        # block how-2: the how-to step naming the section (approved by the owner 2026-11-27, T13s)
+        "> The headline gives the main result. Scroll down for complaints, rental buildings, housing age, "
+        "inspector citations, and {D} #{Y}.",
     ],
     os.path.join("tests", "test_districts.py"): [
         # the tests' exact copies of the approved blocks
         'POINTS_HEADING = "{D} #{Y}"',
         'line = "Continued on pages 2 and 3, including inspector citations and {D} #{Y}."',
+        'HOW_2 = "The headline gives the main result. Scroll down for complaints, rental buildings, housing age, inspector citations, and {D} #{Y}."',
         '"How {D} #{Y} would work, using public data. The proposed ordinance gives owners points for certain problems, "',
         '"Partly, through the city\'s housing {C} cases, which undercount"),',
         '("Emergency violation that reaches {C}", "3 per violation", "No, {C} records don\'t say which are emergencies"),',

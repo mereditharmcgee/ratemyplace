@@ -377,25 +377,19 @@ Kind: approved
 > Choose your district from the menu at the top. You can also pick a ward inside it.
 
 ### how-2
-Source: the brief, "How to use this page", item 2.
-Kind: approved
+Source: the coordinator's wording, approved by the owner on 2026-11-27, in place of the brief's "How to use this page", item 2.
+Kind: owner
 
-> The headline gives the main result. Scroll down for complaints, housing age, inspector citations, language, and the ordinance.
+> The headline gives the main result. Scroll down for complaints, rental buildings, housing age, inspector citations, and Docket #1958.
 
 ### how-3
-Source: the brief, "How to use this page", item 3.
-Kind: approved
+Source: the coordinator's wording, approved by the owner on 2026-11-27, in place of the brief's "How to use this page", item 3.
+Kind: owner
 
-> The switch under the headline changes between the main count and the wider count. Every number on the page updates.
+> The switch under the headline changes between the main count and the wider count. The headline and the complaints figures update. The other numbers stay the same.
 
 ### how-4
-Source: the brief, "How to use this page", item 4.
-Kind: approved
-
-> In the ordinance section, the slider shows what would happen if owners had points that public data can't see.
-
-### how-5
-Source: the brief, "How to use this page", item 5.
+Source: the brief, "How to use this page", item 5; shown as step 4 since the owner cut the brief's item 4 on 2026-11-27.
 Kind: approved
 
 > To print or save a PDF, click Print or press Ctrl+P. You'll get a clean summary of whatever you're looking at, with the district, the count, and the data date on it.
