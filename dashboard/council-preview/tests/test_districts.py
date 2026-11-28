@@ -747,6 +747,9 @@ POINTS_UNDER = ["Owners make the list at 6 points if they own 1 to 50 units, 10 
                 "for 501 or more.",
                 "The counts in this section do not include points from housing court cases."]
 POINTS_CAPTION = "An owner with buildings that earn points in more than one district is counted in each of them."
+# T13w: her sentence of 2026-11-28, shown after the caption in the same line
+POINTS_FINES = "Fines are added up across all of an owner's buildings in Boston."
+POINTS_CAPTION_LINE = POINTS_CAPTION + " " + POINTS_FINES
 POINTS_UNSEEN = (
     "What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, "
     "and unregistered rental units. Across Boston, fewer than 5 owners are within two points of the threshold, so a "
@@ -1506,7 +1509,7 @@ class Pages(unittest.TestCase):
                                              % (POINTS_HEADING, POINTS_LABEL)))
                 lead = POINTS_INTRO[:POINTS_INTRO.index(" using public data.") + len(" using public data.")]
                 self.assertIn('<p class="why"><strong>%s</strong> ' % lead, s)
-                for text in [POINTS_LABEL, POINTS_INTRO, POINTS_CAPTION, POINTS_UNSEEN] + POINTS_UNDER:
+                for text in [POINTS_LABEL, POINTS_INTRO, POINTS_CAPTION_LINE, POINTS_UNSEEN] + POINTS_UNDER:
                     self.assertEqual(flat.count(text), 1, text)
                 self.assertIn("<h3 id=\"points-src\">Where the points come from</h3>", s)
                 self.assertNotIn("This part is shown for the main count only.", s)
@@ -1533,8 +1536,38 @@ class Pages(unittest.TestCase):
             for n, c in POINTS_COUNTS.items():
                 s = self.section(pages["%d/index.html" % n])
                 self.assertIn('<p class="points-district">In District %d, %d owners have at least one point.</p>\n'
-                              '<p class="points-cap">%s</p>' % (n, c, POINTS_CAPTION), s)
+                              '<p class="points-cap">%s</p>' % (n, c, POINTS_CAPTION_LINE), s)
                 self.assertEqual(len(re.findall(r"owners have at least one point", s)), 1)
+
+    def test_points_district_caption_line(self):
+        """T13w: the caption under the district sentence is the two sentences, exactly, as one line
+        (one paragraph) on every district page and view; dropping or rewording her sentence fails.
+        The Boston-wide caption is unchanged."""
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        self.assertEqual(blocks["points-district-caption"]["text"], POINTS_CAPTION)
+        self.assertEqual(blocks["points-district-fines"]["text"], POINTS_FINES)
+        self.assertEqual(blocks["points-district-fines"]["kind"], "owner")
+        self.assertTrue(blocks["points-district-fines"]["source"].startswith("the owner's words of 2026-11-28 (T13w)"))
+        line = '<p class="points-cap">%s</p>\n' % _html.escape(POINTS_CAPTION_LINE, quote=False)
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                if not rel[0].isdigit():
+                    self.assertNotIn(POINTS_FINES, p, rel)
+                    continue
+                self.assertEqual(p.count(line), 1, rel)
+                self.assertEqual(p.count(POINTS_FINES), 1, rel)
+                caps = re.findall(r'<p class="points-cap">(.*?)</p>', self.section(p))
+                self.assertIn(_html.escape(POINTS_CAPTION_LINE, quote=False), caps, rel)
+                self.assertIn('<caption id="points-sources-cap">Boston as a whole: how many owners have points from each '
+                              'source. Fines are added up per owner.</caption>', p, rel)
+        # the build refuses the page if her sentence is dropped or reworded in the prose list
+        for bad in ("", "Fines are added up across all of an owner's buildings."):
+            b2 = dict(blocks, **{"points-district-fines": dict(blocks["points-district-fines"], text=bad)})
+            if not bad:
+                b2.pop("points-district-fines")
+            with self.assertRaises((KeyError, ValueError, AssertionError)):
+                page = bd.render_district(committed(), b2, 7)
+                self.assertEqual(page.count(line), 1)
 
     def test_points_sources_table_and_switch(self):
         s = self.section(self.on["7/index.html"])

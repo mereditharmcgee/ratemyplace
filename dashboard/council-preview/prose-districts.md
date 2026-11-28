@@ -356,6 +356,12 @@ Kind: coordinator
 
 > An owner with buildings that earn points in more than one district is counted in each of them.
 
+### points-district-fines
+Source: the owner's words of 2026-11-28 (T13w). Shown straight after points-district-caption, in the same caption line under the district sentence (one paragraph, the two sentences separated by a space).
+Kind: owner
+
+> Fines are added up across all of an owner's buildings in Boston.
+
 ### points-sources-caption
 Source: Own, a builder caption (2026-11-26): says Boston as a whole, owners with points from each source, and that fines are added up per owner.
 Kind: own

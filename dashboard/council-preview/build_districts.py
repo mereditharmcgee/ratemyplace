@@ -738,7 +738,8 @@ def points_section(data, n, prose):
     out.append('<p class="note">%s</p>\n' % prose("points-no-cases"))
     count = owners(pts["owners_with_at_least_one_point"]["district_%d" % n])
     out.append('<p class="points-district">%s</p>\n' % prose("points-district", district=name, count=count))
-    out.append('<p class="points-cap">%s</p>\n' % prose("points-district-caption"))
+    # the caption under the district sentence: the coordinator's sentence, then hers (T13w), one line
+    out.append('<p class="points-cap">%s %s</p>\n' % (prose("points-district-caption"), prose("points-district-fines")))
     out.append('<h3 id="points-src">Where the points come from</h3>\n')
     out.append('<div class="switch-row" id="pts-switch-row" hidden><span id="pts-lab-a">All tickets</span>'
                '<button type="button" class="switch" id="pts-switch" role="switch" aria-checked="false" '
