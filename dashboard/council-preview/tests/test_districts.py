@@ -488,6 +488,11 @@ def committed():
 
 
 # T13t: the owner's words of 2026-11-28, exact.
+# T13u: the ISD source line on the district pages, her words of 2026-11-28 ("Yes, drop it"); the older
+# preview keeps her line of 2026-11-20 (prose-sources.md block source-9).
+SOURCE_9 = "Rental unit figures, and the list of emergencies, stated by ISD at the City Council hearing on November 16, 2026"
+SOURCE_9_OLD = ("Rental unit and inspection figures, and the list of emergencies, stated by ISD at the City Council "
+                "hearing on November 16, 2026")
 FLOOR_NOTE = "A lower limit below zero is shown as 0, since a rate can't go below zero. No district's result changes."
 LOWER_KEYS = ("lower_95", "lower_99_8")
 
@@ -1161,6 +1166,9 @@ class Pages(unittest.TestCase):
                     p = old_how(p)  # her four how-to steps (T13s) are checked on their own
                 if rel[0].isdigit():
                     p = mask_floor_page(p)  # lower limits shown as 0 and her note (T13t), checked on their own
+                    # her shortened ISD source line (T13u) is checked on its own; put the earlier one back
+                    self.assertEqual(p.count("<li>%s</li>" % SOURCE_9), 1, rel)
+                    p = p.replace("<li>%s</li>" % SOURCE_9, "<li>%s</li>" % SOURCE_9_OLD)
                 if rel[0].isdigit():
                     p = strip_points(p)  # the ordinance section (2026-11-26) is checked on its own
                     self.assertEqual(p.count(line), 1, rel)
@@ -2004,6 +2012,30 @@ class Pages(unittest.TestCase):
                         self.assertGreaterEqual(e["rate"], 0)
                         self.assertEqual(e[cl], "above" if e["rate"] > e[hi] else "within", (spec, e["district"]))
         self.assertEqual(n, 228)
+
+    def test_isd_source_line(self):
+        """T13u: the ISD line in Data sources reads her words of 2026-11-28 on every district page, on
+        screen and in print, and the earlier line is gone from them; the older preview keeps it."""
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        self.assertEqual(blocks["source-9"]["text"], SOURCE_9)
+        self.assertEqual(blocks["source-9"]["kind"], "owner")
+        self.assertTrue(blocks["source-9"]["source"].startswith("the owner's words of 2026-11-28 (T13u)"))
+        self.assertIn("Block source-8", blocks["source-9"]["source"])
+        self.assertEqual(bd.SOURCES[-1], "source-9")
+        self.assertNotIn("source-8", bd.SOURCES)
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                self.assertNotIn("and inspection figures", p, rel)
+                if not rel[0].isdigit():
+                    self.assertNotIn(SOURCE_9, p, rel)
+                    continue
+                sources = re.search(r'<ol aria-labelledby="data-sources">(.*?)</ol>', p).group(1)
+                self.assertEqual(re.findall(r"<li>(.*?)</li>", sources)[-1], SOURCE_9, rel)
+                self.assertEqual(p.count(SOURCE_9), 1, rel)
+                self.assertNotIn(SOURCE_9_OLD, p, rel)
+        # the older preview's own block is unchanged
+        with open(os.path.join(FOLDER, "prose-sources.md"), encoding="utf-8") as f:
+            self.assertIn("> %s\n" % SOURCE_9_OLD, f.read())
 
     def test_row_names(self):
         names = [r["name"] for r in committed()["one_change"]["rows"]]

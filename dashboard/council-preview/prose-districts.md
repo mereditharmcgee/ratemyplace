@@ -493,10 +493,10 @@ Kind: copied
 > Ward boundaries (Analyze Boston)
 
 ### source-9
-Source: copied, prose-sources.md block source-9 (the owner's wording, 2026-11-20). Block source-8 (the third geography's boundary layer) is left out: these pages show no figure from it.
-Kind: copied
+Source: the owner's words of 2026-11-28 (T13u): her approval ("Yes, drop it") of the coordinator's shortened wording of prose-sources.md block source-9 (the owner's wording, 2026-11-20), without "and inspection", since no ISD inspection figure is shown on these pages. District pages only: the older preview keeps her line of 2026-11-20. Block source-8 (the third geography's boundary layer) is left out: these pages show no figure from it.
+Kind: owner
 
-> Rental unit and inspection figures, and the list of emergencies, stated by ISD at the City Council hearing on November 16, 2026
+> Rental unit figures, and the list of emergencies, stated by ISD at the City Council hearing on November 16, 2026
 
 ## Header
 
