@@ -28,6 +28,11 @@ OUT_DIR = os.path.join("dist", "districts")
 WIDER_COUNT_ENABLED = True
 # The owner's note under the housing-age chart (on since her answer of 2026-11-22).
 AGE_NOTE_ENABLED = True
+# Her note on lower limits shown as 0 (the owner's words of 2026-11-28): on screen once, in Methods
+# and sources straight after the paragraph on Boston's limits (class no-print, so printed page 1 gains
+# nothing); in print once, as the last line of page 3 (her words of 2026-11-28: "end of page 3, print
+# only"), a print-only copy at the end of the last printed section. False leaves it out of print.
+FLOOR_NOTE_PRINTS = True
 
 SITE = "ratemyplace.org"
 DISTRICTS = tuple(range(1, 10))
@@ -201,8 +206,16 @@ def n2(x):
     return "{:.2f}".format(float(x))
 
 
+def lower(lo):
+    """A lower limit: the export writes one below zero as 0 (the owner's words of 2026-11-28), shown
+    as the bare 0. The build refuses one below zero."""
+    if lo < 0:
+        raise ValueError("a lower limit below zero: the export shows it as 0")
+    return "0" if lo == 0 else n2(lo)
+
+
 def limits(lo, hi):
-    return "%s to %s" % (n2(lo), n2(hi))
+    return "%s to %s" % (lower(lo), n2(hi))
 
 
 def long_date(iso):
@@ -1094,7 +1107,12 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     # 5b2. inspector citations (after housing age and its comparison; T13o)
     a(citations_section(data, n, prose, view))
     # 5c. ordinance points (after housing age; the owner's section, her answers of 2026-11-26)
-    a(points_section(data, n, prose))
+    pts = points_section(data, n, prose)
+    if FLOOR_NOTE_PRINTS:  # her note, print only, the last line of page 3 (inside the last printed section)
+        if not pts.endswith("</section>\n"):
+            raise ValueError("the ordinance section must end the printout")
+        pts = pts[:-len("</section>\n")] + '<p class="print-only">%s</p>\n</section>\n' % prose("floor-note")
+    a(pts)
     # 6. how to use this page
     a('<div class="cols">\n<section class="how-sec" aria-labelledby="how"><h2 id="how">How to use this page</h2>\n%s\n</section>\n'
       % how_list(prose))
@@ -1103,6 +1121,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     a('<dl><div><dt>Complaints</dt><dd>calendar 2025</dd></div><div><dt>Data snapshot</dt><dd>%s</dd></div>'
       '<div><dt>Analysis run</dt><dd>%s</dd></div></dl>\n' % (e(pv["snapshot_date"]), e(pv["run_date"])))
     a('<p class="no-print">%s</p>\n' % prose("method-result"))
+    a('<p class="no-print">%s</p>\n' % prose("floor-note"))  # her note on screen (T13t)
     a('<p class="no-print">%s</p>\n' % prose("method-lots"))
     a('<p class="no-print">%s %s</p>\n' % (prose("method-wards"), prose("method-split")))
     # Printed: only the first two limits (the coordinator's print rule, 2026-11-22).

@@ -402,6 +402,12 @@ Kind: copied
 
 > In the baseline (calendar 2025, living-conditions complaints per 1,000 rental units), all nine districts are "within" Boston's limits, the range a district's rate can reach from chance and the normal spread between districts, at both the 99.8% (strict) and 95% (looser) levels. Boston's rate is 26.16 (3,290 complaints over 125,776 units).
 
+### floor-note
+Source: the owner's words of 2026-11-28 (T13t). One block shown in two places on each district page: on screen once, in Methods and sources straight after the paragraph on Boston's limits (not printed); in print once, as the last line of page 3 (print only; her words of 2026-11-28, "end of page 3, print only").
+Kind: owner
+
+> A lower limit below zero is shown as 0, since a rate can't go below zero. No district's result changes.
+
 ### method-lots
 Source: copied, prose-sources.md block caution-1 (RS, section "Cautions", bullet 1).
 Kind: copied

@@ -40,6 +40,12 @@ Nothing else in any of the four folders is opened.
   `hidden: true`; a ward or piece keeps only its complaints and rental units. No rate, limit or
   class of such a row is written. The export refuses a suppression flag that disagrees with the
   count, and a hidden row that carries a class.
+- **Lower limits below zero** are written as `0` (the owner's words of 2026-11-28: "A lower limit
+  below zero is shown as 0, since a rate can't go below zero. No district's result changes.") and
+  shown as the bare `0`; the build refuses a lower limit below zero. Upper limits, rates and classes
+  are the run's, unchanged; no class is worked out again. The raw limits are kept in a private log
+  outside the repo. Her note is on screen in Methods and sources, after the paragraph on Boston's
+  limits, and in print only as the last line of page 3 (`FLOOR_NOTE_PRINTS` in `build_districts.py`).
 - **Small building cells**: a cell of 1 to 4 buildings is written as `{"shown": "fewer than 5"}`
   and the cells in `WITHHELD` as `{"shown": "not shown"}`; neither keeps its buildings or rental
   units. Housing age (the file's fourth dimension) is not read into the output.

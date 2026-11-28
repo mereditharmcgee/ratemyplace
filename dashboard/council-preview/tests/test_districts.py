@@ -487,24 +487,96 @@ def committed():
         return json.load(f)
 
 
+# T13t: the owner's words of 2026-11-28, exact.
+FLOOR_NOTE = "A lower limit below zero is shown as 0, since a rate can't go below zero. No district's result changes."
+LOWER_KEYS = ("lower_95", "lower_99_8")
+
+
+def lower_limits(o, out=None):
+    """Every lower limit in the data file, as (path, value)."""
+    out = [] if out is None else out
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k in LOWER_KEYS:
+                out.append(v)
+            else:
+                lower_limits(v, out)
+    elif isinstance(o, list):
+        for x in o:
+            lower_limits(x, out)
+    return out
+
+
+def mask_floored(o):
+    """The data with each lower limit of 0 (a floored one, T13t) replaced by a marker."""
+    if isinstance(o, dict):
+        return {k: "floored" if k in LOWER_KEYS and v == 0 else mask_floored(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [mask_floored(x) for x in o]
+    return o
+
+
+# A limits cell's lower value as built: a bare 0, or a number with two decimals.
+LIMITS_CELL = re.compile(r">(-?\d[\d,]*(?:\.\d+)?) to (-?\d[\d,]*\.\d\d)<")
+
+
+def mask_floor_page(page):
+    """A built page with her floor note taken out and every lower limit shown as 0 masked, as the
+    pages built before T13t were masked at each lower limit below zero to pin the hashes below."""
+    page = page.replace('<p class="no-print">%s</p>\n' % FLOOR_NOTE, "", 1)
+    return re.sub(r">(?:-\d+\.\d\d|0) to ", ">FLOORED to ", page)
+
+
 class Committed(unittest.TestCase):
     def test_closed_list(self):
         check_closed_list(self, committed())
 
     def test_existing_values_unchanged(self):
-        """Without the one new key, the data file is byte for byte the file before it (962872d6...)."""
-        d = committed()
+        """Without the one new key, the data file is byte for byte the file before it (962872d6...).
+        T13t: every lower limit the export now writes as 0 is masked, and the masked file is compared
+        with the c5a577b file (6895825a...) masked the same way at each of its lower limits below zero.
+        So the zeros sit exactly where those limits were, and nothing else in the file changed. The
+        pins below are those masked c5a577b hashes; unmasked they were 6895825a..., 84cb06b4...,
+        dffbaa09... and 962872d6..."""
+        d = mask_floored(committed())
+        self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
+                         "e7928a4c56afc342ffc290b147b54da5f914a8ac667f6864a3f1bc2292fad2e3")
         d.pop("citations_2025")
         self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
-                         "84cb06b4e12151dc1635ad8466e06d3fd2ed9a844ab41f1dd1b5adcdadbedea8")
+                         "ddd73e8ad1ed9a47e94bb516f1817f523f58bfa6f0de949ab1f5d72c807edae0")
         d.pop("age_before_1920")
         self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
-                         "dffbaa0962df84e28067f536b089e43972439ba8f44edee005fd87162ecb5759")
+                         "fb0ee83d4d52a19a77e5ef9ed2c2e88d745b0097093df94426d6b26c9ee9c1b3")
         pts = d.pop("ordinance_points")
         self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
-                         "962872d680b7a5921e68f7459e29e973295c97a6c93c5f8b2196ef0ea46fd875")
+                         "efb9962569d33424b1521986a6808b0ce644193e454289287a528f57372ddc77")
         self.assertEqual(pts["input_file_sha256"], ex.PINNED_POINTS["for_page_v2.json"])
         self.assertEqual(pts["intro_facts"], bd.INTRO_FACTS)
+
+    def test_no_lower_limit_below_zero_in_the_data_file(self):
+        """T13t: the export writes a lower limit below zero as 0 (the owner's words of 2026-11-28)."""
+        lows = lower_limits(committed())
+        self.assertEqual(len(lows), 436)
+        self.assertEqual([v for v in lows if v < 0], [])
+        zeros = [v for v in lows if v == 0]
+        self.assertEqual(len(zeros), 228)
+        self.assertTrue(all(type(v) is int for v in zeros))  # written as 0, not a rounded run value
+        with open(os.path.join(FOLDER, bd.DATA), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIsNone(re.search(r'"lower_(?:95|99_8)": -', text))
+        self.assertIsNone(re.search(r'"lower_(?:95|99_8)": 0\.0[,\n]', text))
+
+    def test_export_floors_lower_limits_only(self):
+        row = {"lo95": "-0.2915587297499488", "hi95": "4.1", "class95": "within",
+               "lo99.8": "1.25", "hi99.8": "6.5", "class99.8": "above"}
+        self.assertEqual(ex._limits(row, "x"), {"lower_95": 0, "upper_95": 4.1, "class_95": "within",
+                                                "lower_99_8": 1.25, "upper_99_8": 6.5, "class_99_8": "above"})
+        self.assertEqual(ex.floor_lower(-20.8), 0)
+        self.assertEqual(ex.floor_lower(0.0), 0.0)
+        self.assertEqual(ex.floor_lower(0.17), 0.17)
+        # the class is the run's, never worked out again: an odd one passes through unchanged
+        row["class95"] = "below"
+        self.assertEqual(ex._limits(row, "x")["class_95"], "below")
 
     def test_verified_facts(self):
         d = committed()
@@ -951,7 +1023,8 @@ class Pages(unittest.TestCase):
                 "A low complaint rate is not evidence of good conditions."])
             sources = re.search(r'<ol aria-labelledby="data-sources">(.*?)</ol>', p).group(0)
             self.assertNotIn("no-print", sources)
-            self.assertEqual(p.count('<p class="no-print">'), 4)
+            self.assertEqual(p.count('<p class="no-print">'), 5)  # T13t: her floor note is the fifth, screen only
+            self.assertEqual(p.count('<p class="no-print">%s</p>' % FLOOR_NOTE), 1)
 
     def test_every_visible_label_is_listed(self):
         labels = bd.read_labels(os.path.join(FOLDER, bd.PROSE))
@@ -1076,14 +1149,18 @@ class Pages(unittest.TestCase):
         element = '<p class="print-only">%s</p>\n' % line
         # All eleven pages as built at 5dc0184, before the line. Taking the one element out must give them back
         # byte for byte, so the screen output, the stylesheet, the picker and the how-to page are unchanged.
-        before = {True: "c7531bae77af155911f6ff9bc51802d683d0f99d017b46e405a227b8e92a0d3c",
-                  False: "c9b2fb5a17b2526f86a5a45cda81f7076f876c9572d5cf4bb6f2a1c78945bdd6"}
+        # T13t: the pins are those pages with their lower limits below zero masked (mask_floor_page),
+        # the hashes the same test gives on the c5a577b build; unmasked they were c7531bae... and c9b2fb5a...
+        before = {True: "be1cc93663406e92a6a442990391f6b79a722c93bb94d4735bf945cd80ec74ea",
+                  False: "0af2ba91584c430d85b5b2fd2f19a6970a2fba2527d227bfc6b083ea2dca71a7"}
         for wider, pages in ((True, self.on), (False, self.off)):
             h = hashlib.sha256()
             for rel in sorted(pages):
                 p = pages[rel]
                 if rel != "index.html":
                     p = old_how(p)  # her four how-to steps (T13s) are checked on their own
+                if rel[0].isdigit():
+                    p = mask_floor_page(p)  # lower limits shown as 0 and her note (T13t), checked on their own
                 if rel[0].isdigit():
                     p = strip_points(p)  # the ordinance section (2026-11-26) is checked on its own
                     self.assertEqual(p.count(line), 1, rel)
@@ -1803,6 +1880,130 @@ class Pages(unittest.TestCase):
                                      before.rfind("<h1")):]
                     self.assertTrue(tag.startswith(('<p class="headline', '<p class="label-line')), (rel, m.group(0)[:80]))
         self.assertEqual(seen, 9)
+
+    # ------------------------------------------------ lower limits shown as 0 (T13t, the owner's words of 2026-11-28)
+
+    def test_no_lower_limit_below_zero_on_any_page(self):
+        seen_zero = 0
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                self.assertIsNone(re.search(r"-\d+(?:\.\d+)? to ", _html.unescape(p)), rel)
+                self.assertNotIn("−", p, rel)  # no minus sign of any kind
+                if not rel[0].isdigit():
+                    self.assertEqual(LIMITS_CELL.findall(p), [], rel)  # the picker and how-to file show no limits
+                    continue
+                cells = LIMITS_CELL.findall(p)
+                self.assertTrue(cells, rel)
+                for lo, hi in cells:
+                    # a lower limit is the bare 0 or a number above zero with two decimals
+                    self.assertTrue(lo == "0" or (re.fullmatch(r"\d+\.\d\d", lo) and float(lo) > 0), (rel, lo))
+                    self.assertGreater(float(hi), 0, rel)
+                    seen_zero += lo == "0"
+                self.assertNotIn(">0.00 to ", p, rel)
+        # 228 floored cells on the nine pages with the wider count; 219 without it (no wider complaints row)
+        self.assertEqual(seen_zero, 228 + 219)
+
+    def test_floored_cells_on_each_page(self):
+        d = committed()
+        for pages, wider in ((self.on, True), (self.off, False)):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                want = 0
+                for r in d["one_change"]["rows"]:
+                    e = r["districts"][n - 1]
+                    if not e.get("hidden"):
+                        want += (e["lower_95"] == 0) + (e["lower_99_8"] == 0)
+                for c in d["counts"][:2 if wider else 1]:
+                    e = c["districts"][n - 1]
+                    want += (e["lower_95"] == 0) + (e["lower_99_8"] == 0)
+                got = sum(1 for lo, _ in LIMITS_CELL.findall(p) if lo == "0")
+                self.assertEqual(got, want, (n, wider))
+        self.assertEqual([sum(1 for lo, _ in LIMITS_CELL.findall(self.on["%d/index.html" % n]) if lo == "0")
+                          for n in range(1, 10)], [26, 23, 25, 25, 25, 25, 25, 27, 27])
+
+    def test_lower_limits_shown_as_built(self):
+        self.assertEqual(bd.lower(0), "0")
+        self.assertEqual(bd.lower(0.0), "0")
+        self.assertEqual(bd.lower(0.17694555208971896), "0.18")
+        self.assertEqual(bd.limits(0, 53.0512), "0 to 53.05")
+        for bad in (-0.004, -0.5, -20.8):
+            with self.assertRaises(ValueError):
+                bd.lower(bad)
+        d = committed()
+        d["one_change"]["rows"][3]["districts"][0]["lower_95"] = -0.29
+        with self.assertRaises(ValueError):
+            bd.render_district(d, bd.read_prose(os.path.join(FOLDER, bd.PROSE)), 1)
+
+    def test_floor_note(self):
+        """Her note, exact, on each district page twice: on screen once, in Methods and sources straight
+        after the paragraph on Boston's limits (no-print, so printed page 1 gains nothing); in print once,
+        print only, as the last thing in the last printed section (the end of page 3; the printouts
+        themselves are checked by the separate PDF check, see the T13t report)."""
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        self.assertEqual(blocks["floor-note"]["text"], FLOOR_NOTE)
+        self.assertTrue(blocks["floor-note"]["source"].startswith("the owner's words of 2026-11-28"))
+        self.assertEqual(blocks["floor-note"]["kind"], "owner")
+        self.assertIs(bd.FLOOR_NOTE_PRINTS, True)
+        screen = '<p class="no-print">%s</p>\n' % FLOOR_NOTE
+        printed = '<p class="print-only">%s</p>\n' % FLOOR_NOTE
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                if not rel[0].isdigit():
+                    self.assertNotIn(FLOOR_NOTE[:30], p, rel)
+                    continue
+                self.assertEqual(p.count(FLOOR_NOTE), 2, rel)
+                self.assertEqual(p.count(screen), 1, rel)
+                self.assertEqual(p.count(printed), 1, rel)
+                # on screen: in Methods and sources, after the paragraph on Boston's limits
+                methods = p[p.index('<section class="methods"'):]
+                methods = methods[:methods.index("</section>")]
+                self.assertIn(screen, methods, rel)
+                self.assertNotIn(printed, methods, rel)
+                self.assertRegex(methods, r'<p class="no-print">In the baseline \(calendar 2025[^<]*</p>\n' + re.escape(screen))
+                # in print: the last thing in the ordinance section, which prints last (order 5, the highest)
+                pts = p[p.index('<section class="points-sec"'):]
+                pts = pts[:pts.index("</section>") + len("</section>")]
+                self.assertTrue(pts.endswith(printed + "</section>"), rel)
+                css = p[p.index("<style>") + 7:p.index("</style>")]
+                screen_css, print_css = css.split("@media print{", 1)
+                self.assertIn("\n.print-only{display:none}\n", screen_css)
+                self.assertIn("\n.print-only{display:inline}\n", print_css)
+                self.assertIn(".no-print,.how-sec{display:none!important}", print_css)
+                all_css = " ".join(re.findall(r"<style>(.*?)</style>", p, re.S))
+                orders = [int(x) for x in re.findall(r"order:(\d+)", all_css)]
+                self.assertEqual(max(orders), 5)
+                self.assertEqual(all_css.count("order:5"), 1)
+                self.assertIn(".points-sec{order:5;", all_css)
+                # scripts off, on screen: the print copy is display:none, so the note reads once
+                visible = re.sub(r'<p class="print-only">.*?</p>', " ", p)
+                self.assertEqual(text_of(visible).count(FLOOR_NOTE), 1, rel)
+                # printed: the screen copy is no-print, so the note prints once
+                printed_text = re.sub(r'<p class="no-print">.*?</p>', " ", p)
+                self.assertEqual(text_of(printed_text).count(FLOOR_NOTE), 1, rel)
+        with self.assertRaises(ValueError):  # the print copy needs the ordinance section to end the printout
+            real = bd.points_section
+            try:
+                bd.points_section = lambda *a: real(*a) + "<p>x</p>\n"
+                bd.render_district(committed(), bd.read_prose(os.path.join(FOLDER, bd.PROSE)), 1)
+            finally:
+                bd.points_section = real
+
+    def test_no_result_changes_with_the_floor(self):
+        """'No district's result changes': at a floored limit the class read against 0 to the upper
+        limit is the run's class, and no shown rate is below zero."""
+        d = committed()
+        n = 0
+        for spec, dists in ([(r["spec"], r["districts"]) for r in d["one_change"]["rows"]]
+                            + [(c["spec"], c["districts"]) for c in d["counts"]]):
+            for e in dists:
+                if e.get("hidden"):
+                    continue
+                for lo, hi, cl in (("lower_95", "upper_95", "class_95"), ("lower_99_8", "upper_99_8", "class_99_8")):
+                    if e[lo] == 0:
+                        n += 1
+                        self.assertGreaterEqual(e["rate"], 0)
+                        self.assertEqual(e[cl], "above" if e["rate"] > e[hi] else "within", (spec, e["district"]))
+        self.assertEqual(n, 228)
 
     def test_row_names(self):
         names = [r["name"] for r in committed()["one_change"]["rows"]]

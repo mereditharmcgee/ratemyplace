@@ -5,7 +5,8 @@
 
 Reads only the seven files named in PINNED, each checked against its pinned SHA-256 before it is
 parsed, and refuses any other file. Writes figures from a closed list (see README-districts.md).
-Standard library only. Copies numbers at full precision; the only things it works out are the
+Standard library only. Copies numbers at full precision, except that a lower limit below zero is
+written as 0 (the owner's words of 2026-11-28); the only things it works out are the
 headline rule's counts (how many one-change rows put a district above or below Boston), the
 placement of unsplit wards (the rule in export_counts.py) and which building cells are withheld.
 
@@ -194,12 +195,18 @@ def _scan_results(results_bytes, g2_specs):
 
 # ---------------------------------------------------------------- complaints
 
+def floor_lower(v):
+    """A lower limit below zero is written as 0, since a rate can't go below zero (the owner's words
+    of 2026-11-28). The raw limits are kept in the private log, not here. Classes are the run's."""
+    return 0 if v < 0 else v
+
+
 def _limits(r, what):
     return {
-        "lower_95": ec._num(r["lo95"], what + " limit"),
+        "lower_95": floor_lower(ec._num(r["lo95"], what + " limit")),
         "upper_95": ec._num(r["hi95"], what + " limit"),
         "class_95": ec._class(r["class95"], what + " class"),
-        "lower_99_8": ec._num(r["lo99.8"], what + " limit"),
+        "lower_99_8": floor_lower(ec._num(r["lo99.8"], what + " limit")),
         "upper_99_8": ec._num(r["hi99.8"], what + " limit"),
         "class_99_8": ec._class(r["class99.8"], what + " class"),
     }
