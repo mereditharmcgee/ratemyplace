@@ -339,10 +339,10 @@ Kind: approved
 > Owners make the list at 6 points if they own 1 to 50 units, 10 points for 51 to 500, and 14 points for 501 or more.
 
 ### points-no-cases
-Source: the coordinator's line, accepted by the owner 2026-11-26; under the points table.
+Source: the owner's words of 2026-11-28 (T13v): she chose the coordinator's wording, "in this section" in place of "on this page" (her line of 2026-11-26, the coordinator's line she accepted then), so it cannot be read to cover the complaint, building and citation counts higher up; under the points table.
 Kind: owner
 
-> The counts on this page do not include points from housing court cases.
+> The counts in this section do not include points from housing court cases.
 
 ### points-district
 Source: the owner's words of 2026-11-26 (the brief's district sentence, shortened). Fill-ins: the district and its count of owners with at least one point.

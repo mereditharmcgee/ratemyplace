@@ -745,7 +745,7 @@ POINTS_TABLE = [
 ]
 POINTS_UNDER = ["Owners make the list at 6 points if they own 1 to 50 units, 10 points for 51 to 500, and 14 points "
                 "for 501 or more.",
-                "The counts on this page do not include points from housing court cases."]
+                "The counts in this section do not include points from housing court cases."]
 POINTS_CAPTION = "An owner with buildings that earn points in more than one district is counted in each of them."
 POINTS_UNSEEN = (
     "What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, "
@@ -2036,6 +2036,37 @@ class Pages(unittest.TestCase):
         # the older preview's own block is unchanged
         with open(os.path.join(FOLDER, "prose-sources.md"), encoding="utf-8") as f:
             self.assertIn("> %s\n" % SOURCE_9_OLD, f.read())
+
+    def test_points_no_cases_line(self):
+        """T13v: the line under the points table reads her words of 2026-11-28 ("in this section"),
+        once per district page, inside the ordinance section; the earlier line ("on this page") is
+        gone from every page and refused by the held-word checks, on the page and in the source."""
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        new, old = POINTS_UNDER[1], POINTS_UNDER[1].replace("in this section", "on this page")
+        self.assertEqual(blocks["points-no-cases"]["text"], new)
+        self.assertEqual(blocks["points-no-cases"]["kind"], "owner")
+        self.assertTrue(blocks["points-no-cases"]["source"].startswith("the owner's words of 2026-11-28 (T13v)"))
+        frags = fragments()
+        self.assertIn('<p class="note">%s</p>' % new, frags)
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                self.assertNotIn(old, p, rel)
+                if not rel[0].isdigit():
+                    self.assertNotIn(new, p, rel)
+                    continue
+                self.assertEqual(p.count('<p class="note">%s</p>' % new), 1, rel)
+                sec = p[p.index('<section class="points-sec"'):]
+                self.assertIn('<p class="note">%s</p>' % new, sec[:sec.index("</section>")], rel)
+        # the old line put back fails, on a page and in the source
+        p = self.on["7/index.html"]
+        with self.assertRaises(ValueError):
+            bd.check_held_terms(p.replace(new, old), frags)
+        with open(os.path.join(FOLDER, bd.PROSE), encoding="utf-8") as f:
+            src = f.read()
+        self.assertEqual(src.count("> %s\n" % new), 1)
+        with self.assertRaises(ValueError):
+            held_words.check_source(bd.PROSE, src.replace("> %s\n" % new, "> %s\n" % old))
+        self.assertNotIn(old, src)
 
     def test_row_names(self):
         names = [r["name"] for r in committed()["one_change"]["rows"]]

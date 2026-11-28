@@ -38,7 +38,7 @@ ALLOW = {
     "prose-districts.md": [
         "> {D} #{Y}",                                                  # block points-heading
         "> How {D} #{Y} would work, using public data.",               # block points-intro-title
-        "> The counts on this page do not include points from housing {C} cases.",  # block points-no-cases
+        "> The counts in this section do not include points from housing {C} cases.",  # block points-no-cases (T13v)
         # block points-unseen
         "> What we can't see. Two kinds of points can't be checked with public data: emergency violations "
         "that reach {C}, and unregistered rental units. Across Boston, {count} owners are within two points of "
@@ -62,7 +62,7 @@ ALLOW = {
         '"How {D} #{Y} would work, using public data. The proposed ordinance gives owners points for certain problems, "',
         '"Partly, through the city\'s housing {C} cases, which undercount"),',
         '("Emergency violation that reaches {C}", "3 per violation", "No, {C} records don\'t say which are emergencies"),',
-        '"The counts on this page do not include points from housing {C} cases."]',
+        '"The counts in this section do not include points from housing {C} cases."]',
         '"What we can\'t see. Two kinds of points can\'t be checked with public data: emergency violations that reach {C}, "',
     ],
     os.path.join("data", "districts.json"): [],
