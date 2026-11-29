@@ -748,7 +748,7 @@ POINTS_UNDER = ["Owners make the list at 6 points if they own 1 to 50 units, 10 
                 "The counts in this section do not include points from housing court cases."]
 POINTS_CAPTION = "An owner with buildings that earn points in more than one district is counted in each of them."
 # T13w: her sentence of 2026-11-28, shown after the caption in the same line
-POINTS_FINES = "Fines are added up across all of an owner's buildings in Boston."
+POINTS_FINES = "Fines are added up across all of an owner's rental buildings in Boston."  # T13x B (was: "... owner's buildings ...", T13w)
 POINTS_CAPTION_LINE = POINTS_CAPTION + " " + POINTS_FINES
 # T13x: her line for the ordinance section under the wider count (2026-11-28), built like the other four
 SAME_BOTH = "This part is the same for both counts."
