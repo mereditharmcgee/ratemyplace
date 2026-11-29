@@ -542,6 +542,14 @@ PART_SOURCES_CSS = ('.points-sec .pts-sources{display:block;margin:0 0 3px}'
                     '.pts-sources h3::after{content:": "}.pts-sources ol li+li::before{content:"; "}')
 
 
+# her closing paragraph at the end of page 3 (T13ad), print only, between the sources line and her note
+CLOSE_LEAD = "About the complaints tables on page 1:"
+WITHIN_LINE = ("\"Within\" means within Boston's limits: the range a district's rate can reach from chance and the "
+               "normal spread between districts.")
+CLOSING = '<p class="print-only pts-close"><strong>%s</strong> %s</p>\n' % (CLOSE_LEAD, WITHIN_LINE)
+CLOSING_CSS = ".points-sec .pts-close{display:block;margin:15px 0 3px}"
+
+
 def strip_part_sources(page):
     """A district page without her two screen-only list lines and her page-3 sources line (T13ac), each
     required exactly once, so the hashes of pages built before T13ac still hold."""
@@ -2461,7 +2469,7 @@ class Pages(unittest.TestCase):
         prnt = bd.POINTS_CSS.split("@media print{", 1)[1]
         self.assertEqual(prnt.count(PART_SOURCES_CSS), 1)
         self.assertNotIn("pts-sources", bd.POINTS_CSS.split("@media print{", 1)[0])
-        end = PART_SOURCES_LINE + '<p class="print-only">%s</p>\n</section>\n' % FLOOR_NOTE
+        end = PART_SOURCES_LINE + CLOSING + '<p class="print-only">%s</p>\n</section>\n' % FLOOR_NOTE  # T13ad between
 
         def check(p, rel):
             sec = re.search(r'<section class="points-sec".*?</section>\n', p, re.S).group(0)
@@ -2486,6 +2494,67 @@ class Pages(unittest.TestCase):
                     p.replace(PART_SOURCES_LINE, PART_SOURCES_LINE.replace("print-only pts-sources", "pts-sources"))):
             with self.assertRaises(AssertionError):
                 check(bad, 7)
+
+    def test_closing_paragraph(self):
+        """T13ad (her words of 2026-11-29): at the end of page 3, after the sources line, one printed line of
+        space, then one paragraph: the bold run-in lead-in "About the complaints tables on page 1:" and
+        the "within" line; then her limits note, last. Print only. The lead-in is a <strong> styled as
+        "What we can't see." (no rule of its own). Fails if it is removed, moved, reworded, shown on
+        screen or restyled; the build refuses the blocks reworded or the paragraph left out."""
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        self.assertEqual((bd.CLOSE_LEAD, bd.WITHIN_LINE), (CLOSE_LEAD, WITHIN_LINE))
+        for k, text in (("points-close-lead", CLOSE_LEAD), ("points-within", WITHIN_LINE)):
+            self.assertEqual(blocks[k]["text"], text)
+            self.assertEqual(blocks[k]["kind"], "owner")
+            self.assertTrue(blocks[k]["source"].startswith("the owner's words of 2026-11-29 (T13ad"), k)
+            self.assertIsNone(bd.HELD_TERMS_RE.search(text), k)
+        # the quote and apostrophe characters of the screen sentence it is lifted from
+        self.assertIn('are "within" Boston\'s limits, the range a district\'s rate can reach from chance and the normal '
+                      'spread between districts', blocks["method-result"]["text"])
+        screen, prnt = bd.POINTS_CSS.split("@media print{", 1)
+        self.assertEqual(prnt.count(CLOSING_CSS), 1)
+        self.assertNotIn("pts-close", screen)
+        self.assertIsNone(re.search(r"(points-unseen|pts-close)[^{}]*strong", bd.CSS + bd.POINTS_CSS))
+        end = PART_SOURCES_LINE + CLOSING + '<p class="print-only">%s</p>\n</section>\n' % FLOOR_NOTE
+
+        def check(p, rel):
+            sec = re.search(r'<section class="points-sec".*?</section>\n', p, re.S).group(0)
+            self.assertTrue(sec.endswith(end), rel)
+            self.assertEqual(p.count(CLOSING), 1, rel)
+            self.assertIn(CLOSING_CSS, p, rel)
+            self.assertIn('<p class="points-unseen"><strong>', sec, rel)  # the lead-in it is styled as
+            vis = " ".join(_html.unescape(text_of(re.sub(r'<p class="print-only pts-close">.*?</p>', " ", p))).split())
+            self.assertNotIn(CLOSE_LEAD, vis, rel)
+            self.assertNotIn("means within Boston", vis, rel)
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                check(pages["%d/index.html" % n], n)
+            for rel in ("index.html", "how-to-use.html"):
+                self.assertNotIn(CLOSE_LEAD, pages[rel])
+        p = self.on["7/index.html"]
+        note = '<p class="print-only">%s</p>\n' % FLOOR_NOTE
+        for bad in (p.replace(CLOSING, ""),
+                    p.replace(CLOSING + note, note + CLOSING),
+                    p.replace(CLOSING, CLOSING.replace("<strong>", "").replace("</strong>", "")),
+                    p.replace(CLOSING, CLOSING.replace("print-only pts-close", "pts-close")),
+                    p.replace(CLOSING_CSS, CLOSING_CSS.replace("15px", "3px"))):
+            with self.assertRaises(AssertionError):
+                check(bad, 7)
+        # the build refuses the blocks reworded, or the paragraph left out
+        d = committed()
+        for k, new in (("points-close-lead", "About the tables on page 1:"),
+                       ("points-within", WITHIN_LINE.replace("chance", "luck"))):
+            b2 = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+            b2[k]["text"] = new
+            with self.assertRaisesRegex(ValueError, "must read as approved"):
+                bd.render_district(d, b2, 7, True)
+        original = bd.closing_paragraph
+        try:
+            bd.closing_paragraph = lambda prose: ""
+            with self.assertRaisesRegex(ValueError, "prose blocks used and expected differ"):
+                bd.render_district(d, blocks, 7, True)
+        finally:
+            bd.closing_paragraph = original
 
     def test_points_no_cases_line(self):
         """T13v: the line under the points table reads her words of 2026-11-28 ("in this section"),

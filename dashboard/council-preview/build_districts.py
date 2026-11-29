@@ -764,6 +764,22 @@ def part_sources(prose):
             % (prose("points-sources-lead"), "".join("<li>%s</li>" % prose(k) for k in PART_SOURCES)))
 
 
+# Her closing paragraph's two texts (the owner's words of 2026-11-29, T13ad), pinned: the build refuses
+# the blocks reworded.
+CLOSE_LEAD = "About the complaints tables on page 1:"
+WITHIN_LINE = ("\"Within\" means within Boston's limits: the range a district's rate can reach from chance and the "
+               "normal spread between districts.")
+
+
+def closing_paragraph(prose):
+    """Her print-only closing paragraph at the end of page 3 (the owner's words of 2026-11-29, T13ad): the
+    bold run-in lead-in and the "within" line, after extra space; her limits note follows it, last."""
+    for k, pin in (("points-close-lead", CLOSE_LEAD), ("points-within", WITHIN_LINE)):
+        if prose.blocks[k]["text"] != pin:
+            raise ValueError("her closing paragraph must read as approved: " + k)
+    return '<p class="print-only pts-close"><strong>%s</strong> %s</p>\n' % (prose("points-close-lead"), prose("points-within"))
+
+
 def points_section(data, n, prose, view):
     pts = data["ordinance_points"]
     if pts.get("intro_facts") != INTRO_FACTS:
@@ -1024,7 +1040,9 @@ POINTS_CSS = (".points-label{margin:0 0 12px;font-size:14px;color:var(--ink-3);f
               # her page-3 sources line (T13ac), in page 1's "Data sources:" style
               ".points-sec .pts-sources{display:block;margin:0 0 3px}"
               ".pts-sources h3,.pts-sources ol,.pts-sources li{display:inline;font-size:9pt;margin:0;padding:0}"
-              ".pts-sources h3::after{content:\": \"}.pts-sources ol li+li::before{content:\"; \"}}")
+              ".pts-sources h3::after{content:\": \"}.pts-sources ol li+li::before{content:\"; \"}"
+              # her closing paragraph (T13ad): one printed line (15px) of space above it, 3px below
+              ".points-sec .pts-close{display:block;margin:15px 0 3px}}")
 
 
 # District pages only: the before-1920 comparison's styles. On screen a plain bar beside each
@@ -1184,7 +1202,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     if FLOOR_NOTE_PRINTS:  # her note, print only, the last line of page 3 (inside the last printed section)
         if not pts.endswith("</section>\n"):
             raise ValueError("the ordinance section must end the printout")
-        pts = pts[:-len("</section>\n")] + part_sources(prose) + '<p class="print-only">%s</p>\n</section>\n' % prose("floor-note")
+        pts = (pts[:-len("</section>\n")] + part_sources(prose) + closing_paragraph(prose)
+               + '<p class="print-only">%s</p>\n</section>\n' % prose("floor-note"))
     a(pts)
     # 6. how to use this page
     a('<div class="cols">\n<section class="how-sec" aria-labelledby="how"><h2 id="how">How to use this page</h2>\n%s\n</section>\n'

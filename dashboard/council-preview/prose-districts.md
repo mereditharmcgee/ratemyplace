@@ -528,6 +528,18 @@ Kind: owner
 
 > Sources for this part
 
+### points-close-lead
+Source: the owner's words of 2026-11-29 (T13ad: "a bold run-in lead-in, “About the complaints tables on page 1:”, styled like the other lead-ins"). Print only, at the end of page 3 after the "Sources for this part" line, with extra space above; it opens the paragraph of block points-within.
+Kind: owner
+
+> About the complaints tables on page 1:
+
+### points-within
+Source: the owner's words of 2026-11-29 (T13ad: "the “within” line as you drafted it"): the coordinator's draft, approved by her, lifted from block method-result with its quote and apostrophe characters. Print only, run in after the bold lead-in of block points-close-lead; her limits note follows as its own line, the last of page 3.
+Kind: owner
+
+> "Within" means within Boston's limits: the range a district's rate can reach from chance and the normal spread between districts.
+
 ## Header
 
 ### preview-line
