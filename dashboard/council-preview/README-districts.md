@@ -110,8 +110,10 @@ is not a palette colour; 6px panel and 4px control radius; hairline borders, no 
 uppercase tracked eyebrow; H2 24 to 28px Inter 700; captions 13px / 500; the teal-700 button,
 sentence case; no Warm Lamp. The departures that stay, each with its reason:
 
-- **System fonts.** The pages name Inter and Instrument Serif but load no font (the content
-  security policy allows none, as on the older preview page), so system fonts are shown.
+- **Fonts on screen only.** The pages carry Inter (body text) and Instrument Serif (the title)
+  in the `fonts/` folder and load them from there, on screen only. Printouts use the computer's
+  own fonts: the system sans-serif list, and Georgia for the title. The system fonts remain the
+  fallback if the files do not load. No font is requested from any outside site.
 - **The H1 in the serif face.** The guide keeps Instrument Serif for the homepage hero and
   display numbers; the H1 follows the older preview page, whose headings use it.
 - **The preview chip's colours** (`#92400E` text, `#FFFBEB` fill, `#FCD34D` border) are copied
