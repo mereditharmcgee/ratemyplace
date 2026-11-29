@@ -368,6 +368,12 @@ Kind: own
 
 > Boston as a whole: how many owners have points from each source. Fines are added up per owner.
 
+### same-both-points
+Source: the owner's words of 2026-11-28 (T13x): "This part is the same for both counts." under the wider count, placed and styled like the other four (main-only-complaints, main-only-buildings, main-only-age in housing age and in inspector citations); straight after the ordinance section's heading.
+Kind: owner
+
+> This part is the same for both counts.
+
 ### points-unseen
 Source: the owner's words of 2026-11-26, in place of the brief's slider text. Fill-in: the small-count mark for the owners within two points of the threshold across Boston.
 Kind: owner

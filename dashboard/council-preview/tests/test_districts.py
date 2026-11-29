@@ -750,6 +750,10 @@ POINTS_CAPTION = "An owner with buildings that earn points in more than one dist
 # T13w: her sentence of 2026-11-28, shown after the caption in the same line
 POINTS_FINES = "Fines are added up across all of an owner's buildings in Boston."
 POINTS_CAPTION_LINE = POINTS_CAPTION + " " + POINTS_FINES
+# T13x: her line for the ordinance section under the wider count (2026-11-28), built like the other four
+SAME_BOTH = "This part is the same for both counts."
+MAIN_ONLY_LINE = '<p class="main-only" data-view="wider" hidden>This part is shown for the main count only.</p>'
+SAME_BOTH_LINE = '<p class="main-only" data-view="wider" hidden>%s</p>' % SAME_BOTH
 POINTS_UNSEEN = (
     "What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, "
     "and unregistered rental units. Across Boston, fewer than 5 owners are within two points of the threshold, so a "
@@ -1504,9 +1508,12 @@ class Pages(unittest.TestCase):
                 p = pages["%d/index.html" % n]
                 s = self.section(p)
                 flat = " ".join(_html.unescape(text_of(s)).split())
+                # T13x: under the wider count her line comes straight after the heading
+                same = SAME_BOTH_LINE if pages is self.on else ""
                 self.assertTrue(s.startswith('<section class="points-sec" aria-labelledby="points">'
-                                             '<h2 id="points">%s</h2>\n<p class="points-label">%s</p>'
-                                             % (POINTS_HEADING, POINTS_LABEL)))
+                                             '<h2 id="points">%s</h2>\n%s<p class="points-label">%s</p>'
+                                             % (POINTS_HEADING, same, POINTS_LABEL)))
+                s = s.replace(same, "", 1) if same else s  # the section otherwise holds no view-specific part
                 lead = POINTS_INTRO[:POINTS_INTRO.index(" using public data.") + len(" using public data.")]
                 self.assertIn('<p class="why"><strong>%s</strong> ' % lead, s)
                 for text in [POINTS_LABEL, POINTS_INTRO, POINTS_CAPTION_LINE, POINTS_UNSEEN] + POINTS_UNDER:
@@ -1517,6 +1524,36 @@ class Pages(unittest.TestCase):
                 # after housing age, before how to use this page
                 self.assertLess(p.index('<section class="age-sec"'), p.index('<section class="points-sec"'))
                 self.assertLess(p.index('<section class="points-sec"'), p.index('<section class="how-sec"'))
+
+    def test_points_same_for_both_counts(self):
+        """T13x: her line, exact, once per district page, in the ordinance section straight after its
+        heading, wider count only; the same element, class and attributes as the other four parts'
+        lines, which stay as they were."""
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        self.assertEqual(blocks["same-both-points"]["text"], SAME_BOTH)
+        self.assertEqual(blocks["same-both-points"]["kind"], "owner")
+        self.assertTrue(blocks["same-both-points"]["source"].startswith("the owner's words of 2026-11-28 (T13x)"))
+        self.assertIn("same-both-points", bd.WIDER_ONLY_BLOCKS)
+        for k in ("main-only-complaints", "main-only-buildings", "main-only-age"):
+            self.assertEqual(blocks[k]["text"], "This part is shown for the main count only.")
+        heading = '<h2 id="points">%s</h2>\n' % POINTS_HEADING
+        for n in range(1, 10):
+            p = self.on["%d/index.html" % n]
+            self.assertEqual(p.count(SAME_BOTH), 1, n)
+            self.assertEqual(p.count(heading + SAME_BOTH_LINE), 1, n)
+            self.assertIn(SAME_BOTH_LINE, self.section(p), n)
+            self.assertEqual(p.count(MAIN_ONLY_LINE), 4, n)  # the other four, unchanged
+            # the other four sit straight after their parts' headings in the same way (housing age: its h2)
+            for h in ('<h2 id="buildings">Rental buildings</h2>\n', '<h2 id="age">Housing age</h2>\n',
+                      '<h2 id="citations">Inspector citations</h2>\n'):
+                self.assertEqual(p.count(h + MAIN_ONLY_LINE), 1, (n, h))
+            # wider count only: shown by the script only in the wider view, like the others
+            self.assertNotIn(SAME_BOTH, self.off["%d/index.html" % n], n)
+        # dropping or rewording it fails
+        p = self.on["7/index.html"]
+        for bad in (p.replace(SAME_BOTH_LINE, ""), p.replace(SAME_BOTH, "This part is the same for both views.")):
+            self.assertNotEqual(bad, p)
+            self.assertNotEqual(bad.count(heading + SAME_BOTH_LINE), 1)
 
     def test_points_table_cells(self):
         p = self.on["4/index.html"]

@@ -71,7 +71,7 @@ BUILDING_TABLES = (
 )
 # Blocks that appear only when the wider count is enabled.
 WIDER_ONLY_BLOCKS = ("main-only-age", "label-wider-start", "toggle-main", "toggle-wider", "context-1", "context-2",
-                     "main-only-complaints", "main-only-buildings")
+                     "main-only-complaints", "main-only-buildings", "same-both-points")
 PRINTED_LIMITS = ("limit-1", "limit-2")
 # The owner's words of 2026-11-27 (T13r; first line 2026-11-22): printed once at the foot of page 1,
 # with the page link; never on screen.
@@ -718,7 +718,7 @@ def check_held_terms(page, fragments):
         raise ValueError("a held-back word outside the approved copy: %r" % rest[max(0, m.start() - 40):m.end() + 40])
 
 
-def points_section(data, n, prose):
+def points_section(data, n, prose, view):
     pts = data["ordinance_points"]
     if pts.get("intro_facts") != INTRO_FACTS:
         raise ValueError("the ordinance figures do not bear out the intro's facts")
@@ -726,6 +726,8 @@ def points_section(data, n, prose):
         raise ValueError("the within-two-points figure is not the small-count mark")
     name = "District %d" % n
     out = ['<section class="points-sec" aria-labelledby="points"><h2 id="points">%s</h2>\n' % prose("points-heading")]
+    # under the wider count, straight after the heading like the other four parts' lines (her words of 2026-11-28)
+    out.append(view.only_wider(prose("same-both-points"), cls="main-only"))
     out.append('<p class="points-label">%s</p>\n' % prose("points-label"))
     out.append('<p class="why"><strong>%s</strong> %s</p>\n' % (prose("points-intro-title"), prose("points-intro-rest")))
     rows = "".join('<tr><th scope="row">%s</th><td>%s</td><td>%s</td></tr>'
@@ -1108,7 +1110,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     # 5b2. inspector citations (after housing age and its comparison; T13o)
     a(citations_section(data, n, prose, view))
     # 5c. ordinance points (after housing age; the owner's section, her answers of 2026-11-26)
-    pts = points_section(data, n, prose)
+    pts = points_section(data, n, prose, view)
     if FLOOR_NOTE_PRINTS:  # her note, print only, the last line of page 3 (inside the last printed section)
         if not pts.endswith("</section>\n"):
             raise ValueError("the ordinance section must end the printout")
