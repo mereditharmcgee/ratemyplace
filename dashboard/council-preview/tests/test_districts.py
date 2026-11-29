@@ -492,15 +492,30 @@ def main_css(page):
 
 
 FONT_CSP = "font-src &#x27;self&#x27;; "
+# Inter on screen only; printouts keep the computer's own font (her words of 2026-11-29, T13z): the
+# print rule that redefines the font list without Inter, first in the main stylesheet's print block
+PRINT_SANS = '@media print{\n:root{--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}\n'
+
+
+def print_blocks(css):
+    """The text inside every @media print{...} block of a stylesheet (braces matched)."""
+    out = []
+    for m in re.finditer(r"@media print\{", css):
+        depth, i = 1, m.end()
+        while depth:
+            depth += {"{": 1, "}": -1}.get(css[i], 0)
+            i += 1
+        out.append(css[m.end():i - 1])
+    return out
 
 
 def strip_fonts(page, rel):
-    """A built page without its font rules and the CSP's font-src (T13z), each required exactly once,
-    so the hashes of pages built before T13z still hold."""
+    """A built page without its font rules, the CSP's font-src and the print font rule (T13z), each
+    required exactly once, so the hashes of pages built before T13z still hold."""
     rules = "<style>%s</style>\n" % bd.font_css("../" if rel[0].isdigit() else "")
-    if page.count(rules) != 1 or page.count(FONT_CSP) != 1:
-        raise AssertionError("the font rules or font-src are not on the page exactly once: " + rel)
-    return page.replace(rules, "").replace(FONT_CSP, "")
+    if page.count(rules) != 1 or page.count(FONT_CSP) != 1 or page.count(PRINT_SANS) != 1:
+        raise AssertionError("the font rules, font-src or print font rule are not on the page exactly once: " + rel)
+    return page.replace(rules, "").replace(FONT_CSP, "").replace(PRINT_SANS, "@media print{\n")
 
 
 def committed():
@@ -1993,6 +2008,32 @@ class Pages(unittest.TestCase):
         self.assertNotEqual(p.replace("<style>%s</style>\n" % self.FONT_RULES["../"], "").count("@font-face"), 2)
         self.assertNotIn(self.SANS, main_css(p.replace(self.SANS, '--sans:"Inter",sans-serif;')))
         self.assertIsNotNone(re.search(r"(?i)https?:", p.replace('url("../fonts/', 'url("https://fonts.example/')))
+
+    def test_inter_on_screen_only(self):
+        """Her words of 2026-11-29 (T13z): Inter on screen only, printouts in the computer's own font.
+        The screen font list names Inter first; no print rule names Inter, and the main print block
+        redefines the list without it, so a computer with Inter installed still prints in its own font."""
+        def check(p, rel):
+            css = main_css(p)
+            screen = css.split("@media print{", 1)[0]
+            self.assertEqual(screen.count(self.SANS), 1, rel)
+            self.assertTrue(css.count(PRINT_SANS) == 1 and p.count(PRINT_SANS) == 1, rel)
+            blocks = [b for s in re.findall(r"<style>(.*?)</style>", p, re.S) for b in print_blocks(s)]
+            self.assertTrue(blocks, rel)
+            for b in blocks:
+                self.assertNotIn("inter", b.lower(), rel)
+            sans = [s for b in blocks for s in re.findall(r"--sans:([^;}]*)", b)]
+            self.assertEqual(sans, ['ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif'], rel)
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                check(p, rel)
+        # fails if either half is undone
+        p = self.on["7/index.html"]
+        for undone in (p.replace(PRINT_SANS, "@media print{\n"),
+                       p.replace(PRINT_SANS, PRINT_SANS.replace("--sans:", '--sans:"Inter",')),
+                       p.replace(self.SANS, self.SANS.replace('"Inter",', ""))):
+            with self.assertRaises(AssertionError):
+                check(undone, "7/index.html")
 
     def test_visible_text_unchanged_by_the_fonts(self):
         """The fonts add no visible wording: each page without its font rules and font-src is the page

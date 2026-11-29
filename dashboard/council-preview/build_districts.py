@@ -900,6 +900,7 @@ code{font-size:13px;overflow-wrap:anywhere;word-break:break-all}
 footer.site{border-top:1px solid var(--line);margin-top:24px;padding:16px 0 32px;font-size:14px;color:var(--ink-3)}
 @page{size:letter;margin:0.3in 0.45in}
 @media print{
+:root{--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 body{font-size:9pt;line-height:1.25;background:#fff}
 .wrap{max-width:none;padding:0}
 nav.pick,.switch-row,.actions,.skip,footer.site,.screen-only,.no-print,.how-sec{display:none!important}
