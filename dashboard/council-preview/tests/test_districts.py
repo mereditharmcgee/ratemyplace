@@ -495,6 +495,9 @@ FONT_CSP = "font-src &#x27;self&#x27;; "
 # Inter on screen only; printouts keep the computer's own font (her words of 2026-11-29, T13z): the
 # print rule that redefines the font list without Inter, first in the main stylesheet's print block
 PRINT_SANS = '@media print{\n:root{--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}\n'
+# the title face the same way (her words of 2026-11-29, T13aa: "on screen only like Inter"): the print
+# rule that redefines the title's font list without Instrument Serif, straight after the one above
+PRINT_DISPLAY = ':root{--display:Georgia,"Times New Roman",serif}\n'
 
 
 def print_blocks(css):
@@ -510,12 +513,13 @@ def print_blocks(css):
 
 
 def strip_fonts(page, rel):
-    """A built page without its font rules, the CSP's font-src and the print font rule (T13z), each
-    required exactly once, so the hashes of pages built before T13z still hold."""
+    """A built page without its font rules, the CSP's font-src and the two print font rules (T13z,
+    T13aa), each required exactly once, so the hashes of pages built before T13z still hold."""
     rules = "<style>%s</style>\n" % bd.font_css("../" if rel[0].isdigit() else "")
-    if page.count(rules) != 1 or page.count(FONT_CSP) != 1 or page.count(PRINT_SANS) != 1:
-        raise AssertionError("the font rules, font-src or print font rule are not on the page exactly once: " + rel)
-    return page.replace(rules, "").replace(FONT_CSP, "").replace(PRINT_SANS, "@media print{\n")
+    prnt = PRINT_SANS + PRINT_DISPLAY
+    if page.count(rules) != 1 or page.count(FONT_CSP) != 1 or page.count(prnt) != 1:
+        raise AssertionError("the font rules, font-src or print font rules are not on the page exactly once: " + rel)
+    return page.replace(rules, "").replace(FONT_CSP, "").replace(prnt, "@media print{\n")
 
 
 def committed():
@@ -864,7 +868,7 @@ class Pages(unittest.TestCase):
                             got[os.path.relpath(os.path.join(dirpath, name), out)] = f.read()
                 outs.append(got)
             self.assertEqual(outs[0], outs[1])
-            self.assertEqual(len(outs[0]), 14)  # eleven pages, the two font files and the licence (T13z)
+            self.assertEqual(len(outs[0]), 16)  # eleven pages, the three font files and the two licences (T13z, T13aa)
             for name, pin in bd.FONT_FILES.items():
                 self.assertEqual(hashlib.sha256(outs[0][os.path.join(bd.FONT_DIR, name)]).hexdigest(), pin, name)
             with open(build.main(tmp), "rb") as f:
@@ -1940,28 +1944,39 @@ class Pages(unittest.TestCase):
         "": ('@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;'
              'src:url("fonts/InterVariable.woff2") format("woff2")}'
              '@font-face{font-family:"Inter";font-style:italic;font-weight:100 900;font-display:swap;'
-             'src:url("fonts/InterVariable-Italic.woff2") format("woff2")}'),
+             'src:url("fonts/InterVariable-Italic.woff2") format("woff2")}'
+             '@font-face{font-family:"Instrument Serif";font-style:normal;font-weight:400;font-display:swap;'
+             'src:url("fonts/InstrumentSerif-Regular.woff2") format("woff2")}'),
     }
     FONT_RULES["../"] = FONT_RULES[""].replace('url("fonts/', 'url("../fonts/')
     SANS = '--sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;'
+    DISPLAY = '--display:"Instrument Serif",Georgia,"Times New Roman",serif}'
 
     def test_font_files_pinned_and_in_the_output(self):
         self.assertEqual(bd.FONT_FILES, {
             "InterVariable.woff2": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
             "InterVariable-Italic.woff2": "e564f652916db6c139570fefb9524a77c4d48f30c92928de9db19b6b5c7a262a",
-            "LICENSE.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"})
-        sizes = {"InterVariable.woff2": 352240, "InterVariable-Italic.woff2": 387976, "LICENSE.txt": 4380}
+            "LICENSE.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+            "InstrumentSerif-Regular.woff2": "ca21b99b0d6b88a0dc34cebfe48104611e5c7f8f92746bed26c37aa470174322",
+            "OFL.txt": "129ed7618959716959f2941fdd5b49e0ad6e6c1d78726761786a00253d865521"})
+        sizes = {"InterVariable.woff2": 352240, "InterVariable-Italic.woff2": 387976, "LICENSE.txt": 4380,
+                 "InstrumentSerif-Regular.woff2": 27440, "OFL.txt": 4405}
         for name, pin in bd.FONT_FILES.items():
             for where in (os.path.join(FOLDER, bd.FONT_DIR), os.path.join(FOLDER, bd.OUT_DIR, bd.FONT_DIR)):
                 with open(os.path.join(where, name), "rb") as f:
                     raw = f.read()
                 self.assertEqual(hashlib.sha256(raw).hexdigest(), pin, (where, name))
                 self.assertEqual(len(raw), sizes[name], name)
-        with open(os.path.join(FOLDER, bd.FONT_DIR, "LICENSE.txt"), encoding="utf-8") as f:
-            self.assertIn("SIL OPEN FONT LICENSE Version 1.1", f.read())
+        for lic in ("LICENSE.txt", "OFL.txt"):
+            with open(os.path.join(FOLDER, bd.FONT_DIR, lic), encoding="utf-8") as f:
+                self.assertIn("SIL OPEN FONT LICENSE Version 1.1", f.read())
         with open(os.path.join(FOLDER, bd.FONT_DIR, "README.md"), encoding="utf-8") as f:
             note = f.read()
-        for s in ("Inter 4.1", "https://github.com/rsms/inter/releases/tag/v4.1", "2026-11-28", "SIL Open Font License 1.1"):
+        for s in ("Inter 4.1", "https://github.com/rsms/inter/releases/tag/v4.1", "2026-11-28", "SIL Open Font License 1.1",
+                  "| Inter (`InterVariable.woff2`, `InterVariable-Italic.woff2`) | `LICENSE.txt` |",
+                  "| Instrument Serif (`InstrumentSerif-Regular.woff2`) | `OFL.txt` |",
+                  "https://github.com/Instrument/instrument-serif", "65c0ef225f386a3c7e87570a4aa9cc0262c2fd81",
+                  "2026-11-29", "Version 1.000; ttfautohint (v1.8.4.7-5d5b);gftools[0.9.27]"):
             self.assertIn(s, note)
         for pin in bd.FONT_FILES.values():
             self.assertIn(pin, note)
@@ -1988,10 +2003,10 @@ class Pages(unittest.TestCase):
                 self.assertEqual(bd.font_css(base), self.FONT_RULES[base])
                 # the font rules: their own <style> block, first in the head, once
                 self.assertEqual(p.count("<style>%s</style>\n" % self.FONT_RULES[base]), 1, rel)
-                self.assertEqual(p.count("@font-face"), 2, rel)
+                self.assertEqual(p.count("@font-face"), 3, rel)
                 self.assertLess(p.index("<style>%s</style>" % self.FONT_RULES[base]), p.index(":root{"), rel)
                 # the files they name are the ones in the output, at that address from the page
-                for name in ("InterVariable.woff2", "InterVariable-Italic.woff2"):
+                for name in ("InterVariable.woff2", "InterVariable-Italic.woff2", "InstrumentSerif-Regular.woff2"):
                     target = os.path.normpath(os.path.join(FOLDER, bd.OUT_DIR, os.path.dirname(rel), base, "fonts", name))
                     self.assertTrue(os.path.isfile(target), (rel, target))
                 # the kept fallback: the system fonts after Inter
@@ -2005,7 +2020,7 @@ class Pages(unittest.TestCase):
                 self.assertNotIn("@import", p, rel)
         # each fails if its subject is removed
         p = self.on["7/index.html"]
-        self.assertNotEqual(p.replace("<style>%s</style>\n" % self.FONT_RULES["../"], "").count("@font-face"), 2)
+        self.assertNotEqual(p.replace("<style>%s</style>\n" % self.FONT_RULES["../"], "").count("@font-face"), 3)
         self.assertNotIn(self.SANS, main_css(p.replace(self.SANS, '--sans:"Inter",sans-serif;')))
         self.assertIsNotNone(re.search(r"(?i)https?:", p.replace('url("../fonts/', 'url("https://fonts.example/')))
 
@@ -2032,6 +2047,34 @@ class Pages(unittest.TestCase):
         for undone in (p.replace(PRINT_SANS, "@media print{\n"),
                        p.replace(PRINT_SANS, PRINT_SANS.replace("--sans:", '--sans:"Inter",')),
                        p.replace(self.SANS, self.SANS.replace('"Inter",', ""))):
+            with self.assertRaises(AssertionError):
+                check(undone, "7/index.html")
+
+    def test_title_font_on_screen_only(self):
+        """Her words of 2026-11-29 (T13aa): carry Instrument Serif, on screen only like Inter. The screen
+        title list names it first with Georgia and the serif fonts after it; the only rule using the
+        title list is h1; no print rule names it, and the main print block redefines the list without
+        it, so the title prints in Georgia even on a computer with Instrument Serif installed."""
+        def check(p, rel):
+            css = main_css(p)
+            screen = css.split("@media print{", 1)[0]
+            self.assertEqual(screen.count(self.DISPLAY), 1, rel)
+            self.assertEqual(re.findall(r"([^{}\n]+)\{[^{}]*var\(--display\)", p), ["h1"], rel)
+            self.assertTrue(css.count(PRINT_SANS + PRINT_DISPLAY) == 1, rel)
+            blocks = [b for s in re.findall(r"<style>(.*?)</style>", p, re.S) for b in print_blocks(s)]
+            for b in blocks:
+                self.assertNotIn("instrument", b.lower(), rel)
+            disp = [d for b in blocks for d in re.findall(r"--display:([^;}]*)", b)]
+            self.assertEqual(disp, ['Georgia,"Times New Roman",serif'], rel)
+            self.assertNotIn("font-family", "".join(blocks), rel)
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                check(p, rel)
+        # fails if either half is undone
+        p = self.on["7/index.html"]
+        for undone in (p.replace(PRINT_DISPLAY, ""),
+                       p.replace(PRINT_DISPLAY, PRINT_DISPLAY.replace("--display:", '--display:"Instrument Serif",')),
+                       p.replace(self.DISPLAY, self.DISPLAY.replace('"Instrument Serif",', ""))):
             with self.assertRaises(AssertionError):
                 check(undone, "7/index.html")
 

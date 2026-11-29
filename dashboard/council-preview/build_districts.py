@@ -2,11 +2,11 @@
 
     python -I -B build_districts.py
 
-Reads only data/districts.json, prose-districts.md and the three files in fonts/ (Inter 4.1 and
-its licence, each checked against its pinned SHA-256), all inside this folder, and writes
-dist/districts/index.html (the picker), dist/districts/<n>/index.html for districts 1 to 9,
-dist/districts/how-to-use.html and dist/districts/fonts/ (the two font files and the licence,
-copied unchanged; the pages load them by a same-site relative address).
+Reads only data/districts.json, prose-districts.md and the five files in fonts/ (Inter 4.1 and
+its licence, Instrument Serif and its licence, each checked against its pinned SHA-256), all inside
+this folder, and writes dist/districts/index.html (the picker), dist/districts/<n>/index.html for
+districts 1 to 9, dist/districts/how-to-use.html and dist/districts/fonts/ (the three font files and
+the two licences, copied unchanged; the pages load them by a same-site relative address).
 No network, no clock, no randomness: two builds from the same inputs are identical byte for
 byte. Standard library only.
 
@@ -34,6 +34,10 @@ FONT_FILES = {
     "InterVariable.woff2": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
     "InterVariable-Italic.woff2": "e564f652916db6c139570fefb9524a77c4d48f30c92928de9db19b6b5c7a262a",
     "LICENSE.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+    # Instrument Serif, the title face, on screen only (her words of 2026-11-29, T13aa: "carry it, on
+    # screen only like Inter"), from the font's own repository with its licence; see fonts/README.md
+    "InstrumentSerif-Regular.woff2": "ca21b99b0d6b88a0dc34cebfe48104611e5c7f8f92746bed26c37aa470174322",
+    "OFL.txt": "129ed7618959716959f2941fdd5b49e0ad6e6c1d78726761786a00253d865521",
 }
 
 WIDER_COUNT_ENABLED = True
@@ -901,6 +905,7 @@ footer.site{border-top:1px solid var(--line);margin-top:24px;padding:16px 0 32px
 @page{size:letter;margin:0.3in 0.45in}
 @media print{
 :root{--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+:root{--display:Georgia,"Times New Roman",serif}
 body{font-size:9pt;line-height:1.25;background:#fff}
 .wrap{max-width:none;padding:0}
 nav.pick,.switch-row,.actions,.skip,footer.site,.screen-only,.no-print,.how-sec{display:none!important}
@@ -1019,12 +1024,16 @@ CIT_CSS = "@media print{.cit-sec{order:4;break-inside:avoid}}"
 
 def font_css(base):
     """The two @font-face rules for Inter, upright and italic (variable, weights 100 to 900, so 400 to
-    700 as used). base: the relative path from the page to dist/districts/. The font list in --sans
-    keeps the system fonts after Inter, so the text shows if the files fail to load."""
+    700 as used), and one for Instrument Serif, the title face (regular only; the title is upright).
+    base: the relative path from the page to dist/districts/. The font lists in --sans and --display
+    keep the system fonts after them, so the text shows if the files fail to load. Both are screen
+    only: the print rules redefine both lists without them."""
     return "".join(
         '@font-face{font-family:"Inter";font-style:%s;font-weight:100 900;font-display:swap;'
         'src:url("%s%s/%s") format("woff2")}' % (style, base, FONT_DIR, name)
-        for style, name in (("normal", "InterVariable.woff2"), ("italic", "InterVariable-Italic.woff2")))
+        for style, name in (("normal", "InterVariable.woff2"), ("italic", "InterVariable-Italic.woff2"))) + (
+        '@font-face{font-family:"Instrument Serif";font-style:normal;font-weight:400;font-display:swap;'
+        'src:url("%s%s/InstrumentSerif-Regular.woff2") format("woff2")}' % (base, FONT_DIR))
 
 
 def head(title, script, robots=True, extra_css="", base=""):
