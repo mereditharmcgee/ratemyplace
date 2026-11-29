@@ -510,6 +510,24 @@ Kind: owner
 
 > Rental unit figures, and the list of emergencies, stated by ISD at the City Council hearing on November 16, 2026
 
+### source-10
+Source: the owner's words of 2026-11-29 (T13ac: "Yes, add both, with this wording"). District pages only: the ninth line of the on-screen Data sources list (not printed on page 1), and the first item of the print-only line "Sources for this part" on page 3 (her words of 2026-11-29: "Print on page 3"). No date (her words: "the 2026-11-17 snapshot line covers them").
+Kind: owner
+
+> Public Works Violations (Analyze Boston)
+
+### source-11
+Source: the owner's words of 2026-11-29 (T13ac). District pages only: the tenth line of the on-screen Data sources list (not printed on page 1), and the second item of the print-only line "Sources for this part" on page 3. No date and no full stop inside the line (her words of 2026-11-29); without a final full stop, the coordinator's reading, as none of the other lines in the list has one.
+Kind: owner
+
+> Problem Properties list: the city task force's public list, and the problem-property flag in the Short-Term Rental Eligibility data (Analyze Boston)
+
+### points-sources-lead
+Source: the owner's words of 2026-11-29 (T13ac: "as one run-in line in the same style as page 1", with her lead-in "Sources for this part:"). The lead-in of the print-only line at the end of the ordinance section, straight before her limits note; its colon is added by the style, as page 1's "Data sources:".
+Kind: owner
+
+> Sources for this part
+
 ## Header
 
 ### preview-line

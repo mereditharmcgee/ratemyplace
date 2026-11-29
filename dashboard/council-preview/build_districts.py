@@ -99,7 +99,11 @@ PAGE1_PRINT_SPACING = ("@media print{.head-row{padding-bottom:2px}.eyebrow{margi
                        ".context{margin-bottom:1px}.complaints-sec h2{margin-top:2px}"
                        ".complaints-sec .table-scroll{margin-bottom:2px}.methods h2{margin-top:2px}"
                        ".methods .print-block{margin-bottom:2px}}")
-SOURCES = ("source-1", "source-2", "source-3", "source-4", "source-5", "source-6", "source-7", "source-9")
+SOURCES = ("source-1", "source-2", "source-3", "source-4", "source-5", "source-6", "source-7", "source-9",
+           "source-10", "source-11")
+# Her two lines of 2026-11-29 (T13ac): on screen in the list, not printed on page 1 (they would not fit);
+# printed instead as one run-in line at the end of the ordinance section, straight before her note.
+PART_SOURCES = ("source-10", "source-11")
 
 
 # ---------------------------------------------------------------- inputs
@@ -752,6 +756,14 @@ def check_held_terms(page, fragments):
         raise ValueError("a held-back word outside the approved copy: %r" % rest[max(0, m.start() - 40):m.end() + 40])
 
 
+def part_sources(prose):
+    """Her print-only run-in line at the end of the ordinance section (the owner's words of 2026-11-29,
+    T13ac): "Sources for this part:" and the two lines of the Data sources list it names, from the same
+    prose blocks, styled as page 1's "Data sources:" paragraph. display:none on screen."""
+    return ('<div class="print-only pts-sources"><h3 id="pts-sources">%s</h3><ol aria-labelledby="pts-sources">%s</ol></div>\n'
+            % (prose("points-sources-lead"), "".join("<li>%s</li>" % prose(k) for k in PART_SOURCES)))
+
+
 def points_section(data, n, prose, view):
     pts = data["ordinance_points"]
     if pts.get("intro_facts") != INTRO_FACTS:
@@ -1008,7 +1020,11 @@ POINTS_CSS = (".points-label{margin:0 0 12px;font-size:14px;color:var(--ink-3);f
               ".points-label,.points-cap{font-size:9pt;margin:0 0 3px}"
               ".points-district{font-size:10pt;margin:3px 0 1px}"
               ".points-src{max-width:5.2in}"
-              ".points-src th[data-pts][hidden],.points-src td[data-pts][hidden]{display:table-cell!important}}")
+              ".points-src th[data-pts][hidden],.points-src td[data-pts][hidden]{display:table-cell!important}"
+              # her page-3 sources line (T13ac), in page 1's "Data sources:" style
+              ".points-sec .pts-sources{display:block;margin:0 0 3px}"
+              ".pts-sources h3,.pts-sources ol,.pts-sources li{display:inline;font-size:9pt;margin:0;padding:0}"
+              ".pts-sources h3::after{content:\": \"}.pts-sources ol li+li::before{content:\"; \"}}")
 
 
 # District pages only: the before-1920 comparison's styles. On screen a plain bar beside each
@@ -1168,7 +1184,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     if FLOOR_NOTE_PRINTS:  # her note, print only, the last line of page 3 (inside the last printed section)
         if not pts.endswith("</section>\n"):
             raise ValueError("the ordinance section must end the printout")
-        pts = pts[:-len("</section>\n")] + '<p class="print-only">%s</p>\n</section>\n' % prose("floor-note")
+        pts = pts[:-len("</section>\n")] + part_sources(prose) + '<p class="print-only">%s</p>\n</section>\n' % prose("floor-note")
     a(pts)
     # 6. how to use this page
     a('<div class="cols">\n<section class="how-sec" aria-labelledby="how"><h2 id="how">How to use this page</h2>\n%s\n</section>\n'
@@ -1186,7 +1202,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
         '<li%s>%s</li>' % ("" if k in PRINTED_LIMITS else ' class="no-print"', prose(k))
         for k in ("limit-1", "limit-2", "limit-3", "limit-4")))
     a('<div class="print-block"><h3 id="data-sources">Data sources</h3><ol aria-labelledby="data-sources">%s</ol></div>\n'
-      % "".join("<li>%s</li>" % prose(k) for k in SOURCES))
+      % "".join('<li%s>%s</li>' % (' class="no-print"' if k in PART_SOURCES else "", prose(k)) for k in SOURCES))
     a('<p class="no-print">Analysis engine commit <code>%s</code></p>\n' % e(pv["engine_commit"]))
     a('<p>Page link: <span class="page-link">%s%s</span></p>\n' % (e(link), ward_anchors(data, n)))
     # Print only, the foot of page 1 (the owner's words of 2026-11-22): display:none on screen, so not read out.

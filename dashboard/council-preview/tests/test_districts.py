@@ -530,6 +530,26 @@ def committed():
 # T13t: the owner's words of 2026-11-28, exact.
 # T13u: the ISD source line on the district pages, her words of 2026-11-28 ("Yes, drop it"); the older
 # preview keeps her line of 2026-11-20 (prose-sources.md block source-9).
+# her two source lines of 2026-11-29 (T13ac): on screen in the list, printed on page 3 as one run-in line
+SOURCE_10 = "Public Works Violations (Analyze Boston)"
+SOURCE_11 = ("Problem Properties list: the city task force's public list, and the problem-property flag in the "
+             "Short-Term Rental Eligibility data (Analyze Boston)")
+PART_SOURCES_LIS = '<li class="no-print">%s</li><li class="no-print">%s</li>' % (SOURCE_10, SOURCE_11)
+PART_SOURCES_LINE = ('<div class="print-only pts-sources"><h3 id="pts-sources">Sources for this part</h3>'
+                     '<ol aria-labelledby="pts-sources"><li>%s</li><li>%s</li></ol></div>\n' % (SOURCE_10, SOURCE_11))
+PART_SOURCES_CSS = ('.points-sec .pts-sources{display:block;margin:0 0 3px}'
+                    '.pts-sources h3,.pts-sources ol,.pts-sources li{display:inline;font-size:9pt;margin:0;padding:0}'
+                    '.pts-sources h3::after{content:": "}.pts-sources ol li+li::before{content:"; "}')
+
+
+def strip_part_sources(page):
+    """A district page without her two screen-only list lines and her page-3 sources line (T13ac), each
+    required exactly once, so the hashes of pages built before T13ac still hold."""
+    if page.count(PART_SOURCES_LIS) != 1 or page.count(PART_SOURCES_LINE) != 1:
+        raise AssertionError("her two source lines or her page-3 line are not on the page exactly once")
+    return page.replace(PART_SOURCES_LIS, "").replace(PART_SOURCES_LINE, "")
+
+
 SOURCE_9 = "Rental unit figures, and the list of emergencies, stated by ISD at the City Council hearing on November 16, 2026"
 SOURCE_9_OLD = ("Rental unit and inspection figures, and the list of emergencies, stated by ISD at the City Council "
                 "hearing on November 16, 2026")
@@ -1082,7 +1102,9 @@ class Pages(unittest.TestCase):
                 "retaliation or displacement, lack time, do not speak English or distrust the city may call less.",
                 "A low complaint rate is not evidence of good conditions."])
             sources = re.search(r'<ol aria-labelledby="data-sources">(.*?)</ol>', p).group(0)
-            self.assertNotIn("no-print", sources)
+            # all but her two lines of 2026-11-29 print; those two are screen only here (T13ac)
+            self.assertEqual(sources.count("no-print"), 2)
+            self.assertTrue(sources.endswith(PART_SOURCES_LIS + "</ol>"))
             self.assertEqual(p.count('<p class="no-print">'), 5)  # T13t: her floor note is the fifth, screen only
             self.assertEqual(p.count('<p class="no-print">%s</p>' % FLOOR_NOTE), 1)
 
@@ -1221,6 +1243,7 @@ class Pages(unittest.TestCase):
                 if rel != "index.html":
                     p = old_how(p)  # her four how-to steps (T13s) are checked on their own
                 if rel[0].isdigit():
+                    p = strip_part_sources(p)  # her two source lines and her page-3 line (T13ac), checked on their own
                     p = mask_floor_page(p)  # lower limits shown as 0 and her note (T13t), checked on their own
                     # her shortened ISD source line (T13u) is checked on its own; put the earlier one back
                     self.assertEqual(p.count("<li>%s</li>" % SOURCE_9), 1, rel)
@@ -2375,7 +2398,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(blocks["source-9"]["kind"], "owner")
         self.assertTrue(blocks["source-9"]["source"].startswith("the owner's words of 2026-11-28 (T13u)"))
         self.assertIn("Block source-8", blocks["source-9"]["source"])
-        self.assertEqual(bd.SOURCES[-1], "source-9")
+        self.assertEqual(bd.SOURCES.index("source-9"), 7)  # the eighth line; her two lines of T13ac follow
         self.assertNotIn("source-8", bd.SOURCES)
         for pages in (self.on, self.off):
             for rel, p in pages.items():
@@ -2390,6 +2413,79 @@ class Pages(unittest.TestCase):
         # the older preview's own block is unchanged
         with open(os.path.join(FOLDER, "prose-sources.md"), encoding="utf-8") as f:
             self.assertIn("> %s\n" % SOURCE_9_OLD, f.read())
+
+    def test_part_sources_in_the_list(self):
+        """T13ac: her two lines, word for word, the ninth and tenth items of the Data sources list on
+        every district page, after the other eight in their order; screen only there (not printed on
+        page 1); no date; not on the picker or the how-to file. Fails if either is removed or reworded."""
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        for k, text in (("source-10", SOURCE_10), ("source-11", SOURCE_11), ("points-sources-lead", "Sources for this part")):
+            self.assertEqual(blocks[k]["text"], text)
+            self.assertEqual(blocks[k]["kind"], "owner")
+            self.assertTrue(blocks[k]["source"].startswith("the owner's words of 2026-11-29 (T13ac"), k)
+            self.assertIsNone(re.search(r"\d|January|February|March|April|May|June|July|August|September|October|"
+                                        r"November|December|\.$", text), k)
+        self.assertEqual(bd.SOURCES, ("source-1", "source-2", "source-3", "source-4", "source-5", "source-6", "source-7",
+                                      "source-9", "source-10", "source-11"))
+        self.assertEqual(bd.PART_SOURCES, ("source-10", "source-11"))
+        first8 = [blocks[k]["text"] for k in bd.SOURCES[:8]]
+
+        def check(p, rel):
+            ol = re.search(r'<ol aria-labelledby="data-sources">(.*?)</ol>', p).group(1)
+            items = re.findall(r'<li( class="no-print")?>(.*?)</li>', ol)
+            self.assertEqual([_html.unescape(t) for c, t in items], first8 + [SOURCE_10, SOURCE_11], rel)
+            self.assertEqual([bool(c) for c, t in items], [False] * 8 + [True, True], rel)
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                if rel[0].isdigit():
+                    check(p, rel)
+                else:
+                    self.assertNotIn(SOURCE_10, p, rel)
+                    self.assertNotIn("Problem Properties list:", p, rel)
+        p = self.on["7/index.html"]
+        for bad in (p.replace("<li class=\"no-print\">%s</li>" % SOURCE_10, ""),
+                    p.replace(SOURCE_11, SOURCE_11.replace("task force's", "task force")),
+                    p.replace(PART_SOURCES_LIS, PART_SOURCES_LIS.replace(' class="no-print"', ""))):
+            with self.assertRaises(AssertionError):
+                check(bad, "7/index.html")
+
+    def test_part_sources_print_line(self):
+        """T13ac: her page-3 line, print only, at the end of the ordinance section straight before her
+        limits note (still the section's last line): the lead-in and the list's own two lines, from the
+        same blocks, in page 1's "Data sources:" run-in style (9pt, lead-in with ": ", "; " between items,
+        no full stop at the end, as page 1's paragraph). Fails if it is removed, moved, reworded or shown
+        on screen."""
+        css_page1 = (".methods h3,.methods ul,.methods ol,.methods li{display:inline;font-size:9pt;margin:0;padding:0}\n"
+                     ".methods h3::after{content:\": \"}\n.methods ol li+li::before{content:\"; \"}")
+        self.assertIn(css_page1, bd.CSS)
+        prnt = bd.POINTS_CSS.split("@media print{", 1)[1]
+        self.assertEqual(prnt.count(PART_SOURCES_CSS), 1)
+        self.assertNotIn("pts-sources", bd.POINTS_CSS.split("@media print{", 1)[0])
+        end = PART_SOURCES_LINE + '<p class="print-only">%s</p>\n</section>\n' % FLOOR_NOTE
+
+        def check(p, rel):
+            sec = re.search(r'<section class="points-sec".*?</section>\n', p, re.S).group(0)
+            self.assertTrue(sec.endswith(end), rel)
+            self.assertEqual(p.count(PART_SOURCES_LINE), 1, rel)
+            self.assertEqual(p.count('id="pts-sources"'), 1, rel)
+            self.assertIn(PART_SOURCES_CSS, p, rel)
+            self.assertNotIn("Sources for this part", " ".join(text_of(re.sub(r'<div class="print-only pts-sources">.*?</div>', " ", p)).split()), rel)
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                check(p, n)
+                # the two items are the list's own two lines, the same text
+                ol = re.search(r'<ol aria-labelledby="data-sources">(.*?)</ol>', p).group(1)
+                self.assertEqual(re.findall(r'<li class="no-print">(.*?)</li>', ol),
+                                 re.findall(r"<li>(.*?)</li>", re.search(r'<ol aria-labelledby="pts-sources">(.*?)</ol>', p).group(1)))
+                self.assertIsNone(bd.HELD_TERMS_RE.search(PART_SOURCES_LINE))
+        p = self.on["7/index.html"]
+        moved = p.replace(PART_SOURCES_LINE, "").replace('<p class="points-unseen">', PART_SOURCES_LINE + '<p class="points-unseen">', 1)
+        for bad in (p.replace(PART_SOURCES_LINE, ""), moved,
+                    p.replace(PART_SOURCES_LINE, PART_SOURCES_LINE.replace("Sources for this part", "Sources")),
+                    p.replace(PART_SOURCES_LINE, PART_SOURCES_LINE.replace("print-only pts-sources", "pts-sources"))):
+            with self.assertRaises(AssertionError):
+                check(bad, 7)
 
     def test_points_no_cases_line(self):
         """T13v: the line under the points table reads her words of 2026-11-28 ("in this section"),
