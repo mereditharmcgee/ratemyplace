@@ -686,6 +686,20 @@ def owners(v):
     return n0(v)
 
 
+# The bold lead-in of the owner's last paragraph in the ordinance section (her words of 2026-11-28,
+# T13y: "bold it, styled like the other lead-ins"): the paragraph's first sentence, unchanged.
+UNSEEN_LEAD = "What we can't see."
+
+
+def unseen_paragraph(text):
+    """The owner's last paragraph (escaped text, fill-in done) with its first sentence as a <strong>
+    lead-in, as the other parts' lead-ins. Refuses a paragraph that does not open with it."""
+    lead = html.escape(UNSEEN_LEAD, quote=False)
+    if not text.startswith(lead + " "):
+        raise ValueError("the last paragraph must open with its lead-in: " + UNSEEN_LEAD)
+    return '<p class="points-unseen"><strong>%s</strong>%s</p>' % (lead, text[len(lead):])
+
+
 def points_fragments(prose_text):
     """The exact HTML fragments of the owner's approved copy that may carry the held-back words.
     prose_text: block id -> the block's text."""
@@ -693,7 +707,7 @@ def points_fragments(prose_text):
     out = ['<h2 id="points">%s</h2>' % t("points-heading"),
            '<p class="why"><strong>%s</strong> %s</p>' % (t("points-intro-title"), t("points-intro-rest")),
            '<p class="note">%s</p>' % t("points-no-cases"),
-           '<p class="points-unseen">%s</p>' % t("points-unseen").replace("{count}", FEWER_THAN_5),
+           unseen_paragraph(t("points-unseen").replace("{count}", FEWER_THAN_5)),
            '<p class="print-only">%s</p>' % P1_FOOT]  # her page-1 foot line (T13r)
     out += how_fragments(prose_text)  # the how-to step naming the section (T13s)
     for kind, pts, check in POINTS_ROWS:
@@ -756,8 +770,8 @@ def points_section(data, n, prose, view):
              % "".join('<th scope="col" class="n" data-pts="%s">%s</th>' % (v, e(word)) for _, v, word in POINT_POSITIONS))
     out.append(table_box("points-sources", prose("points-sources-caption"), shead,
                          "<tbody>%s</tbody>" % "".join(srows), "points-src"))
-    out.append('<p class="points-unseen">%s</p>\n</section>\n' % prose("points-unseen", count=owners(
-        pts["citywide_owners_within_two_points"])))
+    out.append('%s\n</section>\n' % unseen_paragraph(prose("points-unseen", count=owners(
+        pts["citywide_owners_within_two_points"]))))
     return "".join(out)
 
 

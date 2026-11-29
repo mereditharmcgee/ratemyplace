@@ -375,7 +375,7 @@ Kind: owner
 > This part is the same for both counts.
 
 ### points-unseen
-Source: the owner's words of 2026-11-26, in place of the brief's slider text. Fill-in: the small-count mark for the owners within two points of the threshold across Boston.
+Source: the owner's words of 2026-11-26, in place of the brief's slider text. Fill-in: the small-count mark for the owners within two points of the threshold across Boston. Its first sentence, "What we can't see.", is shown bold as a lead-in, like the other parts' lead-ins: her words of 2026-11-28 (T13y). The words are unchanged.
 Kind: owner
 
 > What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, and unregistered rental units. Across Boston, {count} owners are within two points of the threshold, so a single unseen violation could put them on the list.
@@ -688,3 +688,4 @@ Ordinance points:
 - `Unpaid fines over $1,000` — the owner's words of 2026-11-26 (a row of the sources table)
 - `{n} owners` — the owner's words of 2026-11-26 (a cell of the sources table)
 - `fewer than 5 owners` — the owner's words of 2026-11-26 (a cell of the sources table; the small-count rule)
+- `What we can't see.` — the owner's words of 2026-11-26 (the first sentence of block points-unseen, shown bold as its lead-in by her words of 2026-11-28, T13y)

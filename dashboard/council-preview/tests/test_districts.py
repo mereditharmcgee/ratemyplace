@@ -1555,6 +1555,31 @@ class Pages(unittest.TestCase):
             self.assertNotEqual(bad, p)
             self.assertNotEqual(bad.count(heading + SAME_BOTH_LINE), 1)
 
+    def test_points_unseen_lead_in(self):
+        """T13y: the last paragraph's first sentence is a bold lead-in (<strong> at the start, as the
+        other parts' lead-ins), her words unchanged; dropping the bold or changing a word fails."""
+        self.assertEqual(bd.UNSEEN_LEAD, "What we can't see.")
+        self.assertTrue(POINTS_UNSEEN.startswith(bd.UNSEEN_LEAD + " "))
+        para = '<p class="points-unseen"><strong>%s</strong>%s</p>' % (bd.UNSEEN_LEAD, POINTS_UNSEEN[len(bd.UNSEEN_LEAD):])
+        frags = fragments()
+        self.assertIn(para, frags)
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                self.assertEqual(p.count(para), 1, n)
+                self.assertIn(para, self.section(p), n)
+                self.assertIn(POINTS_UNSEEN, " ".join(_html.unescape(text_of(p)).split()), n)
+        p = self.on["7/index.html"]
+        plain = '<p class="points-unseen">%s</p>' % POINTS_UNSEEN
+        for bad in (p.replace(para, plain),                                            # bold dropped
+                    p.replace(para, para.replace("can't see", "cannot see")),          # a word changed
+                    p.replace(para, para.replace("</strong> Two kinds", " Two kinds</strong>"))):  # lead-in moved
+            self.assertNotEqual(bad, p)
+            with self.assertRaises(ValueError):
+                bd.check_held_terms(bad, frags)
+        with self.assertRaises(ValueError):
+            bd.unseen_paragraph("We can't see. Two kinds")
+
     def test_points_table_cells(self):
         p = self.on["4/index.html"]
         t = re.search(r'<table id="points-table">.*?</table>', p, re.S).group(0)
