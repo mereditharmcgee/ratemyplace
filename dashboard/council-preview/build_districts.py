@@ -159,8 +159,13 @@ def label_patterns(labels):
 
 
 def check_labels(page, outputs, patterns):
-    """Every visible string must be a number, a block's text, or a listed label. Refuse otherwise."""
+    """Every visible string must be a number, a block's text, or a listed label. Refuse otherwise.
+    The bold lead-in "What we can't see." is not a label: it passes only at the start of its own
+    paragraph, where it is read together with the rest of the paragraph as that block's text (T13ab);
+    anywhere else it is refused like any other unlisted string."""
     body = re.sub(r"<style>.*?</style>|<script>.*?</script>", " ", page, flags=re.S)
+    lead = html.escape(UNSEEN_LEAD, quote=False)
+    body = body.replace('<p class="points-unseen"><strong>%s</strong>' % lead, '<p class="points-unseen">' + lead)
     outs = sorted(set(outputs), key=len, reverse=True)
     for node in re.split(r"<[^>]+>", body):
         rest = html.unescape(node).strip()

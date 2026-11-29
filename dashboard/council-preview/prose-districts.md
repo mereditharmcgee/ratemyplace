@@ -688,4 +688,3 @@ Ordinance points:
 - `Unpaid fines over $1,000` — the owner's words of 2026-11-26 (a row of the sources table)
 - `{n} owners` — the owner's words of 2026-11-26 (a cell of the sources table)
 - `fewer than 5 owners` — the owner's words of 2026-11-26 (a cell of the sources table; the small-count rule)
-- `What we can't see.` — the owner's words of 2026-11-26 (the first sentence of block points-unseen, shown bold as its lead-in by her words of 2026-11-28, T13y)

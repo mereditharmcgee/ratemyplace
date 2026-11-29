@@ -1629,6 +1629,62 @@ class Pages(unittest.TestCase):
         with self.assertRaises(ValueError):
             bd.unseen_paragraph("We can't see. Two kinds")
 
+    def test_unseen_lead_in_only_in_its_own_paragraph(self):
+        """T13ab: "What we can't see." is not a label. The label check takes it only at the start of its
+        own paragraph, read with the rest of that paragraph as block points-unseen; the same words
+        anywhere else, bold or not, are refused."""
+        labels = bd.read_labels(os.path.join(FOLDER, bd.PROSE))
+        self.assertNotIn(bd.UNSEEN_LEAD, labels)
+        d = committed()
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        para_open = '<p class="points-unseen"><strong>%s</strong>' % bd.UNSEEN_LEAD
+        plants = (
+            lambda p: p.replace("</main>", "<p><strong>%s</strong></p>\n</main>" % bd.UNSEEN_LEAD, 1),
+            lambda p: p.replace("</main>", "<p>%s</p>\n</main>" % bd.UNSEEN_LEAD, 1),
+            lambda p: p.replace("</main>", "<h3>%s</h3>\n</main>" % bd.UNSEEN_LEAD, 1),
+            # the whole paragraph again, but not as its own paragraph (another class)
+            lambda p: p.replace("</main>", re.search(r'<p class="points-unseen">.*?</p>', p).group(0)
+                                .replace('class="points-unseen"', 'class="points-label"') + "\n</main>", 1),
+            # its own paragraph with the rest of the words gone
+            lambda p: re.sub(r'(<p class="points-unseen"><strong>[^<]*</strong>)[^<]*</p>', r"\1</p>", p, count=1),
+        )
+        original = bd.checked
+        try:
+            seen = []
+            bd.checked = lambda page, prose, lab: seen.append(page) or original(page, prose, lab)
+            bd.render_district(d, blocks, 7, True, labels)  # the built page passes as is
+            self.assertEqual(seen[0].count(para_open), 1)
+            for plant in plants:
+                bd.checked = lambda page, prose, lab, plant=plant: original(plant(page), prose, lab)
+                with self.assertRaisesRegex(ValueError, "not listed in prose-districts.md"):
+                    bd.render_district(d, blocks, 7, True, labels)
+        finally:
+            bd.checked = original
+
+    def test_own_district_row_bold_on_screen_and_in_print(self):
+        """T13ab: in the before-1920 comparison the page's own district row (class cur) is bold, 600, on
+        screen and in print alike: the screen rule sets it and no print rule changes the weight; every
+        other row keeps the table's weights. Fails if the bold is removed."""
+        rule = ".age-cmp-box tr.cur th,.age-cmp-box tr.cur td{background:var(--paper);font-weight:600}"
+
+        def check(css):
+            screen, prnt = css.split("@media print{", 1)
+            self.assertEqual(screen.count(rule), 1)
+            self.assertNotIn("font-weight", prnt)
+            self.assertEqual(re.findall(r"tr\.cur[^{]*\{[^}]*font-weight:(\d+)", screen), ["600"])
+        check(bd.AGE_CMP_CSS)
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                self.assertEqual(p.count(bd.AGE_CMP_CSS), 1, n)
+                t = re.search(r'<table id="age-before-1920">.*?</table>', p, re.S).group(0)
+                cur = re.findall(r'<tr class="cur" aria-current="true"><th scope="row">([^<]*)</th>', t)
+                self.assertEqual(cur, ["District %d" % n], n)
+                self.assertEqual(t.count('class="cur"'), 1, n)
+        for undone in (bd.AGE_CMP_CSS.replace(";font-weight:600}", "}"), bd.AGE_CMP_CSS.replace(rule, "")):
+            with self.assertRaises(AssertionError):
+                check(undone)
+
     def test_points_table_cells(self):
         p = self.on["4/index.html"]
         t = re.search(r'<table id="points-table">.*?</table>', p, re.S).group(0)
