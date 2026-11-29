@@ -689,13 +689,28 @@ def district_text(rel, text):
     return text
 
 
+def text_file(path):
+    """A file in the folder, opened as text for the folder-wide checks. The two Inter font files
+    (T13z) are binary and hold no prose: each is let through only if it is byte for byte the pinned
+    release file (build_districts.FONT_FILES), and then reads as empty. Any other binary file fails."""
+    name = os.path.basename(path)
+    if name.endswith(".woff2"):
+        import build_districts as bd  # noqa: E402  (imported here so the older tests load without it)
+        with open(path, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        if bd.FONT_FILES.get(name) != digest:
+            raise AssertionError("a font file that is not the pinned release file: " + path)
+        return _io.StringIO("")
+    return open(path, encoding="utf-8")
+
+
 class Folder(unittest.TestCase):
     def test_no_excluded_terms_in_any_file(self):
         for dirpath, dirnames, files in os.walk(FOLDER):
             dirnames[:] = [d for d in dirnames if d != "__pycache__"]
             for name in files:
                 rel = os.path.relpath(os.path.join(dirpath, name), FOLDER)
-                with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                with text_file(os.path.join(dirpath, name)) as f:
                     self.assertEqual(excluded_hits(district_text(rel, f.read())), [], name)
 
     def test_district_exemption_is_narrow(self):

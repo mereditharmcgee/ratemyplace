@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build  # noqa: E402
 import build_districts as bd  # noqa: E402
 import export_districts as ex  # noqa: E402
-from test_council_preview import excluded_hits  # noqa: E402
+from test_council_preview import excluded_hits, text_file  # noqa: E402
 import held_words  # noqa: E402
 
 PROV = {"manifest_sha256": "a" * 64, "ward_layer_manifest_sha256": "b" * 64, "git_commit": "c" * 40, "scope": "full"}
@@ -482,6 +482,27 @@ def check_closed_list(tc, data):
                     tc.assertFalse(1 <= cell["buildings"] <= 4)
 
 
+def main_css(page):
+    """The page's main stylesheet (the <style> block that holds :root), not the font rules (T13z)."""
+    blocks = re.findall(r"<style>(.*?)</style>", page, re.S)
+    main = [b for b in blocks if ":root{" in b]
+    if len(main) != 1:
+        raise AssertionError("not exactly one main stylesheet")
+    return main[0]
+
+
+FONT_CSP = "font-src &#x27;self&#x27;; "
+
+
+def strip_fonts(page, rel):
+    """A built page without its font rules and the CSP's font-src (T13z), each required exactly once,
+    so the hashes of pages built before T13z still hold."""
+    rules = "<style>%s</style>\n" % bd.font_css("../" if rel[0].isdigit() else "")
+    if page.count(rules) != 1 or page.count(FONT_CSP) != 1:
+        raise AssertionError("the font rules or font-src are not on the page exactly once: " + rel)
+    return page.replace(rules, "").replace(FONT_CSP, "")
+
+
 def committed():
     with open(os.path.join(FOLDER, bd.DATA), encoding="utf-8") as f:
         return json.load(f)
@@ -817,6 +838,7 @@ class Pages(unittest.TestCase):
             os.makedirs(os.path.join(tmp, "data"))
             for rel in ("data/districts.json", "data/counts.json", "prose-districts.md", "prose-sources.md", "opening.md"):
                 shutil.copy(os.path.join(FOLDER, rel), os.path.join(tmp, rel))
+            shutil.copytree(os.path.join(FOLDER, bd.FONT_DIR), os.path.join(tmp, bd.FONT_DIR))
             outs = []
             for _ in range(2):
                 out = bd.main(tmp)
@@ -827,7 +849,9 @@ class Pages(unittest.TestCase):
                             got[os.path.relpath(os.path.join(dirpath, name), out)] = f.read()
                 outs.append(got)
             self.assertEqual(outs[0], outs[1])
-            self.assertEqual(len(outs[0]), 11)
+            self.assertEqual(len(outs[0]), 14)  # eleven pages, the two font files and the licence (T13z)
+            for name, pin in bd.FONT_FILES.items():
+                self.assertEqual(hashlib.sha256(outs[0][os.path.join(bd.FONT_DIR, name)]).hexdigest(), pin, name)
             with open(build.main(tmp), "rb") as f:
                 self.assertEqual(hashlib.sha256(f.read()).hexdigest(),
                                  "e1deb4d1d5e39becfcbb8035ca3b2ef392b9db817503e1813fef852592e6cd81")
@@ -843,13 +867,18 @@ class Pages(unittest.TestCase):
             os.makedirs(os.path.join(tmp, "data"))
             shutil.copy(os.path.join(FOLDER, bd.DATA), os.path.join(tmp, "data"))
             shutil.copy(os.path.join(FOLDER, bd.PROSE), tmp)
+            shutil.copytree(os.path.join(FOLDER, bd.FONT_DIR), os.path.join(tmp, bd.FONT_DIR))
             builtins.open = spy
             try:
                 bd.main(tmp)
             finally:
                 builtins.open = real_open
             reads = [p for p in opened if not p.startswith(os.path.join(os.path.abspath(tmp), "dist"))]
-            self.assertEqual(sorted({os.path.basename(p) for p in reads}), ["districts.json", "prose-districts.md"])
+            self.assertEqual(sorted({os.path.basename(p) for p in reads}),
+                             sorted(["districts.json", "prose-districts.md"] + list(bd.FONT_FILES)))
+            for p in reads:
+                if os.path.basename(p) in bd.FONT_FILES:
+                    self.assertEqual(os.path.dirname(p), os.path.join(os.path.abspath(tmp), bd.FONT_DIR))
 
     def test_approved_copy_word_for_word(self):
         t = " ".join(text_of(self.off["7/index.html"]).split())
@@ -1117,7 +1146,7 @@ class Pages(unittest.TestCase):
             dirnames[:] = [d for d in dirnames if d != "__pycache__"]
             for name in files:
                 if name.endswith((".html", ".md", ".py", ".json")):
-                    with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                    with text_file(os.path.join(dirpath, name)) as f:
                         self.assertNotIn(old, f.read(), name)
 
     def test_housing_age_sentence_and_caption(self):
@@ -1169,6 +1198,7 @@ class Pages(unittest.TestCase):
             h = hashlib.sha256()
             for rel in sorted(pages):
                 p = pages[rel]
+                p = strip_fonts(p, rel)  # the Inter font rules and their CSP word (T13z), checked on their own
                 if rel != "index.html":
                     p = old_how(p)  # her four how-to steps (T13s) are checked on their own
                 if rel[0].isdigit():
@@ -1184,7 +1214,7 @@ class Pages(unittest.TestCase):
                     self.assertRegex(p, r'<p>Page link: <span class="page-link">[^\n]*</span></p>\n'
                                         + re.escape(element) + r'</section>\n</div>\n')
                     # print only: hidden on screen (display:none, so not read out), shown in print
-                    css = p[p.index("<style>") + 7:p.index("</style>")]
+                    css = main_css(p)
                     screen, prnt = css.split("@media print{", 1)
                     self.assertIn("\n.print-only{display:none}\n", screen)
                     self.assertIn("\n.print-only{display:inline}\n", prnt)
@@ -1294,7 +1324,7 @@ class Pages(unittest.TestCase):
         for dirpath, dirnames, files in os.walk(FOLDER):
             dirnames[:] = [x for x in dirnames if x != "__pycache__"]
             for name in files:
-                with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                with text_file(os.path.join(dirpath, name)) as f:
                     self.assertNotIn(AGE_CMP_OLD_CAPTION, f.read(), name)
         for lab in ("Built before 1920", "With a recorded build year", "Area", "Share", "Boston", "District {n}"):
             self.assertIn(lab, labels)
@@ -1433,7 +1463,7 @@ class Pages(unittest.TestCase):
         for dirpath, dirnames, files in os.walk(FOLDER):
             dirnames[:] = [x for x in dirnames if x != "__pycache__"]
             for name in files:
-                with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                with text_file(os.path.join(dirpath, name)) as f:
                     self.assertNotIn(old, f.read(), name)
         labels = bd.read_labels(os.path.join(FOLDER, bd.PROSE))
         for lab in ("Inspector citations", "Buildings with a citation", "Per 1,000 rental units", "Citations",
@@ -1445,7 +1475,7 @@ class Pages(unittest.TestCase):
         for dirpath, dirnames, files in os.walk(FOLDER):
             dirnames[:] = [x for x in dirnames if x != "__pycache__"]
             for name in files:
-                with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                with text_file(os.path.join(dirpath, name)) as f:
                     self.assertNotIn(self.CIT_OLD_CAPTION, f.read(), name)
         # the same caption in both views of the count switch
         for n in range(1, 10):
@@ -1693,7 +1723,7 @@ class Pages(unittest.TestCase):
         for dirpath, dirnames, files in os.walk(FOLDER):
             dirnames[:] = [x for x in dirnames if x != "__pycache__"]
             for name in files:
-                with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                with text_file(os.path.join(dirpath, name)) as f:
                     text = f.read()
                 for o in olds:
                     self.assertNotIn(o, text, name)
@@ -1858,12 +1888,17 @@ class Pages(unittest.TestCase):
                 shutil.copy(os.path.join(FOLDER, name), tmp)
             os.makedirs(os.path.join(tmp, "data"))
             shutil.copy(os.path.join(FOLDER, bd.DATA), os.path.join(tmp, "data"))
+            shutil.copytree(os.path.join(FOLDER, bd.FONT_DIR), os.path.join(tmp, bd.FONT_DIR))
             out = bd.main(tmp)
             seen = 0
             for dirpath, dirnames, files in os.walk(out):
                 for name in files:
-                    self.check_built_file(os.path.join(dirpath, name))
-                    seen += 1
+                    if name.endswith(".html"):
+                        self.check_built_file(os.path.join(dirpath, name))
+                        seen += 1
+                    else:  # the fonts and licence, byte for byte the pinned release files (T13z)
+                        with open(os.path.join(dirpath, name), "rb") as f:
+                            self.assertEqual(hashlib.sha256(f.read()).hexdigest(), bd.FONT_FILES[name], name)
             self.assertEqual(seen, 11)
 
     def test_housing_age_scripts_off_and_order(self):
@@ -1883,6 +1918,90 @@ class Pages(unittest.TestCase):
             self.assertNotIn(w, text_of(self.on["7/index.html"]).lower())
         self.assertIn("This part is shown for the main count only.</p>", self.on["7/index.html"].split('id="age"')[1][:300])
         self.assertNotIn("This part is shown", self.off["7/index.html"])
+
+    # ------------------------------------------------ Inter carried with the pages (T13z, the owner's words of 2026-11-28)
+
+    FONT_RULES = {
+        "": ('@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;'
+             'src:url("fonts/InterVariable.woff2") format("woff2")}'
+             '@font-face{font-family:"Inter";font-style:italic;font-weight:100 900;font-display:swap;'
+             'src:url("fonts/InterVariable-Italic.woff2") format("woff2")}'),
+    }
+    FONT_RULES["../"] = FONT_RULES[""].replace('url("fonts/', 'url("../fonts/')
+    SANS = '--sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;'
+
+    def test_font_files_pinned_and_in_the_output(self):
+        self.assertEqual(bd.FONT_FILES, {
+            "InterVariable.woff2": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
+            "InterVariable-Italic.woff2": "e564f652916db6c139570fefb9524a77c4d48f30c92928de9db19b6b5c7a262a",
+            "LICENSE.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"})
+        sizes = {"InterVariable.woff2": 352240, "InterVariable-Italic.woff2": 387976, "LICENSE.txt": 4380}
+        for name, pin in bd.FONT_FILES.items():
+            for where in (os.path.join(FOLDER, bd.FONT_DIR), os.path.join(FOLDER, bd.OUT_DIR, bd.FONT_DIR)):
+                with open(os.path.join(where, name), "rb") as f:
+                    raw = f.read()
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), pin, (where, name))
+                self.assertEqual(len(raw), sizes[name], name)
+        with open(os.path.join(FOLDER, bd.FONT_DIR, "LICENSE.txt"), encoding="utf-8") as f:
+            self.assertIn("SIL OPEN FONT LICENSE Version 1.1", f.read())
+        with open(os.path.join(FOLDER, bd.FONT_DIR, "README.md"), encoding="utf-8") as f:
+            note = f.read()
+        for s in ("Inter 4.1", "https://github.com/rsms/inter/releases/tag/v4.1", "2026-11-28", "SIL Open Font License 1.1"):
+            self.assertIn(s, note)
+        for pin in bd.FONT_FILES.values():
+            self.assertIn(pin, note)
+        # a font file missing or changed: the build refuses
+        for broken in ("missing", "changed"):
+            with tempfile.TemporaryDirectory() as tmp:
+                os.makedirs(os.path.join(tmp, "data"))
+                shutil.copy(os.path.join(FOLDER, bd.DATA), os.path.join(tmp, "data"))
+                shutil.copy(os.path.join(FOLDER, bd.PROSE), tmp)
+                shutil.copytree(os.path.join(FOLDER, bd.FONT_DIR), os.path.join(tmp, bd.FONT_DIR))
+                path = os.path.join(tmp, bd.FONT_DIR, "InterVariable-Italic.woff2")
+                if broken == "missing":
+                    os.remove(path)
+                else:
+                    with open(path, "ab") as f:
+                        f.write(b"\0")
+                with self.assertRaises((ValueError, OSError)):
+                    bd.main(tmp)
+
+    def test_font_rules_on_every_page(self):
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                base = "../" if rel[0].isdigit() else ""
+                self.assertEqual(bd.font_css(base), self.FONT_RULES[base])
+                # the font rules: their own <style> block, first in the head, once
+                self.assertEqual(p.count("<style>%s</style>\n" % self.FONT_RULES[base]), 1, rel)
+                self.assertEqual(p.count("@font-face"), 2, rel)
+                self.assertLess(p.index("<style>%s</style>" % self.FONT_RULES[base]), p.index(":root{"), rel)
+                # the files they name are the ones in the output, at that address from the page
+                for name in ("InterVariable.woff2", "InterVariable-Italic.woff2"):
+                    target = os.path.normpath(os.path.join(FOLDER, bd.OUT_DIR, os.path.dirname(rel), base, "fonts", name))
+                    self.assertTrue(os.path.isfile(target), (rel, target))
+                # the kept fallback: the system fonts after Inter
+                self.assertEqual(main_css(p).count(self.SANS), 1, rel)
+                # same-site fonts only, and no outside address anywhere on the page
+                csp = re.search(r'Content-Security-Policy" content="([^"]*)"', p).group(1)
+                self.assertIn("font-src &#x27;self&#x27;;", csp, rel)
+                self.assertIn("default-src &#x27;none&#x27;", csp, rel)
+                self.assertIsNone(re.search(r"(?i)https?:|//[a-z0-9.-]+\.[a-z]{2,}|fonts\.g|googleapis|gstatic", p), rel)
+                self.assertNotIn("<link rel=\"stylesheet\"", p, rel)
+                self.assertNotIn("@import", p, rel)
+        # each fails if its subject is removed
+        p = self.on["7/index.html"]
+        self.assertNotEqual(p.replace("<style>%s</style>\n" % self.FONT_RULES["../"], "").count("@font-face"), 2)
+        self.assertNotIn(self.SANS, main_css(p.replace(self.SANS, '--sans:"Inter",sans-serif;')))
+        self.assertIsNotNone(re.search(r"(?i)https?:", p.replace('url("../fonts/', 'url("https://fonts.example/')))
+
+    def test_visible_text_unchanged_by_the_fonts(self):
+        """The fonts add no visible wording: each page without its font rules and font-src is the page
+        as it was."""
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                self.assertEqual(text_of(strip_fonts(p, rel)).split(), text_of(p).split(), rel)
+                self.assertNotIn("Inter", text_of(p), rel)
+                self.assertNotIn("License", text_of(p), rel)
 
     def test_how_to_file(self):
         p = self.on["how-to-use.html"]
@@ -2067,7 +2186,7 @@ class Pages(unittest.TestCase):
                 pts = p[p.index('<section class="points-sec"'):]
                 pts = pts[:pts.index("</section>") + len("</section>")]
                 self.assertTrue(pts.endswith(printed + "</section>"), rel)
-                css = p[p.index("<style>") + 7:p.index("</style>")]
+                css = main_css(p)
                 screen_css, print_css = css.split("@media print{", 1)
                 self.assertIn("\n.print-only{display:none}\n", screen_css)
                 self.assertIn("\n.print-only{display:inline}\n", print_css)

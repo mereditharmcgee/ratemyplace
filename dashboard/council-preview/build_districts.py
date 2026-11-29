@@ -2,8 +2,11 @@
 
     python -I -B build_districts.py
 
-Reads only data/districts.json and prose-districts.md, both inside this folder, and writes
-dist/districts/index.html (the picker) and dist/districts/<n>/index.html for districts 1 to 9.
+Reads only data/districts.json, prose-districts.md and the three files in fonts/ (Inter 4.1 and
+its licence, each checked against its pinned SHA-256), all inside this folder, and writes
+dist/districts/index.html (the picker), dist/districts/<n>/index.html for districts 1 to 9,
+dist/districts/how-to-use.html and dist/districts/fonts/ (the two font files and the licence,
+copied unchanged; the pages load them by a same-site relative address).
 No network, no clock, no randomness: two builds from the same inputs are identical byte for
 byte. Standard library only.
 
@@ -24,6 +27,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join("data", "districts.json")
 PROSE = "prose-districts.md"
 OUT_DIR = os.path.join("dist", "districts")
+# Inter 4.1 (the owner's words of 2026-11-28, T13z: "carry Inter", served alongside the pages, with its
+# licence). The files in fonts/ are the project's release files, unchanged; see fonts/README.md.
+FONT_DIR = "fonts"
+FONT_FILES = {
+    "InterVariable.woff2": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
+    "InterVariable-Italic.woff2": "e564f652916db6c139570fefb9524a77c4d48f30c92928de9db19b6b5c7a262a",
+    "LICENSE.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+}
 
 WIDER_COUNT_ENABLED = True
 # The owner's note under the housing-age chart (on since her answer of 2026-11-22).
@@ -1005,8 +1016,20 @@ AGE_CMP_CSS = (".age-cmp-box{max-width:640px}"
 CIT_CSS = "@media print{.cit-sec{order:4;break-inside:avoid}}"
 
 
-def head(title, script, robots=True, extra_css=""):
-    csp = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'")
+def font_css(base):
+    """The two @font-face rules for Inter, upright and italic (variable, weights 100 to 900, so 400 to
+    700 as used). base: the relative path from the page to dist/districts/. The font list in --sans
+    keeps the system fonts after Inter, so the text shows if the files fail to load."""
+    return "".join(
+        '@font-face{font-family:"Inter";font-style:%s;font-weight:100 900;font-display:swap;'
+        'src:url("%s%s/%s") format("woff2")}' % (style, base, FONT_DIR, name)
+        for style, name in (("normal", "InterVariable.woff2"), ("italic", "InterVariable-Italic.woff2")))
+
+
+def head(title, script, robots=True, extra_css="", base=""):
+    # font-src 'self': the page's own fonts only (T13z), from the same site
+    csp = ("default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; base-uri 'none'; "
+           "form-action 'none'")
     if script:
         digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
         csp += "; script-src 'sha256-%s'" % digest
@@ -1017,6 +1040,7 @@ def head(title, script, robots=True, extra_css=""):
            '<meta name="referrer" content="no-referrer">\n',
            '<link rel="icon" href="data:,">\n',
            "<title>%s</title>\n" % e(title),
+           "<style>%s</style>\n" % font_css(base),
            "<style>%s</style>\n" % CSS.strip()]
     if extra_css:
         out.append("<style>%s</style>\n" % extra_css)
@@ -1072,7 +1096,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     main, wide = data["counts"][0], data["counts"][1]
     script = script_text(wider)
 
-    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS + AGE_CMP_CSS + CIT_CSS)]
+    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS + AGE_CMP_CSS + CIT_CSS,
+              base="../")]
     a = p.append
     a(site_header(prose, link, ward_anchors(data, n)))
     a('<main id="main" class="wrap">\n')
@@ -1221,7 +1246,17 @@ def main(root=HERE, wider=WIDER_COUNT_ENABLED, age_note=AGE_NOTE_ENABLED):
         data = json.load(f)
     blocks = read_prose(os.path.join(root, PROSE))
     pages = render_all(data, blocks, wider, read_labels(os.path.join(root, PROSE)), age_note)
+    fonts = {}
+    for name, pin in sorted(FONT_FILES.items()):
+        with open(os.path.join(root, FONT_DIR, name), "rb") as f:
+            fonts[name] = f.read()
+        if hashlib.sha256(fonts[name]).hexdigest() != pin:
+            raise ValueError("a font file does not match its pinned SHA-256: " + name)
     out_dir = os.path.join(root, OUT_DIR)
+    os.makedirs(os.path.join(out_dir, FONT_DIR), exist_ok=True)
+    for name, raw in fonts.items():
+        with open(os.path.join(out_dir, FONT_DIR, name), "wb") as f:
+            f.write(raw)
     for rel, text in pages.items():
         path = os.path.join(out_dir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
