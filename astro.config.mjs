@@ -17,22 +17,7 @@ const buildReleaseId = COMMIT_SHA.test(releaseCandidate.trim())
 // https://astro.build/config
 export default defineConfig({
   output: 'server',
-  adapter: cloudflare({
-    // The council district pages are plain files (public/districts/, built by
-    // dashboard/council-preview). The adapter excludes them by file name
-    // (/districts/7/index.html), but visitors ask for /districts/7/ and
-    // /districts/7, so those addresses are excluded from the SSR function too.
-    // Exact paths, no "/districts/*": Pages refuses a splat that overlaps the
-    // adapter's own file entries.
-    routes: {
-      extend: {
-        exclude: [
-          '/districts', '/districts/', '/districts/how-to-use',
-          ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`/districts/${n}`, `/districts/${n}/`]),
-        ].map((pattern) => ({ pattern })),
-      },
-    },
-  }),
+  adapter: cloudflare(),
 
   redirects: {
     '/scoring': '/methodology',
