@@ -141,7 +141,12 @@ suite('sitemap', () => {
   });
 
   it('allowlists only public static pages', () => {
-    expect(STATIC_SITEMAP_PATHS).toEqual(['/', '/about', '/contact', '/guidelines', '/map', '/methodology', '/privacy', '/search', '/terms']);
+    expect(STATIC_SITEMAP_PATHS).toEqual([
+      '/', '/about', '/contact',
+      '/districts/', '/districts/1/', '/districts/2/', '/districts/3/', '/districts/4/', '/districts/5/', '/districts/6/',
+      '/districts/7/', '/districts/8/', '/districts/9/',
+      '/guidelines', '/map', '/methodology', '/privacy', '/search', '/terms',
+    ]);
     for (const path of STATIC_SITEMAP_PATHS) expect(path).not.toMatch(/admin|auth|profile|review|api/);
   });
 });

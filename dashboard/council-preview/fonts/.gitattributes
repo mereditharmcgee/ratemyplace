@@ -1,0 +1,4 @@
+# The font files and their licence are kept byte for byte (their SHA-256s are pinned).
+* -text
+README.md text eol=lf
+.gitattributes text eol=lf

@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { STATIC_SITEMAP_PATHS } from '../sitemap';
+import { DISTRICT_SITEMAP_PATHS, STATIC_SITEMAP_PATHS } from '../sitemap';
 
 const PAGES = join(process.cwd(), 'src', 'pages');
 const INDEXABLE_DYNAMIC = ['/building/[slug]', '/landlord/[slug]', '/property-manager/[slug]'];
@@ -56,7 +56,10 @@ describe('page indexing', () => {
 
   it('has a page for every sitemap path', () => {
     for (const path of STATIC_SITEMAP_PATHS) {
-      const file = path === '/' ? join(PAGES, 'index.astro') : join(PAGES, `${path.slice(1)}.astro`);
+      // The district pages are plain files under public/ (dashboard/council-preview builds them).
+      const file = DISTRICT_SITEMAP_PATHS.includes(path)
+        ? join(process.cwd(), 'public', path.slice(1), 'index.html')
+        : path === '/' ? join(PAGES, 'index.astro') : join(PAGES, `${path.slice(1)}.astro`);
       expect(existsSync(file), `${path} is in the sitemap but has no page`).toBe(true);
     }
   });
