@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "dashboard/**"
+      - "public/districts/**"
       - ".github/workflows/dashboard-*.yml"
 
 permissions:
@@ -33,6 +34,12 @@ jobs:
         run: pip install -r dashboard/pipeline/requirements.txt
       - name: Pipeline rule tests
         working-directory: dashboard/pipeline
+        run: python -m unittest discover -s tests
+      - name: District pages build
+        working-directory: dashboard/council-preview
+        run: python build_districts.py
+      - name: District pages tests (with the public/districts drift test)
+        working-directory: dashboard/council-preview
         run: python -m unittest discover -s tests
       - name: Use pinned Node.js
         uses: actions/setup-node@v7
