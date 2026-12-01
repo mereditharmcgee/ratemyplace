@@ -546,14 +546,6 @@ Kind: owner
 
 > "Within" means within Boston's limits: the range a district's rate can reach from chance and the normal spread between districts.
 
-## Header
-
-### preview-line
-Source: copied, prose-sources.md block preview-line (own, required by the first brief, PB9; the coordinator's reading, 2026-11-22).
-Kind: copied
-
-> Preview. Not yet published.
-
 ## Labels
 
 Every visible string on the pages that is not a number, a date, a commit hash, or the text of a

@@ -780,6 +780,29 @@ AGE_CMP_ROWS = [("District 1", "4,477", "5,839", "76.7"), ("District 2", "3,532"
                 ("District 9", "2,044", "4,739", "43.1"), ("Boston", "28,692", "46,151", "62.2")]
 
 
+PREVIEW_CSS = (".preview{margin:0;padding:4px 10px;border:1px solid #fcd34d;border-radius:999px;background:var(--warn-wash);"
+               "color:var(--warn);font-weight:600;font-size:14px}\n")
+PREVIEW_PRINT_CSS = ".preview{font-size:9pt;padding:0 6px}\n"
+ROBOTS = '<meta name="robots" content="noindex, nofollow">\n'
+
+
+def restore_preview(page):
+    """A built page with the noindex tag, the preview line and its two style rules put back where they
+    were before the publishing plan's step 1 (2026-12-01), so the hashes of earlier pages still hold.
+    Each place must be found exactly once."""
+    places = (('<meta name="viewport" content="width=device-width, initial-scale=1">\n', ROBOTS),
+              ("letter-spacing:-0.01em}\n.print-only{display:none}\n", None),
+              (".wordmark{font-size:10pt}\n.eyebrow{", None),
+              ("</span></div></header>\n", None))
+    for at, _ in places:
+        if page.count(at) != 1:
+            raise AssertionError("a place for the preview pieces is not on the page once: %r" % at[:40])
+    page = page.replace(places[0][0], places[0][0] + ROBOTS)
+    page = page.replace(places[1][0], "letter-spacing:-0.01em}\n" + PREVIEW_CSS + ".print-only{display:none}\n")
+    page = page.replace(places[2][0], ".wordmark{font-size:10pt}\n" + PREVIEW_PRINT_CSS + ".eyebrow{")
+    return page.replace(places[3][0], '</span><p class="preview">Preview. Not yet published.</p></div></header>\n')
+
+
 def mask_withheld(page):
     """A district page with its withheld building cells back in the one-cell form they had before
     2026-12-01 (colspan 2), so the hashes of pages built before then still hold."""
@@ -1038,8 +1061,13 @@ class Pages(unittest.TestCase):
     def test_safeguards(self):
         for pages in (self.on, self.off):
             for rel, p in pages.items():
-                self.assertIn('<meta name="robots" content="noindex, nofollow">', p)
-                self.assertIn("Preview. Not yet published.", p)
+                # publishing plan step 1 (the coordinator, 2026-12-01): no noindex tag, no preview line
+                self.assertNotIn('name="robots"', p, rel)
+                self.assertNotIn("noindex", p, rel)
+                self.assertNotIn("Not yet published", p, rel)
+                self.assertNotIn('class="preview"', p, rel)
+                self.assertEqual(p.count('<header class="site"><div class="wrap head-row"><span class="wordmark">RateMyPlace</span>'
+                                         '<span class="print-only page-link">'), 1, rel)
                 self.assertNotIn("http://", p)
                 self.assertNotIn("https://", p)
                 self.assertNotRegex(p, r"(src|href)=\"//")
@@ -1125,7 +1153,7 @@ class Pages(unittest.TestCase):
         self.assertGreaterEqual(min(sizes), 8)
         self.assertIn("table{font-size:8pt", css)
         self.assertIn("body{font-size:9pt", css)
-        self.assertIn(".preview{font-size:9pt", css)
+        self.assertNotIn(".preview", css)  # no preview line since 2026-12-01 (publishing plan step 1)
         self.assertIn(".eyebrow{margin:6px 0 0;font-size:9pt}", css)
         running = [float(x) for x in re.findall(r"(?:body|\.preview|\.eyebrow|\.headline|\.label-line|\.context|h2|h3|"
                                                 r"\.main-only|\.methods h3[^{]*|\.methods dl)\{[^}]*font-size:([0-9.]+)pt", css)]
@@ -1278,6 +1306,7 @@ class Pages(unittest.TestCase):
             for rel in sorted(pages):
                 p = pages[rel]
                 p = strip_fonts(p, rel)  # the Inter font rules and their CSP word (T13z), checked on their own
+                p = restore_preview(p)  # noindex tag and preview line, gone since 2026-12-01, checked on their own
                 if rel != "index.html":
                     p = old_how(p)  # her four how-to steps (T13s) are checked on their own
                 if rel[0].isdigit():

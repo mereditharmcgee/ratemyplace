@@ -888,7 +888,6 @@ a:hover{color:var(--teal-deep)}
 header.site{border-bottom:1px solid var(--line)}
 .head-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-top:12px;padding-bottom:12px}
 .wordmark{font:600 18px/1.2 var(--sans);color:var(--ink);letter-spacing:-0.01em}
-.preview{margin:0;padding:4px 10px;border:1px solid #fcd34d;border-radius:999px;background:var(--warn-wash);color:var(--warn);font-weight:600;font-size:14px}
 .print-only{display:none}
 nav.pick{margin:16px 0 0;font-size:15px}
 .pick-h{margin:0 0 4px;font:600 12px/1.2 var(--sans);letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-3)}
@@ -978,7 +977,6 @@ figcaption{font-size:9pt;max-width:none}
 header.site{border-bottom:1px solid var(--line-2)}
 .head-row{padding:0 0 3px;gap:2px 10px}
 .wordmark{font-size:10pt}
-.preview{font-size:9pt;padding:0 6px}
 .eyebrow{margin:6px 0 0;font-size:9pt}
 h1{font-size:18pt;margin:0 0 1px}
 .headline{font-size:10pt;line-height:1.25;margin:0 0 2px;max-width:none}
@@ -1095,7 +1093,7 @@ def font_css(base):
         'src:url("%s%s/InstrumentSerif-Regular.woff2") format("woff2")}' % (base, FONT_DIR))
 
 
-def head(title, script, robots=True, extra_css="", base=""):
+def head(title, script, extra_css="", base=""):
     # font-src 'self': the page's own fonts only (T13z), from the same site
     csp = ("default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; base-uri 'none'; "
            "form-action 'none'")
@@ -1104,7 +1102,6 @@ def head(title, script, robots=True, extra_css="", base=""):
         csp += "; script-src 'sha256-%s'" % digest
     out = ["<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n",
            '<meta name="viewport" content="width=device-width, initial-scale=1">\n',
-           '<meta name="robots" content="noindex, nofollow">\n',
            '<meta http-equiv="Content-Security-Policy" content="%s">\n' % e(csp),
            '<meta name="referrer" content="no-referrer">\n',
            '<link rel="icon" href="data:,">\n',
@@ -1117,11 +1114,11 @@ def head(title, script, robots=True, extra_css="", base=""):
     return "".join(out)
 
 
-def site_header(prose, link, anchors=""):
+def site_header(link, anchors=""):
+    # no preview line since the publishing plan's step 1 (the coordinator, 2026-12-01)
     return ('<a class="skip" href="#main">Skip to content</a>\n'
             '<header class="site"><div class="wrap head-row"><span class="wordmark">RateMyPlace</span>'
-            '<span class="print-only page-link">%s%s</span>'
-            '<p class="preview">%s</p></div></header>\n' % (e(link), anchors, prose("preview-line")))
+            '<span class="print-only page-link">%s%s</span></div></header>\n' % (e(link), anchors))
 
 
 def ward_anchors(data, n):
@@ -1168,7 +1165,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS + AGE_CMP_CSS + CIT_CSS,
               base="../")]
     a = p.append
-    a(site_header(prose, link, ward_anchors(data, n)))
+    a(site_header(link, ward_anchors(data, n)))
     a('<main id="main" class="wrap">\n')
     # 1. pickers
     a(district_picker(n, "../"))
@@ -1277,7 +1274,7 @@ def render_index(data, blocks, labels=None):
     prose = Prose(blocks)
     p = [head("Council districts | RateMyPlace", None)]
     a = p.append
-    a(site_header(prose, "%s/districts" % SITE))
+    a(site_header("%s/districts" % SITE))
     a('<main id="main" class="wrap">\n<p class="eyebrow">Housing complaints</p>\n<h1>Council districts</h1>\n')
     a(district_picker(None, ""))
     a("</main>\n</body>\n</html>\n")
@@ -1290,10 +1287,10 @@ def render_how_to(blocks, labels=None):
     link = "%s/districts" % SITE
     p = [head("How to use this page | RateMyPlace", None)]
     a = p.append
-    a(site_header(prose, link))
+    a(site_header(link))
     a('<main id="main" class="wrap how-file">\n<h1>How to use this page</h1>\n%s\n' % how_list(prose))
     a('<p>Page link: <span class="page-link">%s</span></p>\n</main>\n</body>\n</html>\n' % e(link))
-    if prose.used != {"preview-line"} | set(HOW_STEPS):
+    if prose.used != set(HOW_STEPS):
         raise ValueError("the how-to file holds other text")
     page = "".join(p)
     check_held_terms(page, how_fragments({k: b["text"] for k, b in blocks.items()}))
