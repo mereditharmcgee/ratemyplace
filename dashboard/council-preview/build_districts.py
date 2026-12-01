@@ -1243,6 +1243,12 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     if used != expected:
         raise ValueError("prose blocks used and expected differ: %s" % ", ".join(sorted(used ^ expected)))
     page = "".join(p)
+    if FLOOR_NOTE_PRINTS:  # her closing paragraph and her note end the ordinance section, once (T13ad)
+        close = '<p class="print-only pts-close"><strong>%s</strong> %s</p>\n<p class="print-only">%s</p>\n</section>\n' % (
+            html.escape(CLOSE_LEAD, quote=False), html.escape(WITHIN_LINE, quote=False),
+            html.escape(prose.blocks["floor-note"]["text"], quote=False))
+        if page.count(close) != 1 or page.count('class="print-only pts-close"') != 1:
+            raise ValueError("her closing paragraph must stand once, straight before her note at the end of the printout")
     check_held_terms(page, points_fragments({k: b["text"] for k, b in blocks.items()}))
     return checked(page, prose, labels)
 

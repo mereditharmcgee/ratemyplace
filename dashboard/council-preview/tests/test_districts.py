@@ -2553,6 +2553,12 @@ class Pages(unittest.TestCase):
             bd.closing_paragraph = lambda prose: ""
             with self.assertRaisesRegex(ValueError, "prose blocks used and expected differ"):
                 bd.render_district(d, blocks, 7, True)
+            # both blocks still read, but the paragraph dropped from the page, or put after her note: refused
+            for broken in (lambda prose: (original(prose), "")[1],
+                           lambda prose: original(prose).replace("print-only pts-close", "pts-close")):
+                bd.closing_paragraph = broken
+                with self.assertRaisesRegex(ValueError, "her closing paragraph must stand once"):
+                    bd.render_district(d, blocks, 7, True)
         finally:
             bd.closing_paragraph = original
 
