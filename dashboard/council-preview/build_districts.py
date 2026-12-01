@@ -461,7 +461,10 @@ def building_cell(cell):
     if "shown" in cell:
         if cell["shown"] not in (FEWER_THAN_5, NOT_SHOWN) or set(cell) != {"shown"}:
             raise ValueError("a withheld building cell carries a number")
-        return '<td colspan="2" class="withheld">%s</td>' % e(cell["shown"])
+        # two cells, one per column, so neither reads as blank (the coordinator's mark words, 2026-12-01):
+        # "fewer than 5" buildings and their rental units "not shown"; or "not shown" in both
+        units = NOT_SHOWN
+        return '<td class="withheld">%s</td><td class="withheld">%s</td>' % (e(cell["shown"]), e(units))
     if set(cell) != {"buildings", "rental_units"} or 1 <= cell["buildings"] <= 4:
         raise ValueError("a building cell of 1 to 4 buildings is shown")
     return '<td class="n">%s</td><td class="n">%s</td>' % (n0(cell["buildings"]), n0(cell["rental_units"]))

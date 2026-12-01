@@ -780,6 +780,16 @@ AGE_CMP_ROWS = [("District 1", "4,477", "5,839", "76.7"), ("District 2", "3,532"
                 ("District 9", "2,044", "4,739", "43.1"), ("Boston", "28,692", "46,151", "62.2")]
 
 
+def mask_withheld(page):
+    """A district page with its withheld building cells back in the one-cell form they had before
+    2026-12-01 (colspan 2), so the hashes of pages built before then still hold."""
+    page, k = re.subn(r'<td class="withheld">(fewer than 5|not shown)</td><td class="withheld">not shown</td>',
+                      r'<td colspan="2" class="withheld">\1</td>', page)
+    if not k or 'class="withheld"' in page.replace('<td colspan="2" class="withheld">', ""):
+        raise AssertionError("withheld cells not in the two-cell form")
+    return page
+
+
 def strip_unplaced(page):
     """A district page without her sentence under the comparison (T13ae), required once straight after
     her 1920 note, so the hashes of pages built before T13ae still hold."""
@@ -1271,6 +1281,7 @@ class Pages(unittest.TestCase):
                 if rel != "index.html":
                     p = old_how(p)  # her four how-to steps (T13s) are checked on their own
                 if rel[0].isdigit():
+                    p = mask_withheld(p)  # withheld building cells as two cells (2026-12-01), checked on their own
                     p = strip_part_sources(p)  # her two source lines and her page-3 line (T13ac), checked on their own
                     p = mask_floor_page(p)  # lower limits shown as 0 and her note (T13t), checked on their own
                     # her shortened ISD source line (T13u) is checked on its own; put the earlier one back
@@ -2676,8 +2687,29 @@ class Pages(unittest.TestCase):
     def test_buildings_tables_hide_small_cells(self):
         p = self.on["4/index.html"]
         t = re.search(r'<table id="b-size">.*?</table>', p, re.S).group(0)
-        self.assertIn('<th scope="row">50 or more units</th><td colspan="2" class="withheld">fewer than 5</td>', t)
-        self.assertIn('<th scope="row">7 to 49 units</th><td colspan="2" class="withheld">not shown</td>', t)
+        # two cells, one per column (the coordinator's mark words, 2026-12-01): neither column reads as blank
+        self.assertIn('<th scope="row">50 or more units</th><td class="withheld">fewer than 5</td>'
+                      '<td class="withheld">not shown</td>', t)
+        self.assertIn('<th scope="row">7 to 49 units</th><td class="withheld">not shown</td>'
+                      '<td class="withheld">not shown</td>', t)
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                self.assertNotIn('colspan="2" class="withheld"', p, n)
+                cells = re.findall(r'<td class="withheld">(.*?)</td><td class="withheld">(.*?)</td>', p)
+                self.assertEqual(len(cells), p.count('class="withheld"') // 2, n)
+                self.assertTrue(cells, n)
+                self.assertTrue(set(cells) <= {("fewer than 5", "not shown"), ("not shown", "not shown")}, n)
+        self.assertEqual(bd.building_cell({"shown": "fewer than 5"}),
+                         '<td class="withheld">fewer than 5</td><td class="withheld">not shown</td>')
+        self.assertEqual(bd.building_cell({"shown": "not shown"}),
+                         '<td class="withheld">not shown</td><td class="withheld">not shown</td>')
+        for bad in ({"shown": "3"}, {"shown": "fewer than 5", "buildings": 3}, {"buildings": 3, "rental_units": 9}):
+            with self.assertRaises(ValueError):
+                bd.building_cell(bad)
+        # the note under the tables is unchanged
+        self.assertEqual(bd.read_prose(os.path.join(FOLDER, bd.PROSE))["buildings-small"]["text"][:60],
+                         '"Fewer than 5" stands for 1 to 4 buildings. "Not shown" marks'[:60])
 
 
 if __name__ == "__main__":
