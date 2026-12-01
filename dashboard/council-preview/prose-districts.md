@@ -272,6 +272,12 @@ Kind: owner
 
 > Across Boston, 4,280 rental buildings are recorded as built in exactly 1920. They are not counted as built before 1920.
 
+### age-unplaced-note
+Source: the owner's words of 2026-12-01 (T13ae: "Yes, add it. Use the sentence as proposed under the before-1920 comparison"). Directly under the nine-district table, after block age-1920-note and styled as it, once per page, on screen and in print. The figure is checked by the build: Boston's "With a recorded build year" minus the nine districts' in data/districts.json must be 143, or the build refuses.
+Kind: owner
+
+> Boston's row includes 143 rental buildings that could not be placed in a council district, so the nine districts add up to less than Boston.
+
 ## Inspector citations
 
 After housing age (and its nine-district comparison), before the ordinance points. The owner's

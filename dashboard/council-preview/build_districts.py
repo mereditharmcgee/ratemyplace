@@ -583,6 +583,22 @@ AGE_CMP_TITLE = "Share of rental buildings built before 1920"
 SHARE_RE = re.compile(r"^(?:100\.0|[0-9]{1,2}\.[0-9])$")
 
 
+# Her sentence under the comparison (the owner's words of 2026-12-01, T13ae) names this figure: Boston's
+# recorded-year count minus the nine districts'. The build works it out and refuses any other value.
+UNPLACED_1920 = 143
+
+
+def unplaced_check(cmp_, text):
+    """Refuse unless Boston's "With a recorded build year" minus the nine districts' is UNPLACED_1920,
+    and her sentence names that figure."""
+    diff = cmp_["boston"]["recorded_year"] - sum(cmp_["district_%d" % d]["recorded_year"] for d in DISTRICTS)
+    if diff != UNPLACED_1920:
+        raise ValueError("Boston's row minus the nine districts is %d, not %d: her sentence would be wrong"
+                         % (diff, UNPLACED_1920))
+    if text.count("includes %d rental buildings" % UNPLACED_1920) != 1:
+        raise ValueError("her sentence under the comparison must name %d" % UNPLACED_1920)
+
+
 def age_compare(data, n, prose):
     cmp_ = data["age_before_1920"]
     areas = ["district_%d" % d for d in DISTRICTS] + ["boston"]
@@ -603,10 +619,11 @@ def age_compare(data, n, prose):
                     % (cls, label, n0(v["built_before_1920"]), n0(v["recorded_year"]), v["share_percent"], bar))
     head = ('<thead><tr><th scope="col">Area</th><th scope="col" class="n">Built before 1920</th>'
             '<th scope="col" class="n">With a recorded build year</th><th scope="col">Share</th></tr></thead>')
-    return ('<div class="age-cmp"><h3 id="age-cmp">%s</h3>\n%s<p class="note">%s</p>\n</div>\n'
+    unplaced_check(cmp_, prose.blocks["age-unplaced-note"]["text"])
+    return ('<div class="age-cmp"><h3 id="age-cmp">%s</h3>\n%s<p class="note">%s</p>\n<p class="note">%s</p>\n</div>\n'
             % (AGE_CMP_TITLE, table_box("age-before-1920", prose("age-cmp-caption"), head,
                                          "<tbody>%s</tbody>" % "".join(rows), "age-cmp-box"),
-               prose("age-1920-note")))
+               prose("age-1920-note"), prose("age-unplaced-note")))
 
 
 # ---------------------------------------------------------------- inspector citations (T13o)

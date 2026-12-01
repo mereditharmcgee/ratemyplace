@@ -422,6 +422,12 @@ class MadeUp(unittest.TestCase):
         data = self.export()
         data["provenance"]["snapshot_date"] = "2026-11-17"
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        # her sentence under the comparison names 143 (T13ae): the build refuses made-up figures that
+        # do not leave 143 unplaced, so Boston's made-up row is set to leave exactly that
+        cmp_ = data["age_before_1920"]
+        with self.assertRaisesRegex(ValueError, "not 143"):
+            bd.render_all(data, blocks, True)
+        cmp_["boston"]["recorded_year"] = sum(cmp_["district_%d" % d]["recorded_year"] for d in bd.DISTRICTS) + 143
         for wider in (True, False):
             pages = bd.render_all(data, blocks, wider)
             self.assertEqual(len(pages), 11)
@@ -761,6 +767,10 @@ def strip_how(page):
 
 AGE_1920_NOTE = ("Across Boston, 4,280 rental buildings are recorded as built in exactly 1920. "
                  "They are not counted as built before 1920.")
+# her sentence under the comparison (the owner's words of 2026-12-01, T13ae), after her 1920 note
+UNPLACED = ("Boston's row includes 143 rental buildings that could not be placed in a council district, so the "
+            "nine districts add up to less than Boston.")
+UNPLACED_LINE = '<p class="note">%s</p>\n' % UNPLACED
 AGE_CMP_CAPTION = "All nine council districts and Boston, counting only rental buildings with a recorded build year."
 AGE_CMP_OLD_CAPTION = "The nine council districts and Boston: rental buil" + "dings built before 1920"  # T13l, replaced in T13q
 AGE_CMP_ROWS = [("District 1", "4,477", "5,839", "76.7"), ("District 2", "3,532", "4,814", "73.4"),
@@ -770,8 +780,18 @@ AGE_CMP_ROWS = [("District 1", "4,477", "5,839", "76.7"), ("District 2", "3,532"
                 ("District 9", "2,044", "4,739", "43.1"), ("Boston", "28,692", "46,151", "62.2")]
 
 
+def strip_unplaced(page):
+    """A district page without her sentence under the comparison (T13ae), required once straight after
+    her 1920 note, so the hashes of pages built before T13ae still hold."""
+    line = '<p class="note">%s</p>\n' % AGE_1920_NOTE
+    if page.count(line + UNPLACED_LINE) != 1 or page.count(UNPLACED) != 1:
+        raise AssertionError("her sentence under the comparison is not on the page once, after her 1920 note")
+    return page.replace(line + UNPLACED_LINE, line)
+
+
 def strip_age_compare(page):
     """A district page without the nine-district comparison (T13l), its wrapper and its styles."""
+    page = strip_unplaced(page)
     page, k = re.subn(r'</div>\n<div class="age-cmp">.*?<p class="note">%s</p>\n</div>\n' % re.escape(AGE_1920_NOTE),
                       "", page, flags=re.S)
     assert k == 1
@@ -1327,7 +1347,7 @@ class Pages(unittest.TestCase):
                 p = pages["%d/index.html" % n]
                 b = self.cmp_block(p)
                 self.assertTrue(b.startswith('<div class="age-cmp"><h3 id="age-cmp">Share of rental buildings built before 1920</h3>\n'))
-                self.assertTrue(b.endswith('<p class="note">%s</p>\n</div>\n' % AGE_1920_NOTE))
+                self.assertTrue(b.endswith('<p class="note">%s</p>\n%s</div>\n' % (AGE_1920_NOTE, UNPLACED_LINE)))  # T13ae after it
                 self.assertEqual(p.count(AGE_1920_NOTE), 1)
                 # T13q: her caption, once, as the table's caption; the builder's earlier caption nowhere
                 self.assertEqual(p.count(AGE_CMP_CAPTION), 1)
@@ -2494,6 +2514,54 @@ class Pages(unittest.TestCase):
                     p.replace(PART_SOURCES_LINE, PART_SOURCES_LINE.replace("print-only pts-sources", "pts-sources"))):
             with self.assertRaises(AssertionError):
                 check(bad, 7)
+
+    def test_unplaced_sentence(self):
+        """T13ae (her words of 2026-12-01): her sentence, word for word, once on every district page,
+        straight after her 1920 note under the comparison and styled as it (class note, nothing hiding
+        it on screen or in print). The build works the 143 out from the data file and refuses any other
+        difference, or a sentence that does not name 143. Fails if the sentence is removed, moved or
+        reworded."""
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        b = blocks["age-unplaced-note"]
+        self.assertEqual(b["text"], UNPLACED)
+        self.assertEqual(b["kind"], "owner")
+        self.assertTrue(b["source"].startswith("the owner's words of 2026-12-01 (T13ae"))
+        self.assertIn("checked by the build", b["source"])
+        self.assertIsNone(bd.HELD_TERMS_RE.search(UNPLACED))
+        d = committed()
+        cmp_ = d["age_before_1920"]
+        self.assertEqual(bd.UNPLACED_1920, 143)
+        self.assertEqual(cmp_["boston"]["recorded_year"] - sum(cmp_["district_%d" % k]["recorded_year"] for k in bd.DISTRICTS), 143)
+        end = '<p class="note">%s</p>\n%s</div>\n' % (AGE_1920_NOTE, UNPLACED_LINE)
+
+        def check(p, rel):
+            blk = re.search(r'<div class="age-cmp">.*?</div>\n(?=</section>)', p, re.S).group(0)
+            self.assertTrue(blk.endswith(end), rel)
+            self.assertEqual(p.count(UNPLACED), 1, rel)
+            self.assertIn(UNPLACED, " ".join(_html.unescape(text_of(p)).split()), rel)
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                check(pages["%d/index.html" % n], n)
+            for rel in ("index.html", "how-to-use.html"):
+                self.assertNotIn("could not be placed", pages[rel])
+        self.assertNotIn(".age-cmp .note", bd.CSS + bd.AGE_CMP_CSS)  # styled as her 1920 note: same class, no rule of its own
+        p = self.on["7/index.html"]
+        note = '<p class="note">%s</p>\n' % AGE_1920_NOTE
+        for bad in (p.replace(UNPLACED_LINE, ""),
+                    p.replace(note + UNPLACED_LINE, UNPLACED_LINE + note),
+                    p.replace(UNPLACED, UNPLACED.replace("could not be placed", "were not placed"))):
+            with self.assertRaises(AssertionError):
+                check(bad, 7)
+        # the build refuses a data file whose difference is not 143, and a sentence not naming 143
+        for k, delta in (("boston", 1), ("district_4", -1)):
+            d2 = committed()
+            d2["age_before_1920"][k]["recorded_year"] += delta
+            with self.assertRaisesRegex(ValueError, "not 143"):
+                bd.render_district(d2, blocks, 7, True)
+        b2 = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        b2["age-unplaced-note"]["text"] = UNPLACED.replace("143", "144")
+        with self.assertRaisesRegex(ValueError, "must name 143"):
+            bd.render_district(d, b2, 7, True)
 
     def test_closing_paragraph(self):
         """T13ad (her words of 2026-11-29): at the end of page 3, after the sources line, one printed line of
