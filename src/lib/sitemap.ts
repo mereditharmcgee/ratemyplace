@@ -8,7 +8,17 @@
 // reads only its own row and its record pulls, and a landlord entry carries none.
 import type { RecordsDb } from './records/types';
 
-export const STATIC_SITEMAP_PATHS: readonly string[] = ['/', '/about', '/contact', '/guidelines', '/map', '/methodology', '/privacy', '/search', '/terms'];
+// The council district pages: plain files under public/districts/, built by dashboard/council-preview
+// and served as they are (no Astro page, so no canonical, og or JSON-LD head; smoke does not index-probe
+// them). Pages serves public/districts/7/index.html at /districts/7/ without a redirect; /districts/7
+// redirects there, so the sitemap names the trailing-slash form.
+export const DISTRICT_SITEMAP_PATHS: readonly string[] = [
+  '/districts/',
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `/districts/${n}/`),
+];
+export const STATIC_SITEMAP_PATHS: readonly string[] = [
+  '/', '/about', '/contact', ...DISTRICT_SITEMAP_PATHS, '/guidelines', '/map', '/methodology', '/privacy', '/search', '/terms',
+];
 export const SITEMAP_CHUNK = 10_000;
 
 export interface BuildingSitemapEntry {

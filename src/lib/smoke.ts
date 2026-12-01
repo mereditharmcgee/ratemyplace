@@ -1,5 +1,5 @@
 import { DEFAULT_OG_IMAGE, NOINDEX_ROBOTS, canonicalPath } from './seo';
-import { STATIC_SITEMAP_PATHS } from './sitemap';
+import { DISTRICT_SITEMAP_PATHS, STATIC_SITEMAP_PATHS } from './sitemap';
 
 export type SmokeEnvironment = 'local' | 'preview' | 'production';
 
@@ -98,7 +98,9 @@ interface IndexProbe {
 const CANONICAL_ORIGIN = 'https://ratemyplace.org';
 const SEARCH_VARIANT_PATH = '/search?q=__rmp_smoke_no_match__';
 const INDEX_PROBES: IndexProbe[] = [
-  ...STATIC_SITEMAP_PATHS.map((path): IndexProbe => ({ name: `index-${path === '/' ? 'home' : path.slice(1)}`, path, index: 'indexable' })),
+  // The district pages are plain files with no canonical or JSON-LD head, so they are not index-probed.
+  ...STATIC_SITEMAP_PATHS.filter((path) => !DISTRICT_SITEMAP_PATHS.includes(path))
+    .map((path): IndexProbe => ({ name: `index-${path === '/' ? 'home' : path.slice(1)}`, path, index: 'indexable' })),
   { name: 'noindex-signin', path: '/auth/signin', index: 'noindex' },
   { name: 'noindex-signup', path: '/auth/signup', index: 'noindex' },
   { name: 'noindex-search-query', path: SEARCH_VARIANT_PATH, index: 'noindex' },
