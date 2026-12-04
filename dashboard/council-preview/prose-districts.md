@@ -735,10 +735,10 @@ Kind: draft
 > Leaves out records from before 2023 that are still marked open.
 
 ### hwc-q3
-Source: T15 draft. Rewritten in round 2 (2026-12-04) to her request to cover "no cause" and "unfounded". Q3, variant_rules.q3_rules() at engine 447a560: rule A drops every request closed with the code Invalid or Case Invalid; rules B and C drop a request closed as Noted or Resolved, or closed with no code, whose closure note says "no violation" (also "no housing violation", "no code violation", "no sanitary code violation", singular or plural), "no cause" or "unfounded"; rule C also drops a request with no code whose note says "invalid" (read as "closed as invalid"). A request closed with another code (Referred, Closed and so on) is kept whatever its note says, so the text names the codes.
+Source: T15 draft. The coordinator's wording of 2026-12-04 (round 2 fix, after the verifier's RV3), checked against variant_rules.q3_rules() and closure_code() at engine 447a560. Rule A: closing code Invalid or Case Invalid ("closed as invalid ... by its closing code"). Rule C: no code (the "Case Closed" prefix with no recognised code) and a note matching "invalid", "no violation(s)" (also "no housing", "no code" or "no sanitary code" violation(s)), "no cause" or "unfounded" ("where there is no code, by the closing note", and "closed without a code, when ..."). Rule B: code Noted, Resolved, Case Noted or Case Resolved and a note matching "no violation(s)" (same variants), "no cause" or "unfounded". Matching ignores case. A request closed with another code (Referred, Closed and so on) is kept. A closure without the "Case Closed" prefix is never dropped; the validation gate report (2026-11-17, line 328) finds none in the data.
 Kind: draft
 
-> Leaves out complaints the city closed as invalid. Also leaves out complaints closed as noted or resolved, or closed without a code, when the closing note says "no violation", "no cause" or "unfounded".
+> Leaves out complaints the city closed as invalid, either by its closing code or, where there is no code, by the closing note. Also leaves out complaints closed as noted or resolved, or closed without a code, when the closing note says there was no violation, no cause, or that the complaint was unfounded.
 
 ### hwc-not-run
 Source: T15 draft. D3, specs.NOT_RUN ("not run: source unavailable") and EXCLUSIONS_4_3 item 3 ("the registry is not public"); block context-2's "ISD hasn't published those counts by district".
