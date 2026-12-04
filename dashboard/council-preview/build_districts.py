@@ -1258,7 +1258,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     a(ward_css)
     a("<script>%s</script>\n</body>\n</html>\n" % script)
 
-    expected = set(blocks) - {"headline-" + k for k in SENTENCES if k != sentence} - set(HWC_BLOCKS)
+    expected = (set(blocks) - {"headline-" + k for k in SENTENCES if k != sentence} - set(HWC_BLOCKS)
+                - {HWC_LINK_BLOCK})
     if any(blocks[k]["kind"] == "draft" for k in prose.used):
         raise ValueError("a draft block on a district page")
     if not age_note:
@@ -1287,7 +1288,10 @@ def render_index(data, blocks, labels=None):
     a(site_header("%s/districts" % SITE))
     a('<main id="main" class="wrap">\n<p class="eyebrow">Housing complaints</p>\n<h1>Council districts</h1>\n')
     a(district_picker(None, ""))
+    a(hwc_nav(prose))
     a("</main>\n</body>\n</html>\n")
+    if prose.used != {HWC_LINK_BLOCK}:
+        raise ValueError("the picker page holds other text")
     return checked("".join(p), prose, labels)
 
 
@@ -1299,8 +1303,9 @@ def render_how_to(blocks, labels=None):
     a = p.append
     a(site_header(link))
     a('<main id="main" class="wrap how-file">\n<h1>How to use this page</h1>\n%s\n' % how_list(prose))
+    a(hwc_nav(prose))
     a('<p>Page link: <span class="page-link">%s</span></p>\n</main>\n</body>\n</html>\n' % e(link))
-    if prose.used != set(HOW_STEPS):
+    if prose.used != set(HOW_STEPS) | {HWC_LINK_BLOCK}:
         raise ValueError("the how-to file holds other text")
     page = "".join(p)
     check_held_terms(page, how_fragments({k: b["text"] for k, b in blocks.items()}))
@@ -1342,6 +1347,14 @@ def hwc_row_block(label):
 HWC_TEXT_BLOCKS = ("hwc-intro", "hwc-same-row", "hwc-every", "hwc-almost", "hwc-mixed", "hwc-ties", "hwc-hidden",
                    "hwc-checked", "hwc-list-intro", "hwc-not-run")
 HWC_BLOCKS = HWC_TEXT_BLOCKS + tuple(hwc_row_block(x) for _, labels in HWC_GROUPS for x in labels)
+# The link to the page from the picker page and the how-to file (her answer of 2026-12-04, T15 round 2):
+# screen only, since on paper it would be a name with nowhere to go.
+HWC_LINK_BLOCK = "hwc-link"
+HWC_NAV = '<p class="no-print"><a href="%s">%%s</a></p>\n' % HWC_FILE
+
+
+def hwc_nav(prose):
+    return HWC_NAV % prose(HWC_LINK_BLOCK)
 
 # The page's own styles (kept out of CSS, which the picker and the how-to file share).
 HWC_CSS = ("ul.hwc-terms{margin:0 0 12px;padding-left:22px;max-width:70ch}ul.hwc-terms li{margin-bottom:6px}"

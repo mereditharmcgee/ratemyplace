@@ -564,7 +564,7 @@ Kind: draft
 Source: T15 draft. build_districts.headline_sentence() and export_districts.headline_counts(): a row is above when the district's rate is greater than Boston's rate in the same row, below when it is less; no limits are used.
 Kind: draft
 
-> For each way of counting, we compare the district's rate with Boston's rate counted the same way, as in the one-change table on each district page. If the district's rate is above Boston's, that way counts as higher. If it is below, that way counts as lower. Only the two rates are compared. Boston's limits play no part in the headline's middle sentence.
+> For each way of counting, we compare the district's rate with Boston's rate counted the same way, as in the one-change table on each district page. If the district's rate is above Boston's, that way counts as higher. If it is below, that way counts as lower. Only the two rates are compared.
 
 ### hwc-every
 Source: T15 draft. sentence_for(): "every way" when all counted rows are on one side (above == counted, or below == counted).
@@ -735,16 +735,22 @@ Kind: draft
 > Leaves out records from before 2023 that are still marked open.
 
 ### hwc-q3
-Source: T15 draft. Q3, variant_rules.q3_rules(): closed as invalid, or closed with a note of no violation, no cause or unfounded.
+Source: T15 draft. Rewritten in round 2 (2026-12-04) to her request to cover "no cause" and "unfounded". Q3, variant_rules.q3_rules() at engine 447a560: rule A drops every request closed with the code Invalid or Case Invalid; rules B and C drop a request closed as Noted or Resolved, or closed with no code, whose closure note says "no violation" (also "no housing violation", "no code violation", "no sanitary code violation", singular or plural), "no cause" or "unfounded"; rule C also drops a request with no code whose note says "invalid" (read as "closed as invalid"). A request closed with another code (Referred, Closed and so on) is kept whatever its note says, so the text names the codes.
 Kind: draft
 
-> Leaves out complaints the city closed as invalid, or closed with a note that no violation was found.
+> Leaves out complaints the city closed as invalid. Also leaves out complaints closed as noted or resolved, or closed without a code, when the closing note says "no violation", "no cause" or "unfounded".
 
 ### hwc-not-run
 Source: T15 draft. D3, specs.NOT_RUN ("not run: source unavailable") and EXCLUSIONS_4_3 item 3 ("the registry is not public"); block context-2's "ISD hasn't published those counts by district".
 Kind: draft
 
 > One more way was planned but not run: dividing by the rental units registered with the city. The city has not published those counts by district, so this way could not be counted.
+
+### hwc-link
+Source: T15 draft. Round 2 (2026-12-04): her answer "Yes, link the new page from the picker and the how-to page". The link's text, on the picker page under the district buttons and in the how-to file under the four steps; screen only.
+Kind: draft
+
+> How we counted
 
 ## Labels
 

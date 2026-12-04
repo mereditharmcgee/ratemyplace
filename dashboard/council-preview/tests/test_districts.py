@@ -744,7 +744,9 @@ def text_of(page):
 
 
 def strip_counted_link(page):
-    """A district page without the headline's link to the how-we-counted page (T15): the words alone, as before."""
+    """A page without its link to the how-we-counted page (T15): on a district page the headline's words alone,
+    as before; on the picker page and the how-to file the link's paragraph taken out (round 2)."""
+    page = page.replace(bd.HWC_NAV % "How we counted", "")
     return re.sub(re.escape(bd.HWC_LINK_OPEN) + r"([^<]*)</a>", r"\1", page)
 
 
@@ -2817,8 +2819,14 @@ class HowWeCounted(unittest.TestCase):
                 # the approved words are unchanged: the sentence with the link taken out
                 text = _html.unescape(strip_counted_link(head))
                 self.assertEqual(text.count(self.blocks["headline-" + SENTENCE_OF[n]]["text"]), 1, n)
-        for rel in ("index.html", "how-to-use.html"):
-            self.assertNotIn("how-we-counted", self.on[rel])
+        # the picker page and the how-to file: one screen-only link each, after the buttons / the four steps (round 2)
+        nav = bd.HWC_NAV % "How we counted"
+        self.assertEqual(nav, '<p class="no-print"><a href="how-we-counted.html">How we counted</a></p>\n')
+        for rel, after in (("index.html", "</ul></nav>\n"), ("how-to-use.html", "</ol>\n")):
+            p = self.on[rel]
+            self.assertEqual(p, self.off[rel])
+            self.assertEqual(p.count("how-we-counted"), 1, rel)
+            self.assertEqual(p.count(after + nav), 1, rel)
         with self.assertRaisesRegex(ValueError, "once"):
             bd.counted_link("It came out higher than Boston.", "higher_all")
 
@@ -2848,11 +2856,13 @@ class HowWeCounted(unittest.TestCase):
             self.assertTrue(b["source"].startswith("T15 draft."), k)
             self.assertNotIn("—", b["text"], k)
             self.assertNotIn("–", b["text"], k)
-        self.assertEqual(sorted(k for k, b in self.blocks.items() if b["kind"] == "draft"), sorted(bd.HWC_BLOCKS))
+        self.assertEqual(sorted(k for k, b in self.blocks.items() if b["kind"] == "draft"),
+                         sorted(bd.HWC_BLOCKS + (bd.HWC_LINK_BLOCK,)))
+        self.assertEqual(self.blocks[bd.HWC_LINK_BLOCK]["text"], "How we counted")
         drafts = [b["text"] for b in self.blocks.values() if b["kind"] == "draft"]
         for pages in (self.on, self.off):
             for rel, p in pages.items():
-                if rel == bd.HWC_FILE:
+                if not rel[0].isdigit():
                     continue
                 text = " ".join(text_of(p).split())
                 for t in drafts:
