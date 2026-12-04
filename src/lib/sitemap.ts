@@ -11,10 +11,12 @@ import type { RecordsDb } from './records/types';
 // The council district pages: plain files under public/districts/, built by dashboard/council-preview
 // and served as they are (no Astro page, so no canonical, og or JSON-LD head; smoke does not index-probe
 // them). Pages serves public/districts/7/index.html at /districts/7/ without a redirect; /districts/7
-// redirects there, so the sitemap names the trailing-slash form.
+// redirects there, so the sitemap names the trailing-slash form. The how-we-counted page is a single
+// file, public/districts/how-we-counted.html, which Pages serves at /districts/how-we-counted.
 export const DISTRICT_SITEMAP_PATHS: readonly string[] = [
   '/districts/',
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `/districts/${n}/`),
+  '/districts/how-we-counted',
 ];
 export const STATIC_SITEMAP_PATHS: readonly string[] = [
   '/', '/about', '/contact', ...DISTRICT_SITEMAP_PATHS, '/guidelines', '/map', '/methodology', '/privacy', '/search', '/terms',
