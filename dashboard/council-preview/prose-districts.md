@@ -108,7 +108,7 @@ Kind: approved
 Source: the brief, "Toggle", context line 2.
 Kind: approved
 
-> At the November 16 hearing, ISD said 140,291 rental units are registered, which it described as 74% of all rental units. That would put the total near 190,000. ISD hasn't published those counts by district, so the rates here use our own building-by-building counts: about 126,000 units where city records give a reliable count, or about 183,000 once the rest are added with estimates.
+> At the November 16 hearing, ISD said 140,291 rental units are registered, which it described as 74% of all rental units. That would put the total near 190,000. ISD hasn't published those counts by district, so the rates here use our own building-by-building counts: about 126,000 units where city records give a clear count, or about 183,000 once the rest are added with estimates.
 
 ### main-only-complaints
 Source: the coordinator's wording (2026-11-22) for a part with no wider-count version; shown above the one-change table and its "Why we counted" text under the wider count.
@@ -546,6 +546,212 @@ Kind: owner
 
 > "Within" means within Boston's limits: the range a district's rate can reach from chance and the normal spread between districts.
 
+## How we counted (T15, a draft page)
+
+The page `how-we-counted.html`, linked from the counting words of each district page's headline.
+It opens with block why-counted (approved, unchanged). Every block below is a draft written by the
+builder on 2026-12-04 for the owner to rewrite: plain words for a council staffer, no em or en
+dashes (the build refuses a draft that holds one). Each says what the code and data do, and the
+`Source:` line names where. Item names on the page are the one-change table's approved row names.
+
+### hwc-intro
+Source: T15 draft. Says what the page is for.
+Kind: draft
+
+> Each district page opens with a headline, and its middle sentence sums up all of these ways of counting at once. This page explains what that sentence means and lists every way of counting behind it.
+
+### hwc-same-row
+Source: T15 draft. build_districts.headline_sentence() and export_districts.headline_counts(): a row is above when the district's rate is greater than Boston's rate in the same row, below when it is less; no limits are used.
+Kind: draft
+
+> For each way of counting, we compare the district's rate with Boston's rate counted the same way, as in the one-change table on each district page. If the district's rate is above Boston's, that way counts as higher. If it is below, that way counts as lower. Only the two rates are compared.
+
+### hwc-every
+Source: T15 draft. sentence_for(): "every way" when all counted rows are on one side (above == counted, or below == counted).
+Kind: draft
+
+> "Every way we counted" means the district came out on the same side of Boston in every way of counting we used for it.
+
+### hwc-almost
+Source: T15 draft. sentence_for(): "almost every way" when above * 5 >= counted * 4 (or the same for below) but not all; the brief's "80% or more ..., but not all".
+Kind: draft
+
+> "Almost every way we counted" means it came out on the same side in at least 4 of every 5 ways (80% or more), but not in all of them.
+
+### hwc-mixed
+Source: T15 draft. sentence_for(): every other case.
+Kind: draft
+
+> "Depending on how we counted" means neither side reached 4 of every 5 ways, so the district came out higher than Boston in some ways and lower in others.
+
+### hwc-ties
+Source: T15 draft. headline_sentence(): a row where the rates are equal is counted but is neither above nor below. The build refuses if any district's rate equals Boston's in any counted row (none does in data/districts.json).
+Kind: draft
+
+> A way in which the district's rate exactly equaled Boston's would count toward neither side. That did not happen in any district.
+
+### hwc-hidden
+Source: T15 draft. headline_sentence(): a row hidden for a district (fewer than 20 complaints, MIN_COMPLAINTS) is left out of both the count and the total for that district; one-change-hidden says what the row shows.
+Kind: draft
+
+> A way of counting in which the district had fewer than 20 complaints is left out of that district's sentence. Its row on the district page shows only the complaints and rental units, as with any row under 20. So the number of ways used can differ a little from one district to another.
+
+### hwc-checked
+Source: T15 draft. DEFINITIONS in build_districts.py and export_districts.headline_counts(): run_rows (published), without_part_year, with_baseline, one_choice_only; the build refuses when they give different sentences.
+Kind: draft
+
+> We also checked each sentence three other ways: leaving out 2026 so far, adding the baseline, and leaving out the three ways that change two things at once. Every district gets the same sentence each time, and the pages are not built if one ever differs.
+
+### hwc-list-intro
+Source: T15 draft. The baseline is P1.C1.D1.O1.G1.Y2025.Q0 (specs.py at engine 447a560); the published sentence counts every other row that was run (run_rows). Fill-in: the number of rows besides the baseline.
+Kind: draft
+
+> The baseline is the main count: living-conditions complaints made in 2025, for every 1,000 rental units, in buildings where city records give a clear unit count. Each of the {ways} ways below changes one thing about the baseline, or two where it says so. The baseline itself is not counted in the headline's middle sentence.
+
+### hwc-p2
+Source: T15 draft. P2, specs.py and variant_rules.P2_LEGACY_TYPES / P2_NEW_SERVICES (engine 447a560).
+Kind: draft
+
+> Counts only emergency complaints: heat, utilities such as water and electricity, sewage backups, and mold.
+
+### hwc-p3
+Source: T15 draft. P3, variant_rules.P3_DROP_BUCKET: the living_conditions group (unsatisfactory, squalid, and rental unit delivery conditions).
+Kind: draft
+
+> Leaves out the general living conditions group: complaints about unsatisfactory or squalid conditions, or a unit's condition at move-in.
+
+### hwc-p4
+Source: T15 draft. P4, specs.py: State Sanitary Code citations (RentSmart Housing Violations).
+Kind: draft
+
+> Counts inspector citations for State Sanitary Code violations instead of complaints.
+
+### hwc-p5
+Source: T15 draft. P5, engine._followed_by_citation(): a citation at the same lot dated the same day to 60 days later.
+Kind: draft
+
+> Counts a complaint only if an inspector cited the same property on the same day or within 60 days after.
+
+### hwc-c2
+Source: T15 draft. C2, engine.seven_day_keep(): per lot and issue type, a later complaint counts only 7 or more days after the last one counted.
+Kind: draft
+
+> Counts repeat complaints about the same issue at the same building only once in any 7 days.
+
+### hwc-c3
+Source: T15 draft. C3 with D2 (decision A1), so choices_changed is 2.
+Kind: draft
+
+> Counts buildings instead of complaints: the share of rental buildings with at least one complaint. This changes two things, since a share of buildings is worked out over buildings, not units.
+
+### hwc-d2
+Source: T15 draft. D2, specs.py: rental buildings (count), per 100.
+Kind: draft
+
+> Divides by the number of rental buildings instead of the number of rental units.
+
+### hwc-d4
+Source: T15 draft. D4, denominators.py; it is the wider count (export_districts.WIDER_G1); block context-1's "adds most of them back, using estimated unit counts".
+Kind: draft
+
+> Adds back most of the buildings whose unit count city records don't give clearly, using estimated unit counts. This is the wider count on each district page.
+
+### hwc-o2
+Source: T15 draft. O2, specs.py: private owners only (public false).
+Kind: draft
+
+> Leaves out publicly owned buildings.
+
+### hwc-o3
+Source: T15 draft. O3, specs.py: private owners excluding subsidized and nonprofit owners.
+Kind: draft
+
+> Leaves out publicly owned buildings and buildings with subsidized or nonprofit owners.
+
+### hwc-o2-d4
+Source: T15 draft. O2 with D4, choices_changed 2.
+Kind: draft
+
+> Private owners only, with the buildings without a clear unit count added back as in the wider count. This changes two things.
+
+### hwc-o3-d4
+Source: T15 draft. O3 with D4, choices_changed 2.
+Kind: draft
+
+> Private owners that are not subsidized or nonprofit, with the buildings without a clear unit count added back as in the wider count. This changes two things.
+
+### hwc-o4a
+Source: T15 draft. O4a, specs.py: all owners, buildings of 1 to 3 units.
+Kind: draft
+
+> Looks only at buildings with 1 to 3 units.
+
+### hwc-o4b
+Source: T15 draft. O4b, specs.py: all owners, buildings of 4 to 6 units.
+Kind: draft
+
+> Looks only at buildings with 4 to 6 units.
+
+### hwc-o4c
+Source: T15 draft. O4c, specs.py: all owners, buildings of 7 to 49 units.
+Kind: draft
+
+> Looks only at buildings with 7 to 49 units.
+
+### hwc-o4d
+Source: T15 draft. O4d, specs.py: all owners, buildings of 50 or more units.
+Kind: draft
+
+> Looks only at buildings with 50 or more units.
+
+### hwc-y2023
+Source: T15 draft. Y2023, specs.py: calendar 2023.
+Kind: draft
+
+> Uses complaints made in 2023 instead of 2025.
+
+### hwc-y2024
+Source: T15 draft. Y2024, specs.py: calendar 2024.
+Kind: draft
+
+> Uses complaints made in 2024 instead of 2025.
+
+### hwc-y2026p
+Source: T15 draft. Y2026p, specs.py: 2026 to date, partial; part_year in data/districts.json.
+Kind: draft
+
+> Uses complaints made so far in 2026, which covers only part of the year.
+
+### hwc-q1
+Source: T15 draft. Q1, specs.py and variant_rules.py: the v1 matching rules (a) address ranges, (b) street-name tokens such as Saint and St, (c) the nearest point on any street.
+Kind: draft
+
+> Matches complaint addresses to buildings with our earlier rules. They handled address ranges and street names such as Saint and St less well, and could match a complaint to the nearest address on a different street.
+
+### hwc-q2
+Source: T15 draft. Q2, specs.py: excluding pre-2023 records still marked open.
+Kind: draft
+
+> Leaves out records from before 2023 that are still marked open.
+
+### hwc-q3
+Source: T15 draft. The coordinator's wording of 2026-12-04 (round 2 fix, after the verifier's RV3), checked against variant_rules.q3_rules() and closure_code() at engine 447a560. Rule A: closing code Invalid or Case Invalid ("closed as invalid ... by its closing code"). Rule C: no code (the "Case Closed" prefix with no recognised code) and a note matching "invalid", "no violation(s)" (also "no housing", "no code" or "no sanitary code" violation(s)), "no cause" or "unfounded" ("where there is no code, by the closing note", and "closed without a code, when ..."). Rule B: code Noted, Resolved, Case Noted or Case Resolved and a note matching "no violation(s)" (same variants), "no cause" or "unfounded". Matching ignores case. A request closed with another code (Referred, Closed and so on) is kept. A closure without the "Case Closed" prefix is never dropped; the validation gate report (2026-11-17, line 328) finds none in the data.
+Kind: draft
+
+> Leaves out complaints the city closed as invalid, either by its closing code or, where there is no code, by the closing note. Also leaves out complaints closed as noted or resolved, or closed without a code, when the closing note says there was no violation, no cause, or that the complaint was unfounded.
+
+### hwc-not-run
+Source: T15 draft. D3, specs.NOT_RUN ("not run: source unavailable") and EXCLUSIONS_4_3 item 3 ("the registry is not public"); block context-2's "ISD hasn't published those counts by district".
+Kind: draft
+
+> One more way was planned but not run: dividing by the rental units registered with the city. The city has not published those counts by district, so this way could not be counted.
+
+### hwc-link
+Source: T15 draft. Round 2 (2026-12-04): her answer "Yes, link the new page from the picker and the how-to page". The link's text, on the picker page under the district buttons and in the how-to file under the four steps; screen only.
+Kind: draft
+
+> How we counted
+
 ## Labels
 
 Every visible string on the pages that is not a number, a date, a commit hash, or the text of a
@@ -716,3 +922,17 @@ Ordinance points:
 - `Unpaid fines over $1,000` — the owner's words of 2026-11-26 (a row of the sources table)
 - `{n} owners` — the owner's words of 2026-11-26 (a cell of the sources table)
 - `fewer than 5 owners` — the owner's words of 2026-11-26 (a cell of the sources table; the small-count rule)
+
+How we counted (T15, drafts for the owner to rewrite; the item names are the one-change row names above):
+
+- `How we counted` — T15 draft (the page's heading)
+- `How we counted | RateMyPlace` — T15 draft (the page's title)
+- `ratemyplace.org/districts/how-we-counted` — T15 draft (the page link)
+- `What the headline means` — T15 draft (heading)
+- `The ways we counted` — T15 draft (heading)
+- `Which complaints count` — T15 draft (group heading; the why-counted paragraph's "which complaints count")
+- `How complaints are counted` — T15 draft (group heading)
+- `What we divide by` — T15 draft (group heading; the why-counted paragraph's "what you divide by")
+- `Which owners and building sizes` — T15 draft (group heading)
+- `Which year` — T15 draft (group heading; the why-counted paragraph's "which year you look at")
+- `How addresses and records are matched` — T15 draft (group heading)

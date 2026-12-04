@@ -56,9 +56,12 @@ describe('page indexing', () => {
 
   it('has a page for every sitemap path', () => {
     for (const path of STATIC_SITEMAP_PATHS) {
-      // The district pages are plain files under public/ (dashboard/council-preview builds them).
+      // The district pages are plain files under public/ (dashboard/council-preview builds them): a folder's
+      // index.html for a trailing-slash path, otherwise the .html file of that name.
       const file = DISTRICT_SITEMAP_PATHS.includes(path)
-        ? join(process.cwd(), 'public', path.slice(1), 'index.html')
+        ? path.endsWith('/')
+          ? join(process.cwd(), 'public', path.slice(1), 'index.html')
+          : join(process.cwd(), 'public', `${path.slice(1)}.html`)
         : path === '/' ? join(PAGES, 'index.astro') : join(PAGES, `${path.slice(1)}.astro`);
       expect(existsSync(file), `${path} is in the sitemap but has no page`).toBe(true);
     }

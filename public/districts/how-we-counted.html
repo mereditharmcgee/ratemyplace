@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; font-src &#x27;self&#x27;; img-src data:; base-uri &#x27;none&#x27;; form-action &#x27;none&#x27;">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>How we counted | RateMyPlace</title>
+<style>@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/InterVariable.woff2") format("woff2")}@font-face{font-family:"Inter";font-style:italic;font-weight:100 900;font-display:swap;src:url("fonts/InterVariable-Italic.woff2") format("woff2")}@font-face{font-family:"Instrument Serif";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/InstrumentSerif-Regular.woff2") format("woff2")}</style>
+<style>:root{--ink:#0f172a;--ink-2:#334155;--ink-3:#475569;--line:#e2e8f0;--line-2:#64748b;--paper:#f6f4ee;--surface:#ffffff;
+--teal:#0f766e;--teal-deep:#115e59;--warn:#92400e;--warn-wash:#fffbeb;--radius:6px;--radius-input:4px;
+--sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+--display:"Instrument Serif",Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--surface);color:var(--ink);font:400 16px/1.55 var(--sans);overflow-wrap:break-word}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px}
+a{color:var(--teal);text-underline-offset:2px}
+a:hover{color:var(--teal-deep)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--surface);padding:8px 12px;z-index:10}
+.skip:focus{left:8px}
+[hidden]{display:none!important}
+header.site{border-bottom:1px solid var(--line)}
+.head-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-top:12px;padding-bottom:12px}
+.wordmark{font:600 18px/1.2 var(--sans);color:var(--ink);letter-spacing:-0.01em}
+.print-only{display:none}
+nav.pick{margin:16px 0 0;font-size:15px}
+.pick-h{margin:0 0 4px;font:600 12px/1.2 var(--sans);letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-3)}
+ul.pick{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+ul.pick a{display:inline-block;padding:4px 10px;border:1px solid var(--line-2);border-radius:var(--radius-input);text-decoration:none;color:var(--ink);background:var(--surface)}
+ul.pick a:hover{background:var(--paper)}
+ul.pick a[aria-current="page"]{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.eyebrow{margin:28px 0 4px;font:600 12px/1 var(--sans);letter-spacing:0.12em;text-transform:uppercase;color:var(--teal)}
+h1{font:400 clamp(40px,8vw,56px)/1.05 var(--display);margin:0 0 12px;letter-spacing:-0.01em}
+.headline{font-size:19px;line-height:1.5;margin:0 0 10px;max-width:68ch}
+.label-line{margin:0 0 16px;font-size:14px;color:var(--ink-3);font-weight:500}
+h2{font:700 clamp(24px,4vw,28px)/1.2 var(--sans);letter-spacing:-0.01em;margin:40px 0 10px;scroll-margin-top:12px}
+h3{font:600 18px/1.3 var(--sans);margin:24px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.count-box{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:8px 0 8px}
+.switch-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;font-weight:600;font-size:15px}
+.switch{appearance:none;border:2px solid var(--ink-3);background:var(--surface);border-radius:999px;width:52px;height:30px;padding:0;position:relative;cursor:pointer;flex:none}
+.switch .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--ink-3);transition:left .15s}
+.switch[aria-checked="true"]{background:var(--teal);border-color:var(--teal)}
+.switch[aria-checked="true"] .knob{left:25px;background:#fff}
+.context{font-size:15px;color:var(--ink-2);margin:0 0 8px;max-width:75ch}
+.context:last-child{margin-bottom:0}
+.main-only{font-weight:600;color:var(--ink-2);border-left:3px solid var(--teal);padding-left:10px}
+caption{caption-side:top;font-size:13px;font-weight:500;color:var(--ink-3);text-align:left;padding:0 0 8px;max-width:70ch}
+.cap-note{display:block;margin-top:2px}
+.table-scroll{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px 4px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-weight:600;color:var(--ink-3);font-size:13px;vertical-align:bottom}
+th.grp{text-align:center;border-bottom:1px solid var(--line-2)}
+tbody th{font-weight:500}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
+thead th.n{white-space:normal}
+td.withheld{text-align:right;color:var(--ink-3);font-style:italic}
+tr.boston th,tr.boston td,tr.total th,tr.total td{border-top:2px solid var(--line-2)}
+tr.base th,tr.base td{background:var(--paper);font-weight:600}
+tr.ward-row:target th,tr.ward-row:target td{background:var(--paper);font-weight:600}
+tr.ward-row:target th{box-shadow:inset 3px 0 0 var(--teal)}
+.why strong{font-weight:700}
+.age-chart{margin:12px 0 4px;max-width:640px}
+.age-chart svg{display:block;width:100%;height:auto}
+.age-chart text{font-family:var(--sans);font-size:12px;fill:var(--ink)}
+.age-chart .tick{fill:var(--ink-3);font-size:11px}
+.age-chart .dis{fill:var(--teal)}
+.age-chart .bos{stroke:var(--ink-3);stroke-width:1}
+.age-chart .bos-fill{fill:var(--surface)}
+.age-chart .bos-hatch{stroke:var(--ink-3);stroke-width:2}
+.age-chart .grid{stroke:var(--line);stroke-width:1}
+.age-chart .axis{stroke:var(--ink-3);stroke-width:1}
+figcaption{font-size:13px;font-weight:500;color:var(--ink-3);margin:6px 0 0;max-width:70ch}
+.age-note{font-size:14px;color:var(--ink-2)}
+.age-caption{font-size:13px;font-weight:500;color:var(--ink-3);margin:12px 0 0}
+ol.how{margin:0 0 12px;padding-left:22px;max-width:70ch}
+ol.how li{margin-bottom:6px}
+.methods ul,.methods ol{margin:0 0 12px;padding-left:20px;max-width:70ch}
+.methods li{margin-bottom:4px}
+.methods dl{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 12px;font-size:14px}
+.methods dl div{display:flex;gap:6px}
+.methods dt{font-weight:600}
+.methods dd{margin:0}
+.page-link{font-weight:600}
+code{font-size:13px;overflow-wrap:anywhere;word-break:break-all}
+.btn{appearance:none;background:var(--teal);color:#fff;border:0;border-radius:var(--radius-input);font:600 15px/1 var(--sans);padding:11px 20px;cursor:pointer}
+.btn:hover{background:var(--teal-deep)}
+.actions{margin:24px 0 40px}
+footer.site{border-top:1px solid var(--line);margin-top:24px;padding:16px 0 32px;font-size:14px;color:var(--ink-3)}
+@page{size:letter;margin:0.3in 0.45in}
+@media print{
+:root{--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+:root{--display:Georgia,"Times New Roman",serif}
+body{font-size:9pt;line-height:1.25;background:#fff}
+.wrap{max-width:none;padding:0}
+nav.pick,.switch-row,.actions,.skip,footer.site,.screen-only,.no-print,.how-sec{display:none!important}
+.print-only{display:inline}
+main{display:flex;flex-direction:column}
+.complaints-sec,.cmp-row,.cols{display:contents}
+.methods{order:1}
+.wards-block{order:2;break-before:page}
+.buildings-sec{order:3}
+.age-sec{order:4;break-inside:avoid}
+.age-chart{display:none!important}
+.age-view{max-width:5.2in}
+figcaption{font-size:9pt;max-width:none}
+.age-note{font-size:9pt}
+.age-bars{display:none!important}
+.age-caption{font-size:9pt;margin:2px 0 0}
+header.site{border-bottom:1px solid var(--line-2)}
+.head-row{padding:0 0 3px;gap:2px 10px}
+.wordmark{font-size:10pt}
+.eyebrow{margin:6px 0 0;font-size:9pt}
+h1{font-size:18pt;margin:0 0 1px}
+.headline{font-size:10pt;line-height:1.25;margin:0 0 2px;max-width:none}
+.label-line{font-size:9pt;margin:0 0 3px}
+h2{font-size:11pt;margin:4px 0 1px;break-after:avoid}
+h3{font-size:10pt;margin:3px 0 1px;break-after:avoid}
+p,.methods ul,.methods ol{max-width:none;margin-bottom:3px}
+.count-box{padding:3px 6px;margin:3px 0;border-radius:3px}
+.context{font-size:9pt;margin:0 0 2px;max-width:none}
+.main-only{font-size:9pt}
+.table-scroll{overflow:visible;border:0;padding:0;margin:1px 0 3px;break-inside:avoid}
+table{font-size:8pt;break-inside:avoid}
+tbody th{white-space:nowrap}
+caption{font-size:8pt;padding:0 0 2px;max-width:none}
+th,td{padding:0 6px 0 0;line-height:1.15}
+thead th{font-size:8pt}
+.n{padding-left:4px}
+td.withheld{font-size:8pt}
+.methods h2{margin-top:4px}
+.methods .print-block{margin:0 0 3px}
+.methods h3,.methods ul,.methods ol,.methods li{display:inline;font-size:9pt;margin:0;padding:0}
+.methods h3::after{content:": "}
+.methods ol li+li::before{content:"; "}
+.methods ul li+li::before{content:" "}
+.methods dl{font-size:9pt;margin:0 0 2px;gap:0 12px}
+.bldg-row .table-scroll{margin-bottom:8px}
+a{color:var(--ink);text-decoration:none}
+body:has(tr.ward-row:target) tr.ward-row:not(:target){display:none}
+tr.ward-row:target th,tr.ward-row:target td{background:none}
+}</style>
+<style>ul.hwc-terms{margin:0 0 12px;padding-left:22px;max-width:70ch}ul.hwc-terms li{margin-bottom:6px}dl.ways{margin:0 0 12px;max-width:70ch}dl.ways div{padding:6px 0;border-bottom:1px solid var(--line)}dl.ways dt{font-weight:600}dl.ways dd{margin:0;color:var(--ink-2)}@media print{ul.hwc-terms,dl.ways{max-width:none}ul.hwc-terms{margin:0 0 3px}ul.hwc-terms li{margin-bottom:1px}dl.ways{margin:0 0 3px}dl.ways div{padding:1px 0;break-inside:avoid}dl.ways dt{display:inline}dl.ways dt::after{content:": "}dl.ways dd{display:inline;color:var(--ink)}}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><div class="wrap head-row"><span class="wordmark">RateMyPlace</span><span class="print-only page-link">ratemyplace.org/districts/how-we-counted</span></div></header>
+<main id="main" class="wrap">
+<nav class="pick" aria-labelledby="pick-d"><p class="pick-h" id="pick-d">Council district</p><ul class="pick"><li><a href="1/index.html">District 1</a></li><li><a href="2/index.html">District 2</a></li><li><a href="3/index.html">District 3</a></li><li><a href="4/index.html">District 4</a></li><li><a href="5/index.html">District 5</a></li><li><a href="6/index.html">District 6</a></li><li><a href="7/index.html">District 7</a></li><li><a href="8/index.html">District 8</a></li><li><a href="9/index.html">District 9</a></li></ul></nav>
+<p class="eyebrow">Council districts</p>
+<h1>How we counted</h1>
+<p class="why"><strong>Why we counted more than one way.</strong> Any count of complaints involves judgment calls: which complaints count, what you divide by, which year you look at. If a result only shows up under one set of choices, it might just be a quirk of those choices. So we tried the other reasonable options too, like counting only emergencies such as no heat or no water, counting only problems an inspector confirmed, and looking at 2023 and 2024. It's like stepping on several bathroom scales. If they all say about the same thing, you can trust the number.</p>
+<p>Each district page opens with a headline, and its middle sentence sums up all of these ways of counting at once. This page explains what that sentence means and lists every way of counting behind it.</p>
+<h2 id="headline">What the headline means</h2>
+<p>For each way of counting, we compare the district's rate with Boston's rate counted the same way, as in the one-change table on each district page. If the district's rate is above Boston's, that way counts as higher. If it is below, that way counts as lower. Only the two rates are compared.</p>
+<ul class="hwc-terms"><li>"Every way we counted" means the district came out on the same side of Boston in every way of counting we used for it.</li><li>"Almost every way we counted" means it came out on the same side in at least 4 of every 5 ways (80% or more), but not in all of them.</li><li>"Depending on how we counted" means neither side reached 4 of every 5 ways, so the district came out higher than Boston in some ways and lower in others.</li></ul>
+<p>A way in which the district's rate exactly equaled Boston's would count toward neither side. That did not happen in any district.</p>
+<p>A way of counting in which the district had fewer than 20 complaints is left out of that district's sentence. Its row on the district page shows only the complaints and rental units, as with any row under 20. So the number of ways used can differ a little from one district to another.</p>
+<p>We also checked each sentence three other ways: leaving out 2026 so far, adding the baseline, and leaving out the three ways that change two things at once. Every district gets the same sentence each time, and the pages are not built if one ever differs.</p>
+<h2 id="ways">The ways we counted</h2>
+<p>The baseline is the main count: living-conditions complaints made in 2025, for every 1,000 rental units, in buildings where city records give a clear unit count. Each of the 22 ways below changes one thing about the baseline, or two where it says so. The baseline itself is not counted in the headline's middle sentence.</p>
+<h3 id="ways-1">Which complaints count</h3>
+<dl class="ways"><div><dt>Emergencies only</dt><dd>Counts only emergency complaints: heat, utilities such as water and electricity, sewage backups, and mold.</dd></div><div><dt>Without general living conditions</dt><dd>Leaves out the general living conditions group: complaints about unsatisfactory or squalid conditions, or a unit's condition at move-in.</dd></div><div><dt>Inspector citations only</dt><dd>Counts inspector citations for State Sanitary Code violations instead of complaints.</dd></div><div><dt>Complaint followed by a citation within 60 days</dt><dd>Counts a complaint only if an inspector cited the same property on the same day or within 60 days after.</dd></div></dl>
+<h3 id="ways-2">How complaints are counted</h3>
+<dl class="ways"><div><dt>One per issue per building per 7 days</dt><dd>Counts repeat complaints about the same issue at the same building only once in any 7 days.</dd></div><div><dt>Share of buildings with a complaint (%)</dt><dd>Counts buildings instead of complaints: the share of rental buildings with at least one complaint. This changes two things, since a share of buildings is worked out over buildings, not units.</dd></div></dl>
+<h3 id="ways-3">What we divide by</h3>
+<dl class="ways"><div><dt>Per 100 rental buildings</dt><dd>Divides by the number of rental buildings instead of the number of rental units.</dd></div><div><dt>Adding lots without a usable unit count</dt><dd>Adds back most of the buildings whose unit count city records don't give clearly, using estimated unit counts. This is the wider count on each district page.</dd></div></dl>
+<h3 id="ways-4">Which owners and building sizes</h3>
+<dl class="ways"><div><dt>Private owners only</dt><dd>Leaves out publicly owned buildings.</dd></div><div><dt>Private, not subsidized or nonprofit</dt><dd>Leaves out publicly owned buildings and buildings with subsidized or nonprofit owners.</dd></div><div><dt>Private owners, lots added</dt><dd>Private owners only, with the buildings without a clear unit count added back as in the wider count. This changes two things.</dd></div><div><dt>Private, not subsidized or nonprofit, lots added</dt><dd>Private owners that are not subsidized or nonprofit, with the buildings without a clear unit count added back as in the wider count. This changes two things.</dd></div><div><dt>1 to 3 units</dt><dd>Looks only at buildings with 1 to 3 units.</dd></div><div><dt>4 to 6 units</dt><dd>Looks only at buildings with 4 to 6 units.</dd></div><div><dt>7 to 49 units</dt><dd>Looks only at buildings with 7 to 49 units.</dd></div><div><dt>50 or more units</dt><dd>Looks only at buildings with 50 or more units.</dd></div></dl>
+<h3 id="ways-5">Which year</h3>
+<dl class="ways"><div><dt>2023</dt><dd>Uses complaints made in 2023 instead of 2025.</dd></div><div><dt>2024</dt><dd>Uses complaints made in 2024 instead of 2025.</dd></div><div><dt>2026 so far (part year)</dt><dd>Uses complaints made so far in 2026, which covers only part of the year.</dd></div></dl>
+<h3 id="ways-6">How addresses and records are matched</h3>
+<dl class="ways"><div><dt>Older address matching</dt><dd>Matches complaint addresses to buildings with our earlier rules. They handled address ranges and street names such as Saint and St less well, and could match a complaint to the nearest address on a different street.</dd></div><div><dt>Without old records still open</dt><dd>Leaves out records from before 2023 that are still marked open.</dd></div><div><dt>Without invalid or no-violation closures</dt><dd>Leaves out complaints the city closed as invalid, either by its closing code or, where there is no code, by the closing note. Also leaves out complaints closed as noted or resolved, or closed without a code, when the closing note says there was no violation, no cause, or that the complaint was unfounded.</dd></div></dl>
+<p>One more way was planned but not run: dividing by the rental units registered with the city. The city has not published those counts by district, so this way could not be counted.</p>
+<p>Page link: <span class="page-link">ratemyplace.org/districts/how-we-counted</span></p>
+</main>
+</body>
+</html>
