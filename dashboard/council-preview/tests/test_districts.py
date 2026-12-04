@@ -430,7 +430,7 @@ class MadeUp(unittest.TestCase):
         cmp_["boston"]["recorded_year"] = sum(cmp_["district_%d" % d]["recorded_year"] for d in bd.DISTRICTS) + 143
         for wider in (True, False):
             pages = bd.render_all(data, blocks, wider)
-            self.assertEqual(len(pages), 11)
+            self.assertEqual(len(pages), 12)  # with the how-we-counted page (T15)
 
 
 # ---------------------------------------------------------------- the committed data
@@ -739,7 +739,13 @@ def build_pages(wider):
 
 def text_of(page):
     t = re.sub(r"<style>.*?</style>|<script>.*?</script>", " ", page, flags=re.S)
+    t = strip_counted_link(t)  # the headline's link (T15) is inline: its words read with the sentence, no gap
     return _html.unescape(re.sub(r"<[^>]+>", " ", t))
+
+
+def strip_counted_link(page):
+    """A district page without the headline's link to the how-we-counted page (T15): the words alone, as before."""
+    return re.sub(re.escape(bd.HWC_LINK_OPEN) + r"([^<]*)</a>", r"\1", page)
 
 
 def fragments():
@@ -949,7 +955,8 @@ class Pages(unittest.TestCase):
                             got[os.path.relpath(os.path.join(dirpath, name), out)] = f.read()
                 outs.append(got)
             self.assertEqual(outs[0], outs[1])
-            self.assertEqual(len(outs[0]), 16)  # eleven pages, the three font files and the two licences (T13z, T13aa)
+            # twelve pages (the how-we-counted page since T15), the three font files and the two licences (T13z, T13aa)
+            self.assertEqual(len(outs[0]), 17)
             for name, pin in bd.FONT_FILES.items():
                 self.assertEqual(hashlib.sha256(outs[0][os.path.join(bd.FONT_DIR, name)]).hexdigest(), pin, name)
             with open(build.main(tmp), "rb") as f:
@@ -1180,7 +1187,8 @@ class Pages(unittest.TestCase):
         for text, source in labels.items():
             self.assertTrue(source.startswith(("older page", "run", "brief", "T13f", "the owner's words of 2026-11-22",
                                                "the owner's words of 2026-11-26", "her answer of 2026-11-27", "T13l",
-                                               "her words of 2026-11-27", "the owner's words of 2026-11-27")), text)
+                                               "her words of 2026-11-27", "the owner's words of 2026-11-27",
+                                               "T15 draft")), text)
         d = committed()
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston"):
@@ -1304,7 +1312,9 @@ class Pages(unittest.TestCase):
         for wider, pages in ((True, self.on), (False, self.off)):
             h = hashlib.sha256()
             for rel in sorted(pages):
-                p = pages[rel]
+                if rel == bd.HWC_FILE:
+                    continue  # the how-we-counted page (T15) is new, checked on its own
+                p = strip_counted_link(pages[rel])  # the headline's link to it (T15), checked on its own
                 p = strip_fonts(p, rel)  # the Inter font rules and their CSP word (T13z), checked on their own
                 p = restore_preview(p)  # noindex tag and preview line, gone since 2026-12-01, checked on their own
                 if rel != "index.html":
@@ -2019,7 +2029,7 @@ class Pages(unittest.TestCase):
                 if name.endswith(".html"):
                     self.check_built_file(os.path.join(dirpath, name))
                     seen += 1
-        self.assertEqual(seen, 11)
+        self.assertEqual(seen, 12)
         # a hand edit to a built page fails the same check
         d, c = held_words.WORDS["{D}"], held_words.WORDS["{C}"]
         with tempfile.TemporaryDirectory() as tmp:
@@ -2065,7 +2075,7 @@ class Pages(unittest.TestCase):
                     else:  # the fonts and licence, byte for byte the pinned release files (T13z)
                         with open(os.path.join(dirpath, name), "rb") as f:
                             self.assertEqual(hashlib.sha256(f.read()).hexdigest(), bd.FONT_FILES[name], name)
-            self.assertEqual(seen, 11)
+            self.assertEqual(seen, 12)
 
     def test_housing_age_scripts_off_and_order(self):
         for pages in (self.on, self.off):
@@ -2257,7 +2267,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(blocks["how-4"]["source"].startswith('the brief, "How to use this page", item 5; shown as step 4'))
         for pages in (self.on, self.off):
             for rel, p in pages.items():
-                if rel == "index.html":
+                if rel in ("index.html", bd.HWC_FILE):
                     self.assertNotIn('class="how"', p)
                     continue
                 how = re.findall(r'<ol class="how">(.*?)</ol>', p)
@@ -2739,6 +2749,140 @@ class Pages(unittest.TestCase):
         # the note under the tables is unchanged
         self.assertEqual(bd.read_prose(os.path.join(FOLDER, bd.PROSE))["buildings-small"]["text"][:60],
                          '"Fewer than 5" stands for 1 to 4 buildings. "Not shown" marks'[:60])
+
+
+# ---------------------------------------------------------------- how we counted (T15, a draft page)
+
+WHY_COUNTED = ("Why we counted more than one way. Any count of complaints involves judgment calls: which complaints "
+               "count, what you divide by, which year you look at. If a result only shows up under one set of choices, "
+               "it might just be a quirk of those choices. So we tried the other reasonable options too, like counting "
+               "only emergencies such as no heat or no water, counting only problems an inspector confirmed, and looking "
+               "at 2023 and 2024. It's like stepping on several bathroom scales. If they all say about the same thing, "
+               "you can trust the number.")
+SENTENCE_OF = {1: "lower_almost", 2: "lower_all", 3: "mixed", 4: "higher_all", 5: "higher_almost", 6: "mixed",
+               7: "higher_almost", 8: "lower_almost", 9: "higher_almost"}
+
+
+class HowWeCounted(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.on = build_pages(True)
+        cls.off = build_pages(False)
+        cls.blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+
+    def test_cutoffs(self):
+        """The headline rule as the page states it: all on one side; at least 4 of every 5 (80%), not all; else mixed.
+        A tie counts toward neither side."""
+        f = bd.sentence_for
+        self.assertEqual(f(21, 0, 21), "higher_all")
+        self.assertEqual(f(20, 1, 21), "higher_almost")
+        self.assertEqual(f(4, 1, 5), "higher_almost")  # exactly 80%
+        self.assertEqual(f(4, 0, 5), "higher_almost")  # one tie stops "every way"
+        self.assertEqual(f(16, 5, 21), "mixed")  # 76.2%
+        self.assertEqual(f(17, 4, 21), "higher_almost")  # 81.0%
+        self.assertEqual(f(3, 1, 4), "mixed")  # 75%
+        self.assertEqual(f(0, 20, 20), "lower_all")
+        self.assertEqual(f(1, 21, 22), "lower_almost")
+        self.assertEqual(f(0, 4, 5), "lower_almost")
+        self.assertEqual(f(6, 15, 21), "mixed")
+        self.assertEqual(f(0, 0, 1), "mixed")
+        with self.assertRaises(ValueError):
+            f(0, 0, 0)
+
+    def test_sentences_and_counts_per_district(self):
+        """The published sentence counts every row that was run but the baseline (run_rows), less the district's
+        hidden rows; the four definitions agree for every district."""
+        d = committed()
+        rows = d["one_change"]["rows"]
+        self.assertEqual(len(rows), 23)
+        self.assertEqual(d["one_change"]["not_run"], ["D3"])
+        hidden = {n: sum(1 for r in rows[1:] if r["districts"][n - 1].get("hidden")) for n in bd.DISTRICTS}
+        self.assertEqual(hidden, {1: 0, 2: 2, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 0, 9: 0})
+        for n in bd.DISTRICTS:
+            self.assertEqual(bd.headline_sentence(d, n), SENTENCE_OF[n])
+            h = next(x for x in d["headline"] if x["district"] == n)
+            self.assertEqual(h["definitions"]["run_rows"]["counted"], 22 - hidden[n])
+
+    def test_links_per_district(self):
+        for pages in (self.on, self.off):
+            for n in bd.DISTRICTS:
+                p = pages["%d/index.html" % n]
+                phrase = bd.HWC_LINKS[SENTENCE_OF[n]]
+                self.assertEqual(p.count("<a class=\"hwc\""), 1, n)
+                self.assertEqual(p.count('<a class="hwc" href="../how-we-counted.html">%s</a>' % phrase), 1, n)
+                self.assertEqual(p.count("how-we-counted"), 1, n)
+                head = re.search(r'<p class="headline">(.*?)</p>', p).group(1)
+                self.assertIn(bd.HWC_LINK_OPEN, head)
+                # the approved words are unchanged: the sentence with the link taken out
+                text = _html.unescape(strip_counted_link(head))
+                self.assertEqual(text.count(self.blocks["headline-" + SENTENCE_OF[n]]["text"]), 1, n)
+        for rel in ("index.html", "how-to-use.html"):
+            self.assertNotIn("how-we-counted", self.on[rel])
+        with self.assertRaisesRegex(ValueError, "once"):
+            bd.counted_link("It came out higher than Boston.", "higher_all")
+
+    def test_page(self):
+        p = self.on[bd.HWC_FILE]
+        self.assertEqual(p, self.off[bd.HWC_FILE])
+        self.assertIn("<title>How we counted | RateMyPlace</title>", p)
+        self.assertNotIn("<script", p)
+        self.assertNotIn("noindex", p)
+        text = " ".join(text_of(p).split())
+        self.assertEqual(text.count(WHY_COUNTED), 1)
+        self.assertLess(text.index(WHY_COUNTED), text.index("Each district page opens with a headline"))
+        self.assertIn("Each of the 22 ways below", text)
+        names = [_html.unescape(x) for x in re.findall(r"<dt>(.*?)</dt>", p)]
+        self.assertEqual(sorted(names), sorted(r["name"] for r in committed()["one_change"]["rows"][1:]))
+        self.assertEqual(len(names), 22)
+        for k in bd.HWC_BLOCKS:
+            self.assertEqual(text.count(" ".join(self.blocks[k]["text"].replace("{ways}", "22").split())), 1, k)
+        self.assertIn("ratemyplace.org/districts/how-we-counted", p)
+
+    def test_drafts(self):
+        """Every new block is a draft with a source line; no draft holds an em or en dash; no draft reaches a
+        district page."""
+        for k in bd.HWC_BLOCKS:
+            b = self.blocks[k]
+            self.assertEqual(b["kind"], "draft", k)
+            self.assertTrue(b["source"].startswith("T15 draft."), k)
+            self.assertNotIn("—", b["text"], k)
+            self.assertNotIn("–", b["text"], k)
+        self.assertEqual(sorted(k for k, b in self.blocks.items() if b["kind"] == "draft"), sorted(bd.HWC_BLOCKS))
+        drafts = [b["text"] for b in self.blocks.values() if b["kind"] == "draft"]
+        for pages in (self.on, self.off):
+            for rel, p in pages.items():
+                if rel == bd.HWC_FILE:
+                    continue
+                text = " ".join(text_of(p).split())
+                for t in drafts:
+                    self.assertNotIn(t.split("{")[0][:60], text, rel)
+        with open(os.path.join(FOLDER, bd.PROSE), encoding="utf-8") as f:
+            src = f.read()
+        for dash in ("—", "–"):
+            bad = src.replace("> Leaves out publicly owned buildings.", "> Leaves out publicly owned buildings %s all." % dash)
+            self.assertNotEqual(bad, src)
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, bd.PROSE)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(bad)
+                with self.assertRaisesRegex(ValueError, "em or en dash"):
+                    bd.read_prose(path)
+
+    def test_refuses_data_the_page_does_not_describe(self):
+        blocks = self.blocks
+        for change, msg in (
+                (lambda d: d["one_change"]["rows"].pop(5), "differs from the one-change rows"),
+                (lambda d: d["one_change"].__setitem__("not_run", ["P6"]), "rental registry"),
+                (lambda d: d["one_change"]["rows"][3].__setitem__("choices_changed", 2), "two things"),
+                (lambda d: d["one_change"]["rows"][-1].__setitem__("part_year", False), "part-year"),
+                (lambda d: d["one_change"]["rows"][2]["districts"][0].__setitem__(
+                    "rate", d["one_change"]["rows"][2]["boston_rate"]), "equals Boston"),
+        ):
+            d = committed()
+            change(d)
+            with self.assertRaisesRegex(ValueError, msg):
+                bd.render_how_counted(d, blocks)
 
 
 if __name__ == "__main__":

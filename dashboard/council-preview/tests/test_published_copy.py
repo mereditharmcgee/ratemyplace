@@ -62,9 +62,10 @@ class PublishedCopy(unittest.TestCase):
     def test_public_districts_is_the_generator_output(self):
         self.assertTrue(os.path.isdir(PUBLISHED), "public/districts/ is missing")
         built = fresh_build()
-        # what the generator makes: eleven pages and the five font files
-        self.assertEqual(len(built), 16)
+        # what the generator makes: twelve pages (the how-we-counted page since T15) and the five font files
+        self.assertEqual(len(built), 17)
         self.assertIn("7/index.html", built)
+        self.assertIn("how-we-counted.html", built)
         self.assertIn("fonts/OFL.txt", built)
         added, missing, changed = differences(tree(PUBLISHED), built)
         self.assertEqual(added, [], "files in public/districts/ that the generator does not make")

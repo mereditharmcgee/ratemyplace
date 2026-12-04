@@ -130,8 +130,13 @@ def read_prose(path):
                 cur = None
     for k, b in blocks.items():
         b["text"] = " ".join(x for x in b.pop("lines") if x)
-        if not b["text"] or not b["source"] or b["kind"] not in ("approved", "copied", "coordinator", "owner", "own"):
+        if not b["text"] or not b["source"] or b["kind"] not in ("approved", "copied", "coordinator", "owner", "own",
+                                                                 "draft"):
             raise ValueError("incomplete prose block: " + k)
+        # A draft (T15) is the builder's wording waiting for the owner's: no em dash, and no en dash either,
+        # since a draft never uses one as a dash.
+        if b["kind"] == "draft" and ("—" in b["text"] or "–" in b["text"]):
+            raise ValueError("a draft block holds an em or en dash: " + k)
     return blocks
 
 
@@ -170,6 +175,8 @@ def check_labels(page, outputs, patterns):
     body = re.sub(r"<style>.*?</style>|<script>.*?</script>", " ", page, flags=re.S)
     lead = html.escape(UNSEEN_LEAD, quote=False)
     body = body.replace('<p class="points-unseen"><strong>%s</strong>' % lead, '<p class="points-unseen">' + lead)
+    # The headline's link to "How we counted" (T15) is read with the sentence around it, as one block's text.
+    body = re.sub(re.escape(HWC_LINK_OPEN) + r"([^<]*)</a>", r"\1", body)
     outs = sorted(set(outputs), key=len, reverse=True)
     for node in re.split(r"<[^>]+>", body):
         rest = html.unescape(node).strip()
@@ -197,7 +204,7 @@ class Prose:
         self.used.add(block_id)
         text = b["text"]
         if fill:
-            if b["kind"] not in ("approved", "own") and block_id not in OWNER_FILL_INS:
+            if b["kind"] not in ("approved", "own", "draft") and block_id not in OWNER_FILL_INS:
                 raise ValueError("only approved fill-ins and own blocks take values: " + block_id)
             text = text.format(**fill)
         elif "{" in text:
@@ -1178,7 +1185,8 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
                          boston_rate=n1(main["boston"]["rate"])),
                    prose("headline-1", district=name, rate=n1(wide["districts"][n - 1]["rate"]),
                          boston_rate=n1(wide["boston"]["rate"])))
-    a('<p class="headline">%s %s %s</p>\n' % (s1, prose("headline-" + sentence), prose("headline-3", district=name)))
+    a('<p class="headline">%s %s %s</p>\n' % (s1, counted_link(prose("headline-" + sentence), sentence),
+                                              prose("headline-3", district=name)))
     a('<p class="label-line">%s %s</p>\n' % (view.both(prose("label-main-start"), prose("label-wider-start")),
                                             prose("label-rest")))
     # 3. the count toggle and its two context lines
@@ -1250,7 +1258,9 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     a(ward_css)
     a("<script>%s</script>\n</body>\n</html>\n" % script)
 
-    expected = set(blocks) - {"headline-" + k for k in SENTENCES if k != sentence}
+    expected = set(blocks) - {"headline-" + k for k in SENTENCES if k != sentence} - set(HWC_BLOCKS)
+    if any(blocks[k]["kind"] == "draft" for k in prose.used):
+        raise ValueError("a draft block on a district page")
     if not age_note:
         expected.discard("age-note")
     used = set(prose.used)
@@ -1297,6 +1307,122 @@ def render_how_to(blocks, labels=None):
     return checked(page, prose, labels)
 
 
+# ---------------------------------------------------------------- how we counted (T15, a draft page)
+
+# The page that says what the headline's middle sentence means and lists every way of counting behind it.
+# Its own words are drafts (Kind: draft in prose-districts.md) until the owner rewrites them; the opening
+# paragraph is her approved why-counted text, unchanged.
+HWC_FILE = "how-we-counted.html"
+HWC_LINK_OPEN = '<a class="hwc" href="../%s">' % HWC_FILE
+# The words of each approved middle sentence that carry the link (the words themselves are unchanged).
+HWC_LINKS = {"higher_all": "every way we counted", "higher_almost": "almost every way we counted",
+             "lower_all": "every way we counted", "lower_almost": "almost every way we counted",
+             "mixed": "how we counted"}
+# The one-change rows, grouped in plain terms: the run's order, except that 2026 so far (last in the run)
+# sits with the other years. Every row of the data but the baseline must be listed exactly once; the build
+# refuses otherwise.
+HWC_GROUPS = (
+    ("Which complaints count", ("P2", "P3", "P4", "P5")),
+    ("How complaints are counted", ("C2", "C3")),
+    ("What we divide by", ("D2", "D4")),
+    ("Which owners and building sizes", ("O2", "O3", "O2-D4", "O3-D4", "O4a", "O4b", "O4c", "O4d")),
+    ("Which year", ("Y2023", "Y2024", "Y2026p (descriptive)")),
+    ("How addresses and records are matched", ("Q1", "Q2", "Q3")),
+)
+# The rows whose sentences say they change two things; the data's choices_changed must agree.
+HWC_TWO_CHANGES = ("C3", "O2-D4", "O3-D4")
+HWC_PART_YEAR = "Y2026p (descriptive)"
+HWC_NOT_RUN = ["D3"]  # hwc-not-run names the rental registry, which is D3
+
+
+def hwc_row_block(label):
+    return "hwc-" + label.replace(" (descriptive)", "").lower()
+
+
+HWC_TEXT_BLOCKS = ("hwc-intro", "hwc-same-row", "hwc-every", "hwc-almost", "hwc-mixed", "hwc-ties", "hwc-hidden",
+                   "hwc-checked", "hwc-list-intro", "hwc-not-run")
+HWC_BLOCKS = HWC_TEXT_BLOCKS + tuple(hwc_row_block(x) for _, labels in HWC_GROUPS for x in labels)
+
+# The page's own styles (kept out of CSS, which the picker and the how-to file share).
+HWC_CSS = ("ul.hwc-terms{margin:0 0 12px;padding-left:22px;max-width:70ch}ul.hwc-terms li{margin-bottom:6px}"
+           "dl.ways{margin:0 0 12px;max-width:70ch}"
+           "dl.ways div{padding:6px 0;border-bottom:1px solid var(--line)}"
+           "dl.ways dt{font-weight:600}dl.ways dd{margin:0;color:var(--ink-2)}"
+           "@media print{ul.hwc-terms,dl.ways{max-width:none}ul.hwc-terms{margin:0 0 3px}ul.hwc-terms li{margin-bottom:1px}"
+           "dl.ways{margin:0 0 3px}dl.ways div{padding:1px 0;break-inside:avoid}"
+           "dl.ways dt{display:inline}dl.ways dt::after{content:\": \"}dl.ways dd{display:inline;color:var(--ink)}}")
+
+
+def counted_link(text, sentence):
+    """The approved middle sentence (escaped) with its counting words linked to the how-we-counted page.
+    Only a link is added: the words are the approved words, once each."""
+    phrase = html.escape(HWC_LINKS[sentence], quote=False)
+    if text.count(phrase) != 1:
+        raise ValueError("the headline's counting words must occur once: " + sentence)
+    return text.replace(phrase, HWC_LINK_OPEN + phrase + "</a>")
+
+
+def check_counted_facts(data):
+    """What the how-we-counted page states, checked against the data. Refuses on any difference."""
+    rows = data["one_change"]["rows"]
+    listed = [x for _, g in HWC_GROUPS for x in g]
+    if rows[0]["label"] != "BASE" or len(set(listed)) != len(listed) or sorted(r["label"] for r in rows[1:]) != sorted(listed):
+        raise ValueError("the how-we-counted list differs from the one-change rows")
+    if data["one_change"]["not_run"] != HWC_NOT_RUN:
+        raise ValueError("the way that was not run is not the rental registry")
+    if sorted(r["label"] for r in rows if r["choices_changed"] == 2) != sorted(HWC_TWO_CHANGES):
+        raise ValueError("the rows that change two things differ from the page's")
+    if any(r["choices_changed"] not in (1, 2) for r in rows[1:]):
+        raise ValueError("a one-change row changes no thing or more than two")
+    if [r["label"] for r in rows if r["part_year"]] != [HWC_PART_YEAR]:
+        raise ValueError("the part-year row is not 2026 so far")
+    if MIN_COMPLAINTS != 20:
+        raise ValueError("the page says 20 complaints")
+    for r in rows[1:]:
+        for d in r["districts"]:
+            if not d.get("hidden") and d["rate"] == r["boston_rate"]:
+                raise ValueError("a district's rate equals Boston's: the page says none did")
+    for n in DISTRICTS:  # the four definitions agree, as the page says
+        headline_sentence(data, n)
+
+
+def render_how_counted(data, blocks, labels=None):
+    """What the headline's middle sentence means, and every way of counting behind it (T15, draft)."""
+    check_counted_facts(data)
+    prose = Prose(blocks)
+    rows = {r["label"]: r for r in data["one_change"]["rows"]}
+    link = "%s/districts/how-we-counted" % SITE
+    p = [head("How we counted | RateMyPlace", None, extra_css=HWC_CSS)]
+    a = p.append
+    a(site_header(link))
+    a('<main id="main" class="wrap">\n')
+    a(district_picker(None, ""))
+    a('<p class="eyebrow">Council districts</p>\n<h1>How we counted</h1>\n')
+    why = prose("why-counted")
+    title = "Why we counted more than one way."
+    if not why.startswith(title):
+        raise ValueError("the why-counted text must open with its title sentence")
+    a('<p class="why"><strong>%s</strong>%s</p>\n' % (title, why[len(title):]))
+    a("<p>%s</p>\n" % prose("hwc-intro"))
+    a('<h2 id="headline">What the headline means</h2>\n')
+    a("<p>%s</p>\n" % prose("hwc-same-row"))
+    a('<ul class="hwc-terms">%s</ul>\n' % "".join("<li>%s</li>" % prose(k) for k in ("hwc-every", "hwc-almost", "hwc-mixed")))
+    for k in ("hwc-ties", "hwc-hidden", "hwc-checked"):
+        a("<p>%s</p>\n" % prose(k))
+    a('<h2 id="ways">The ways we counted</h2>\n')
+    a("<p>%s</p>\n" % prose("hwc-list-intro", ways=len(rows) - 1))
+    for i, (group, labels_) in enumerate(HWC_GROUPS):
+        a('<h3 id="ways-%d">%s</h3>\n<dl class="ways">%s</dl>\n' % (i + 1, e(group), "".join(
+            "<div><dt>%s</dt><dd>%s</dd></div>" % (e(rows[x]["name"]), prose(hwc_row_block(x))) for x in labels_)))
+    a("<p>%s</p>\n" % prose("hwc-not-run"))
+    a('<p>Page link: <span class="page-link">%s</span></p>\n</main>\n</body>\n</html>\n' % e(link))
+    if prose.used != set(HWC_BLOCKS) | {"why-counted"}:
+        raise ValueError("the how-we-counted page holds other text, or leaves a block out")
+    page = "".join(p)
+    check_held_terms(page, [])
+    return checked(page, prose, labels)
+
+
 def checked(page, prose, labels):
     """The page, after checking that every visible label is listed (labels: text -> source;
     None reads the list in this folder's prose-districts.md)."""
@@ -1308,7 +1434,8 @@ def checked(page, prose, labels):
 
 def render_all(data, blocks, wider=WIDER_COUNT_ENABLED, labels=None, age_note=AGE_NOTE_ENABLED):
     """path relative to dist/districts -> page text."""
-    pages = {"index.html": render_index(data, blocks, labels), "how-to-use.html": render_how_to(blocks, labels)}
+    pages = {"index.html": render_index(data, blocks, labels), "how-to-use.html": render_how_to(blocks, labels),
+             HWC_FILE: render_how_counted(data, blocks, labels)}
     for n in DISTRICTS:
         pages["%d/index.html" % n] = render_district(data, blocks, n, wider, labels, age_note)
     return pages
