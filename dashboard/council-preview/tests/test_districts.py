@@ -743,6 +743,18 @@ def text_of(page):
     return _html.unescape(re.sub(r"<[^>]+>", " ", t))
 
 
+# Her one-word change of 2026-12-04 (T15 round 3) in block context-2: "reliable" became "clear".
+CLEAR_COUNT = "where city records give a clear count, or about 183,000"
+RELIABLE_COUNT = "where city records give a reliable count, or about 183,000"
+
+
+def restore_reliable(page):
+    """A district page with the earlier word "reliable" put back in context-2, once; checked on its own."""
+    if page.count(CLEAR_COUNT) != 1:
+        raise AssertionError("her context-2 sentence is not on the page exactly once")
+    return page.replace(CLEAR_COUNT, RELIABLE_COUNT)
+
+
 def strip_counted_link(page):
     """A page without its link to the how-we-counted page (T15): on a district page the headline's words alone,
     as before; on the picker page and the how-to file the link's paragraph taken out (round 2)."""
@@ -1006,7 +1018,11 @@ class Pages(unittest.TestCase):
             self.skipTest("the brief is not in this checkout")
         for k, b in blocks.items():
             if b["kind"] == "approved" and "{" not in b["text"]:
-                self.assertIn(b["text"], brief, k)
+                text = b["text"]
+                if k == "context-2":  # her one-word change of 2026-12-04 (T15 round 3): the brief says "reliable"
+                    self.assertEqual(text.count(CLEAR_COUNT), 1)
+                    text = text.replace(CLEAR_COUNT, RELIABLE_COUNT)
+                self.assertIn(text, brief, k)
 
     def test_headline_per_district(self):
         d = committed()
@@ -1317,6 +1333,9 @@ class Pages(unittest.TestCase):
                 if rel == bd.HWC_FILE:
                     continue  # the how-we-counted page (T15) is new, checked on its own
                 p = strip_counted_link(pages[rel])  # the headline's link to it (T15), checked on its own
+                if rel[0].isdigit() and wider:  # context-2 is on the page only with the wider count
+                    p = restore_reliable(p)  # her "clear" for "reliable" (T15 round 3), checked on its own
+                self.assertNotIn("reliable", p if not (rel[0].isdigit() and wider) else p.replace(RELIABLE_COUNT, ""))
                 p = strip_fonts(p, rel)  # the Inter font rules and their CSP word (T13z), checked on their own
                 p = restore_preview(p)  # noindex tag and preview line, gone since 2026-12-01, checked on their own
                 if rel != "index.html":

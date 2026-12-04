@@ -108,7 +108,7 @@ Kind: approved
 Source: the brief, "Toggle", context line 2.
 Kind: approved
 
-> At the November 16 hearing, ISD said 140,291 rental units are registered, which it described as 74% of all rental units. That would put the total near 190,000. ISD hasn't published those counts by district, so the rates here use our own building-by-building counts: about 126,000 units where city records give a reliable count, or about 183,000 once the rest are added with estimates.
+> At the November 16 hearing, ISD said 140,291 rental units are registered, which it described as 74% of all rental units. That would put the total near 190,000. ISD hasn't published those counts by district, so the rates here use our own building-by-building counts: about 126,000 units where city records give a clear count, or about 183,000 once the rest are added with estimates.
 
 ### main-only-complaints
 Source: the coordinator's wording (2026-11-22) for a part with no wider-count version; shown above the one-change table and its "Why we counted" text under the wider count.
