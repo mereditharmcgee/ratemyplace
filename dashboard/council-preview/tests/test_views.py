@@ -1,0 +1,468 @@
+"""Unit tests for the council-scope views (ward map, complaint types, heat by month) and the district one-pagers.
+
+Run from dashboard/council-preview:
+
+    python -I -B -m unittest tests.test_views -v
+
+The figures are tied back to data/districts.json (the district pages' own data); the flag under 20 is checked
+on every table and on the map, with nothing hidden; districts run 1 to 9; no dashes or ranking words; nothing
+owner-level ships. The one-pager PDFs in public/districts/ are checked for one Letter page each, and, where Node
+and Playwright are on this computer, printed again and compared byte for byte.
+"""
+
+import html as _html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, FOLDER)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import build_districts as bd  # noqa: E402
+import build_views as bv  # noqa: E402
+from test_council_preview import DISTRICT_DIST, district_text, excluded_hits  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(FOLDER))
+PUBLIC = os.path.join(REPO, "public", "districts")
+REAL_TRASH = os.path.join(FOLDER, bv.TRASH)
+FIXTURE = os.path.join(FOLDER, bv.TRASH_FIXTURE)
+TYPE_KEYS = [k for k, _, _ in bv.TYPES]
+
+
+def load(rel):
+    with open(os.path.join(FOLDER, rel), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def rows_of(page, table_id):
+    """(row header, [cell texts]) for every body row of one table."""
+    m = re.search(r'<table id="%s">(.*?)</table>' % re.escape(table_id), page, re.S)
+    if not m:
+        raise AssertionError("no table " + table_id)
+    body = m.group(1).split("<tbody>", 1)[1]
+    out = []
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S):
+        head = re.search(r"<th[^>]*>(.*?)</th>", tr, re.S)
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+        out.append((_html.unescape(re.sub(r"<[^>]+>", "", head.group(1))),
+                    [_html.unescape(re.sub(r"<[^>]+>", " ", c)).strip() for c in cells]))
+    return out
+
+
+def num(s):
+    return int(s.replace(",", ""))
+
+
+class Data(unittest.TestCase):
+    """data/views.json against data/districts.json, number for number."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.v = load(bv.VIEWS)
+        cls.dj = load(bd.DATA)
+        cls.main = cls.dj["counts"][0]
+
+    def test_same_run_as_the_district_pages(self):
+        for k in ("engine_commit", "snapshot_manifest_sha256", "ward_layer_manifest_sha256"):
+            self.assertEqual(self.v["provenance"][k], self.dj["provenance"][k], k)
+        self.assertEqual(self.main["count"], "main")
+
+    def test_ward_complaints_tie_to_districts_json(self):
+        dj_wards = {w["ward"]: w for w in self.main["wards"]}
+        self.assertEqual([w["ward"] for w in self.v["wards"]], list(range(1, 23)))
+        for w in self.v["wards"]:
+            d = dj_wards[w["ward"]]
+            self.assertEqual((w["complaints"]["n"], w["complaints"]["units"]), (d["complaints"], d["rental_units"]))
+            self.assertEqual(w["split"], d["split"])
+            self.assertEqual([p["district"] for p in w["pieces"]], [p["district"] for p in d["pieces"]])
+            for p, q in zip(w["pieces"], d["pieces"]):
+                self.assertEqual((p["complaints"]["n"], p["complaints"]["units"]), (q["complaints"], q["rental_units"]))
+            if w["split"]:
+                self.assertEqual(sum(p["complaints"]["n"] for p in w["pieces"]), w["complaints"]["n"])
+                self.assertEqual(sum(p["complaints"]["units"] for p in w["pieces"]), w["complaints"]["units"])
+            # citations use the same main-count rental units as the complaints
+            self.assertEqual(w["citations"]["units"], w["complaints"]["units"])
+        b = self.v["boston"]
+        self.assertEqual((b["complaints"]["n"], b["complaints"]["units"]),
+                         (self.main["boston"]["complaints"], self.main["boston"]["rental_units"]))
+
+    def by_district(self, measure):
+        out = {}
+        for w in self.v["wards"]:
+            for d, n in ([(p["district"], p[measure]["n"]) for p in w["pieces"]] if w["split"]
+                         else [(w["district"], w[measure]["n"])]):
+                out[d] = out.get(d, 0) + n
+        return out
+
+    def test_wards_add_up_to_each_district(self):
+        comp, cit = self.by_district("complaints"), self.by_district("citations")
+        for d in self.main["districts"]:
+            n = d["district"]
+            self.assertEqual(comp[n], d["complaints"], n)
+            self.assertEqual(cit[n], self.dj["citations_2025"]["district_%d" % n]["citations"], n)
+        self.assertEqual(self.v["boston"]["citations"]["n"], self.dj["citations_2025"]["boston"]["citations"])
+
+    def test_types_add_up_to_each_districts_complaints(self):
+        t = self.v["types_2025"]
+        self.assertEqual(t["buckets"], TYPE_KEYS)
+        for d in self.main["districts"]:
+            self.assertEqual(sum(t["areas"][str(d["district"])].values()), d["complaints"])
+        self.assertEqual(sum(t["areas"]["boston"].values()), self.main["boston"]["complaints"])
+
+    def test_heat_months_and_2025_tie_to_the_heat_type(self):
+        h = self.v["heat"]
+        months = ["%d-%02d" % (y, m) for y in (2023, 2024, 2025, 2026) for m in range(1, 13)]
+        months = months[:months.index("2026-10") + 1]
+        self.assertEqual(h["months"], months)
+        self.assertEqual(h["last_complete_month"], "2026-10")
+        self.assertEqual(list(h["areas"]), [str(n) for n in range(1, 10)] + ["boston"])
+        i0, i1 = months.index("2025-01"), months.index("2025-12") + 1
+        for k, series in h["areas"].items():
+            self.assertEqual(len(series), len(months), k)
+            self.assertEqual(sum(series[i0:i1]), self.v["types_2025"]["areas"][k]["heat"], k)
+        for i in range(len(months)):
+            self.assertLessEqual(sum(h["areas"][str(n)][i] for n in range(1, 10)), h["areas"]["boston"][i])
+
+    def test_only_aggregate_keys(self):
+        """No owner, address, parcel or name field anywhere in the shipped data; the map keeps numbers only."""
+        allowed = {"provenance", "engine_commit", "snapshot_manifest_sha256", "ward_layer_manifest_sha256",
+                   "input_files_sha256", "results.csv", "views_aggregates.json", "ward_boundaries.geojson",
+                   "council_districts.geojson", "wards", "ward", "split", "district", "complaints", "citations",
+                   "pieces", "n", "units", "rate", "boston", "types_2025", "buckets", "areas", "heat", "months",
+                   "last_complete_month"} | set(TYPE_KEYS) | {str(n) for n in range(1, 10)}
+        seen = set()
+
+        def walk(x):
+            if isinstance(x, dict):
+                for k, y in x.items():
+                    seen.add(k)
+                    walk(y)
+            elif isinstance(x, list):
+                for y in x:
+                    walk(y)
+        walk(self.v)
+        self.assertEqual(seen - allowed, set())
+        geo = load(bv.GEO)
+        self.assertEqual(set(geo), {"width", "height", "wards", "districts", "ward_points", "district_points",
+                                    "provenance", "note"})
+        self.assertEqual(sorted(geo["wards"], key=int), [str(n) for n in range(1, 23)])
+        self.assertEqual(sorted(geo["districts"], key=int), [str(n) for n in range(1, 10)])
+        for k in ("wards", "districts"):
+            for d in geo[k].values():
+                self.assertRegex(d, r"^[MLZ0-9. \-]+$")
+
+    def test_trash_schema_refuses_anything_more_than_ward_counts(self):
+        with open(FIXTURE, encoding="utf-8") as f:
+            good = json.load(f)
+        bv.check_trash(json.loads(json.dumps(good)))
+        bad = []
+        x = json.loads(json.dumps(good)); x["owners"] = [{"name": "A"}]; bad.append(x)
+        x = json.loads(json.dumps(good)); x["wards"]["1"]["dollars"] = 5; bad.append(x)
+        x = json.loads(json.dumps(good)); x["wards"]["1"]["tickets"] = 5.5; bad.append(x)
+        x = json.loads(json.dumps(good)); del x["wards"]["22"]; bad.append(x)
+        x = json.loads(json.dumps(good)); x["codes"] = x["codes"][:-1]; bad.append(x)
+        x = json.loads(json.dumps(good)); x["lookback"] = ["2025-01-01", "2026-01-01"]; bad.append(x)
+        x = json.loads(json.dumps(good)); x["unmatched_tickets"] = -1; bad.append(x)
+        for x in bad:
+            with self.assertRaises(bv.Refused):
+                bv.check_trash(x)
+        if os.path.isfile(REAL_TRASH):
+            with open(REAL_TRASH, encoding="utf-8") as f:
+                bv.check_trash(json.load(f))
+
+
+class Pages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.v = load(bv.VIEWS)
+        cls.dj = load(bd.DATA)
+        cls.has_trash = os.path.isfile(REAL_TRASH)
+        cls.pages, cls.blocks = bv.render_all(FOLDER, ward_map=cls.has_trash)
+        cls.fix, _ = bv.render_all(FOLDER, trash_path=FIXTURE, fixture=True)
+        with open(FIXTURE, encoding="utf-8") as f:
+            cls.fixture_trash = json.load(f)
+
+    def all_pages(self):
+        return list(self.pages.items()) + [("fixture/ward-map.html", self.fix["ward-map.html"])]
+
+    # ---- the ward map
+
+    def test_ward_tables_every_ward_in_order_with_pieces(self):
+        p = self.fix["ward-map.html"]
+        for measure, key in (("c", "complaints"), ("t", "citations")):
+            rows = rows_of(p, "wt-%s" % measure)
+            expect = []
+            for w in self.v["wards"]:
+                expect.append(("Ward %d (whole ward)" % w["ward"], w[key]))
+                for piece in w["pieces"]:
+                    expect.append(("Ward %d (piece)" % w["ward"], piece[key], piece["district"]))
+            self.assertEqual(len(rows), len(expect) + 1, measure)  # + the Boston row
+            for (head, cells), e in zip(rows, expect):
+                self.assertEqual(head, e[0])
+                if len(e) == 3:
+                    self.assertEqual(cells[0], str(e[2]))
+                self.assertEqual(num(cells[1]), e[1]["n"])
+                self.assertEqual(num(cells[2]), e[1]["units"])
+                self.assertNotEqual(cells[3], "", "a rate is hidden")  # nothing hidden, even under 20
+                self.assertEqual(cells[4], bv.FEW_WORDS if e[1]["n"] < bv.FEW else "", head)
+            self.assertEqual(rows[-1][0], "Boston")
+        rows = rows_of(p, "wt-k")  # whole wards only: tickets are not split into pieces
+        self.assertEqual([r[0] for r in rows[:22]], ["Ward %d (whole ward)" % n for n in range(1, 23)])
+        for n, (head, cells) in enumerate(rows[:22], 1):
+            t = self.fixture_trash["wards"][str(n)]["tickets"]
+            self.assertEqual(num(cells[1]), t)
+            self.assertEqual(cells[-1], bv.FEW_WORDS if t < bv.FEW else "", head)
+
+    def test_map_flags_few_cases_with_a_pattern(self):
+        p = self.fix["ward-map.html"]
+        self.assertIn('<pattern id="few"', p)
+        hatched = {m: sorted(int(w) for w in re.findall(r'<path class="few-o [^"]*\bf-%s\b[^"]*" data-ward="(\d+)"' % m, p))
+                   for m in ("c", "t", "k")}
+        self.assertEqual(hatched["k"], sorted(int(w) for w, x in self.fixture_trash["wards"].items()
+                                              if x["tickets"] < bv.FEW))
+        self.assertTrue(hatched["k"])  # the fixture plants two
+        self.assertEqual(hatched["c"], [w["ward"] for w in self.v["wards"] if w["complaints"]["n"] < bv.FEW])
+        self.assertEqual(hatched["t"], [w["ward"] for w in self.v["wards"] if w["citations"]["n"] < bv.FEW])
+        self.assertIn("Hatched: " + bv.FEW_WORDS, bv.visible_text(p))
+
+    def test_map_has_every_ward_and_district_and_a_panel_per_ward(self):
+        p = self.fix["ward-map.html"]
+        self.assertEqual(re.findall(r'<path class="w" id="w-(\d+)"', p), [str(n) for n in range(1, 23)])
+        self.assertEqual(len(re.findall(r'<path class="dist" ', p)), 9)
+        for n in range(1, 23):
+            self.assertIn('id="wi-%d"' % n, p)
+        self.assertEqual(re.findall(r'<input type="radio" name="m" value="(\w)"', p), ["c", "t", "k"])
+
+    def test_ward_map_trash_numbers_are_the_real_file(self):
+        if not self.has_trash:
+            self.skipTest("data/trash-wards.json is not here yet")
+        with open(REAL_TRASH, encoding="utf-8") as f:
+            trash = json.load(f)
+        p = self.pages["ward-map.html"]
+        rows = rows_of(p, "wt-k")
+        for n in range(1, 23):
+            self.assertEqual(num(rows[n - 1][1][1]), trash["wards"][str(n)]["tickets"])
+        self.assertNotIn("TEST BUILD", p)
+        self.assertIn("TEST BUILD", self.fix["ward-map.html"])
+
+    def test_missing_trash_file_refuses_the_ward_map(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "data"))
+            for rel in (bv.VIEWS, bv.GEO, bd.DATA):
+                shutil.copy(os.path.join(FOLDER, rel), os.path.join(tmp, rel))
+            for rel in (bv.PROSE, bd.PROSE):
+                shutil.copy(os.path.join(FOLDER, rel), tmp)
+            with self.assertRaises(bv.Refused) as cm:
+                bv.render_all(tmp)
+            self.assertIn("trash-wards.json is missing", str(cm.exception))
+            pages, _ = bv.render_all(tmp, ward_map=False)
+            self.assertNotIn("ward-map.html", pages)
+
+    # ---- complaint types
+
+    def test_complaint_types_tie_and_flag(self):
+        p = self.pages["complaint-types.html"]
+        areas = self.v["types_2025"]["areas"]
+        labels = [lab for _, lab, _ in bv.TYPES]
+        for n in range(1, 10):
+            rows = rows_of(p, "ct-t-%d" % n)
+            self.assertEqual([r[0] for r in rows[:len(labels)]], labels)
+            for (head, cells), k in zip(rows, TYPE_KEYS):
+                dc, bc = areas[str(n)][k], areas["boston"][k]
+                self.assertEqual((num(cells[0]), num(cells[3])), (dc, bc), head)
+                self.assertNotEqual(cells[2], "")
+                want = [x for x, c in (("District %d" % n, dc), ("Boston", bc)) if c < bv.FEW]
+                self.assertEqual(cells[6], " ".join("%s: %s" % (x, bv.FEW_WORDS) for x in want), head)
+
+    # ---- heat by month
+
+    def test_heat_tables_tie_and_flag(self):
+        p = self.pages["heat-by-month.html"]
+        h = self.v["heat"]
+        self.assertEqual(len(rows_of(p, "hm-t-boston")), len(h["months"]))
+        for n in range(1, 10):
+            rows = rows_of(p, "hm-t-%d" % n)
+            self.assertEqual(len(rows), len(h["months"]))
+            for i, (head, cells) in enumerate(rows):
+                dc, bc = h["areas"][str(n)][i], h["areas"]["boston"][i]
+                self.assertEqual((num(cells[0]), num(cells[3])), (dc, bc), head)
+                self.assertNotEqual(cells[1], "")
+                self.assertEqual(cells[2], bv.FEW_WORDS if dc < bv.FEW else "", head)
+                self.assertEqual(cells[5], bv.FEW_WORDS if bc < bv.FEW else "", head)
+        self.assertEqual(rows_of(p, "hm-t-7")[-1][0], "October 2026")
+
+    def test_heat_page_names_the_last_month_and_2026_so_far(self):
+        t = " ".join(bv.visible_text(self.pages["heat-by-month.html"]).split())
+        self.assertIn("October 2026 is the last full month", t)
+        self.assertIn("so far", t)
+        self.assertIn("2026 so far", t)
+
+    # ---- order 1 to 9
+
+    def test_districts_run_1_to_9(self):
+        ct = self.pages["complaint-types.html"]
+        hm = self.pages["heat-by-month.html"]
+        ds = ["district-%d" % n for n in range(1, 10)]
+        self.assertEqual(re.findall(r'data-pick="([^"]+)"', ct), ds)
+        self.assertEqual(re.findall(r'data-view="([^"]+)"', ct), ds)
+        self.assertEqual(re.findall(r'data-pick="([^"]+)"', hm), ["boston"] + ds)
+        self.assertEqual(re.findall(r'data-view="([^"]+)"', hm), ["boston"] + ds)
+        ones = sorted(k for k in self.pages if k.endswith("one-pager.html"))
+        self.assertEqual(ones, ["%d/one-pager.html" % n for n in range(1, 10)])
+
+    # ---- the one-pagers
+
+    def test_one_pager_figures_are_the_district_pages(self):
+        main = self.dj["counts"][0]
+        for n in range(1, 10):
+            p = self.pages["%d/one-pager.html" % n]
+            d = main["districts"][n - 1]
+            rows = rows_of(p, "op-rate")
+            self.assertEqual(rows[0][1], [bd.n0(d["complaints"]), bd.n0(d["rental_units"]), bd.n2(d["rate"])])
+            self.assertEqual(rows[1][1], [bd.n0(main["boston"]["complaints"]), bd.n0(main["boston"]["rental_units"]),
+                                          bd.n2(main["boston"]["rate"])])
+            c, cb = self.dj["citations_2025"]["district_%d" % n], self.dj["citations_2025"]["boston"]
+            key = rows_of(p, "op-key")
+            self.assertEqual(key[0][1], [c["citations_per_1000_rental_units"], cb["citations_per_1000_rental_units"]])
+            self.assertEqual(key[1][1], [c["buildings_with_a_citation_per_1000_rental_units"],
+                                         cb["buildings_with_a_citation_per_1000_rental_units"]])
+            self.assertEqual(key[2][1][0], self.dj["age_before_1920"]["district_%d" % n]["share_percent"] + "%")
+            # the headline is the district page's own sentence
+            page = os.path.join(FOLDER, bd.OUT_DIR, str(n), "index.html")
+            if os.path.isfile(page):
+                with open(page, encoding="utf-8") as f:
+                    full = " ".join(bv.visible_text(f.read()).split())
+                head = re.search(r'<p class="headline">(.*?)</p>', p, re.S).group(1)
+                # sentence by sentence: the district page holds the main and the wider first sentence one after
+                # the other, and a link inside the last, so compare without spaces
+                sentences = [x for x in re.split(r"(?<=\.) ", " ".join(bv.visible_text(head).split())) if x]
+                self.assertEqual(len(sentences), 3, n)
+                for x in sentences:
+                    self.assertIn(x.replace(" ", ""), full.replace(" ", ""), n)
+
+    def test_one_pager_isd_ask_is_a_marked_draft(self):
+        b = self.blocks["op-isd-ask"]
+        self.assertEqual(b["kind"], "draft")
+        self.assertTrue(b["source"].startswith("DRAFT: ISD ask, owner to supply or edit"))
+        for n in range(1, 10):
+            p = self.pages["%d/one-pager.html" % n]
+            self.assertIn('<h2 id="isd">Ask for ISD <span class="draft-tag">Draft</span></h2>', p)
+            self.assertIn(_html.escape(b["text"], quote=False), p)
+            self.assertIn("ratemyplace.org/districts/%d<" % n, p)
+            self.assertIn("ratemyplace.org/districts/how-we-counted", p)
+            self.assertIn(bd.read_prose(os.path.join(FOLDER, bd.PROSE))["points-district"]["text"]
+                          .split("{", 1)[0].strip(), _html.unescape(p))
+
+    def test_one_pager_held_words_only_in_the_approved_heading(self):
+        for n in range(1, 10):
+            p = self.pages["%d/one-pager.html" % n]
+            prose = bd.Prose(self.blocks)
+            prose("points-heading")
+            bd.check_held_terms(p, bv.held_fragments(prose))
+        for rel in ("complaint-types.html", "heat-by-month.html", "ward-map.html"):
+            if rel in self.pages:
+                bd.check_held_terms(self.pages[rel], [])
+
+    # ---- words
+
+    def test_no_dashes_or_ranking_words(self):
+        for rel, p in self.all_pages():
+            t = bv.visible_text(p)
+            for d in bv.DASHES:
+                self.assertNotIn(d, p, rel)
+            self.assertIsNone(bv.RANKING_RE.search(t), rel)
+        with open(os.path.join(FOLDER, bv.PROSE), encoding="utf-8") as f:
+            prose = f.read()
+        for d in bv.DASHES:
+            self.assertNotIn(d, prose)
+
+    def test_no_excluded_or_owner_level_words(self):
+        addr = re.compile(r"\b\d+[A-Z]? [A-Z][a-z]+ (St|Street|Ave|Avenue|Rd|Road|Pl|Place|Ter|Terrace|Way|Blvd)\b")
+        for rel, p in self.all_pages():
+            t = " ".join(bv.visible_text(p).split())
+            # as the folder-wide check reads the built file: the approved points heading is let through
+            self.assertEqual(excluded_hits(district_text(os.path.join(DISTRICT_DIST, *rel.split("/")), p)), [], rel)
+            self.assertIsNone(addr.search(t), rel)
+            for w in ("absentee", "under-report", "underreport", "under report", "limited english",
+                      "limited-english", " llc", " trust", "councilor", "councillor"):
+                self.assertNotIn(w, t.lower(), rel)
+
+    def test_how_we_counted_linked_where_our_counts_are_used(self):
+        for rel in ("complaint-types.html", "heat-by-month.html", "ward-map.html"):
+            if rel in self.pages:
+                self.assertIn('<a href="how-we-counted.html">', self.pages[rel], rel)
+
+    def test_two_builds_are_identical(self):
+        again, _ = bv.render_all(FOLDER, ward_map=self.has_trash)
+        self.assertEqual(again, self.pages)
+
+
+class Published(unittest.TestCase):
+    """public/districts/ holds this build's files byte for byte; the PDFs are one Letter page each."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.has_trash = os.path.isfile(REAL_TRASH)
+        cls.pages, _ = bv.render_all(FOLDER, ward_map=cls.has_trash)
+
+    def test_public_pages_are_this_build(self):
+        for rel in bv.built_files(ward_map=self.has_trash):
+            with open(os.path.join(PUBLIC, *rel.split("/")), "rb") as f:
+                self.assertEqual(f.read(), self.pages[rel].encode("utf-8"), rel)
+
+    def test_public_ward_map_is_never_the_fixture(self):
+        path = os.path.join(PUBLIC, "ward-map.html")
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                self.assertNotIn("TEST BUILD", f.read())
+
+    def test_no_pdf_inside_this_folder(self):
+        for dirpath, dirnames, files in os.walk(FOLDER):
+            dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+            self.assertEqual([x for x in files if x.endswith(".pdf")], [], dirpath)
+
+    def test_one_pager_pdfs_are_one_letter_page(self):
+        for n in range(1, 10):
+            with open(os.path.join(PUBLIC, str(n), "one-pager.pdf"), "rb") as f:
+                b = f.read().decode("latin1")
+            self.assertTrue(b.startswith("%PDF-"))
+            self.assertEqual(len(re.findall(r"/Type\s*/Page(?![s\w])", b)), 1, n)
+            boxes = re.findall(r"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]", b)
+            self.assertTrue(boxes)
+            for w, h in boxes:
+                self.assertEqual((round(float(w)), round(float(h))), (612, 792), n)
+            self.assertEqual(re.findall(r"/(?:CreationDate|ModDate) \(([^)]*)\)", b),
+                             ["D:20261117000000+00'00'"] * 2)
+
+    def test_one_pager_pdfs_print_again_byte_for_byte(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node is not on this computer")
+        with tempfile.TemporaryDirectory() as html_dir, tempfile.TemporaryDirectory() as pdf_dir:
+            for n in range(1, 10):
+                os.makedirs(os.path.join(html_dir, str(n)))
+                with open(os.path.join(html_dir, str(n), "one-pager.html"), "w", encoding="utf-8", newline="\n") as f:
+                    f.write(self.pages["%d/one-pager.html" % n])
+            r = subprocess.run([node, os.path.join(FOLDER, "make_one_pagers.cjs"), html_dir, pdf_dir],
+                               capture_output=True, text=True, cwd=FOLDER)
+            if r.returncode != 0 and "Cannot find module 'playwright'" in r.stderr:
+                self.skipTest("Playwright is not installed")
+            self.assertEqual(r.returncode, 0, r.stderr[-400:])
+            report = json.loads(r.stdout)
+            self.assertEqual([x["pages"] for x in report], [1] * 9)
+            self.assertFalse(any(x["clipped"] for x in report))
+            self.assertTrue(all(x["spare_in"] > 0 for x in report))
+            for n in range(1, 10):
+                with open(os.path.join(pdf_dir, str(n), "one-pager.pdf"), "rb") as a, \
+                        open(os.path.join(PUBLIC, str(n), "one-pager.pdf"), "rb") as b:
+                    self.assertEqual(a.read(), b.read(), n)
+
+
+if __name__ == "__main__":
+    unittest.main()
