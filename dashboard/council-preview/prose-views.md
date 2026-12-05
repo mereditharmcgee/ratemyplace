@@ -25,10 +25,16 @@ a draft or holds a dash): `label-rest` (approved), `headline-1` and the headline
 ## Ward map
 
 ### wm-intro
-Source: coordinator draft for the owner to edit, 2026-12-04. Says what the page shows and how to use it.
+Source: coordinator draft for the owner to edit, 2026-12-04. Says what the page shows. Fix round of 2026-12-04 (F7): the two sentences on using the buttons and the map moved to block wm-use, which only the script shows, so the page reads true with scripts off; the words are unchanged.
 Kind: draft
 
-> This map shows Boston's 22 wards, with the nine council district boundaries drawn over them as thick lines. Use the buttons to choose what the colors show. Hover over a ward, tap it, or move to it with the Tab key to see its numbers. Every ward is also listed in the table below the map.
+> This map shows Boston's 22 wards, with the nine council district boundaries drawn over them as thick lines. Every ward is also listed in the table below the map.
+
+### wm-use
+Source: coordinator draft for the owner to edit, 2026-12-04. How to use the buttons and the map: the two middle sentences of block wm-intro, unchanged, moved here in the fix round (F7). Shown by the script only; with scripts off there are no buttons and the map colors show complaints, as its key says.
+Kind: draft
+
+> Use the buttons to choose what the colors show. Hover over a ward, tap it, or move to it with the Tab key to see its numbers.
 
 ### wm-desc-complaints
 Source: coordinator draft for the owner to edit, 2026-12-04. The main count's ward figures, the same as the district pages' ward tables (data/districts.json counts[0].wards).
@@ -61,10 +67,10 @@ Kind: draft
 > Hatched wards and rows marked "based on few cases" have fewer than 20 complaints, citations or tickets. Their numbers are shown, but a small number can change a lot from one year to the next.
 
 ### wm-split
-Source: coordinator draft for the owner to edit, 2026-12-04. Fill-in: the number of split wards in data/districts.json. The district pages show split wards as pieces and hide a piece's rate under 20 complaints (wards-under-20); the new views show it with the flag (the owner's brief of 2026-12-04).
+Source: coordinator draft for the owner to edit, 2026-12-04. Fill-in: the number of split wards in data/districts.json. The district pages show split wards as pieces and hide a piece's rate under 20 complaints (wards-under-20); the new views show it with the flag (the owner's brief of 2026-12-04). Fix round of 2026-12-04 (F9): a ward is split by where its rental buildings are, so the first sentence says that ("cross a council district line" was not exactly true: Ward 1 also touches District 3 through the harbor islands, which have no rental units).
 Kind: draft
 
-> {split} wards cross a council district line. The map colors each of them by its whole-ward number. The district pages show these wards as pieces, one in each district, and so does the table below. On the district pages a piece with fewer than 20 complaints shows its count but not its rate. Here the rate is shown, with the few-cases flag.
+> {split} wards have rental buildings in more than one council district. The map colors each of them by its whole-ward number. The district pages show these wards as pieces, one in each district, and so does the table below. On the district pages a piece with fewer than 20 complaints shows its count but not its rate. Here the rate is shown, with the few-cases flag.
 
 ### wm-trash-pieces
 Source: coordinator draft for the owner to edit, 2026-12-04. data/trash-wards.json holds whole wards only.

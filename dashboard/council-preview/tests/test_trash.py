@@ -164,12 +164,20 @@ class Pages(unittest.TestCase):
                        "do not mean a first, second or third offense", "Codes 1 and 3 often appear on the same ticket"):
             self.assertIn(phrase, text)
 
-    def test_links_to_how_we_counted(self):
+    def test_no_link_to_how_we_counted(self):
+        """Fix round F4 (2026-12-04): How we counted explains the complaint counts and never mentions tickets or
+        owner points, so these two pages, which carry their own notes on the numbers, do not link to it."""
         for page in (self.ts, self.wl):
-            self.assertEqual(page.count('<a href="how-we-counted.html">How we counted</a>'), 1)
-        # next to the owner counts on the trash page
-        owners = section(self.ts, '<h2 id="owners">')
-        self.assertIn('href="how-we-counted.html"', owners)
+            self.assertNotIn("how-we-counted", page)
+            self.assertNotIn("How we counted", visible(page))
+            self.assertNotIn("hwc-nav", page)
+
+    def test_lines_not_placed_say_why(self):
+        """Fix round F5: the lines not placed can't be matched to a lot in the address and assessing records."""
+        text = " ".join(visible(self.ts).split())
+        self.assertIn("can't be matched to a property lot in the city's address and assessing records; they count "
+                      "in Boston's total only.", text)
+        self.assertNotIn("usable address record", text)
 
     def test_list_page_starts_at_247_and_works_without_script(self):
         box = section(self.wl, '<div class="wl-box"', '<div id="wl-tool"')

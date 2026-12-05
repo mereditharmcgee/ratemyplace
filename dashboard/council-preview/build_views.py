@@ -210,6 +210,24 @@ def nice_bins(values):
     raise Refused("no key fits")
 
 
+def no_empty_bins(breaks, values):
+    """The key without an empty band (fix round F10): a band that no ward falls in is joined to the band above it,
+    so every color in the key is on the map. The bands below keep their equal widths. Refused under 3 bands."""
+    breaks = list(breaks)
+    i = 0
+    while i <= len(breaks):
+        if any(bin_of(v, breaks) == i for v in values):
+            i += 1
+            continue
+        if i == len(breaks):        # the top band is empty: the band below it becomes "and over"
+            breaks.pop()
+        else:                       # join the band to the one above it
+            breaks.pop(i)
+    if len(breaks) < 2:
+        raise Refused("fewer than 3 bands with wards in them")
+    return breaks
+
+
 def bin_of(v, breaks):
     i = 0
     while i < len(breaks) and v >= breaks[i]:
@@ -344,8 +362,12 @@ MAP_CSS = (
     ".wmap .wl{font-size:11px;font-weight:600;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}"
     ".wmap .dl{font-size:13px;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:var(--ink);"
     "paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}"
+    # narrow screens (fix round F8): ward numbers would print at about 6px, so they are dropped and the district
+    # labels made larger; a tap on a ward names it in the panel, and every ward is in the table
+    "@media (max-width:600px){.wmap .wl{display:none}.wmap .dl{font-size:24px;stroke-width:5px}}"
     ".key{margin:0 0 12px;font-size:13px}.key h3{margin:0 0 4px;font-size:13px;letter-spacing:.12em;"
     "text-transform:uppercase;color:var(--ink-3)}"
+    ".key .key-m{margin:0 0 6px;font-weight:600;color:var(--ink-2)}"
     ".key ul{list-style:none;margin:0;padding:0}.key li{display:flex;align-items:center;gap:8px;margin:0 0 3px}"
     ".sw{display:inline-block;width:22px;height:14px;border:1px solid var(--line-2);border-radius:2px;flex:none}"
     ".sw-few{background:repeating-linear-gradient(45deg,#0f172a 0 2px,#fff 2px 4px)}"
@@ -357,6 +379,7 @@ MAP_CSS = (
     "tr.piece th{padding-left:16px;font-weight:400}"
     "@media print{.map-wrap{display:block}.wmap{max-height:6.4in;width:auto;margin:0 auto}.panel,.skip-map{display:none!important}"
     ".key{font-size:8pt;margin:2px 0}.key ul{display:flex;flex-wrap:wrap;gap:2px 12px}.key h3{display:none}"
+    ".key .key-m{margin:0 0 2px}"
     ".wards-tables{break-before:page}}"
 )
 
@@ -419,12 +442,15 @@ def map_svg(geo, data, meas, bins, ramps):
     return "".join(p), "".join(css)
 
 
-def key_block(m, bins, ramps, prose_few_label):
+def key_block(m, bins, ramps, measure):
+    """One key per measure, naming it (fix round F7). Only the complaints key is on the page without scripts, the
+    measure the map is colored by until a button is used; the script shows the key of the chosen measure."""
     nb = len(bins) + 1
     items = "".join('<li><span class="sw" style="background:%s"></span>%s</li>' % (col, e(lab))
                     for col, lab in zip(ramps[nb], bin_labels(bins, KEY_PLACES[m])))
     items += '<li><span class="sw sw-few"></span>Hatched: %s</li>' % FEW_WORDS
-    return '<div class="key" data-mv="%s"><h3>Key</h3><ul>%s</ul></div>' % (m, items)
+    return '<div class="key" data-mv="%s"%s><h3>Key</h3><p class="key-m">%s</p><ul>%s</ul></div>' % (
+        m, "" if m == "c" else " hidden", e(measure), items)
 
 
 def ward_table(data, which, prose, cap_id, trash=None):
@@ -462,7 +488,8 @@ def ward_table(data, which, prose, cap_id, trash=None):
 
 
 def panel(data, meas, trash):
-    out = ['<div class="panel" id="panel" aria-live="polite"><p id="wi-hint">%s</p>' % "{hint}"]
+    # hidden without scripts (fix round F7): nothing fills it then
+    out = ['<div class="panel" id="panel" aria-live="polite" hidden><p id="wi-hint">%s</p>' % "{hint}"]
     for x in sorted(data["wards"], key=lambda y: y["ward"]):
         n = x["ward"]
         rows = []
@@ -488,7 +515,8 @@ SCRIPT_MAP = (
     "(function(){var d=document,svg=d.getElementById('wmap'),row=d.getElementById('m-row');"
     "function setM(m){svg.setAttribute('data-m',m);var e=d.querySelectorAll('[data-mv]');for(var i=0;i<e.length;i++){"
     "e[i].hidden=e[i].getAttribute('data-mv')!==m;}}"
-    "if(svg&&row){row.hidden=false;var ms=d.querySelectorAll('input[name=m]');for(var i=0;i<ms.length;i++){"
+    "if(svg&&row){row.hidden=false;d.getElementById('panel').hidden=false;d.getElementById('wm-use').hidden=false;"
+    "var ms=d.querySelectorAll('input[name=m]');for(var i=0;i<ms.length;i++){"
     "ms[i].addEventListener('change',function(){if(this.checked){setM(this.value);}});if(ms[i].checked){setM(ms[i].value);}}"
     "var hl=d.getElementById('hl'),hl2=d.getElementById('hl2'),hint=d.getElementById('wi-hint'),cur=null;"
     "function show(p){var w=p.getAttribute('data-ward'),pd=p.getAttribute('d');hl.setAttribute('d',pd);"
@@ -496,7 +524,9 @@ SCRIPT_MAP = (
     "cur=d.getElementById('wi-'+w);cur.hidden=false;}"
     "var ps=svg.querySelectorAll('.w');for(var j=0;j<ps.length;j++){(function(p){"
     "p.addEventListener('mouseenter',function(){show(p);});p.addEventListener('focus',function(){show(p);});"
-    "p.addEventListener('click',function(){show(p);});})(ps[j]);}}"
+    "p.addEventListener('click',function(){show(p);});"
+    "p.addEventListener('keydown',function(v){if(v.key==='Enter'||v.key===' '||v.key==='Spacebar'){"
+    "v.preventDefault();show(p);}});})(ps[j]);}}"
 )
 
 
@@ -504,7 +534,10 @@ def render_ward_map(data, geo, dj, trash, blocks, labels, fixture=False):
     prose = bd.Prose(blocks)
     pv = dj["provenance"]
     meas = ward_measures(data, trash)
-    bins = {m: nice_bins([meas[w][m][0] for w in meas]) for m, _, _ in MEASURES}
+    bins = {}
+    for m, _, _ in MEASURES:
+        vals = [meas[w][m][0] for w in meas]
+        bins[m] = no_empty_bins(nice_bins(vals), vals)
     svg, map_css = map_svg(geo, data, meas, bins, RAMPS)
     script = SCRIPT_MAP + SCRIPT_PRINT + "})();"
     link = "%s/districts/ward-map" % SITE
@@ -517,6 +550,8 @@ def render_ward_map(data, geo, dj, trash, blocks, labels, fixture=False):
     if fixture:
         a('<p class="count-box"><strong>%s</strong></p>\n' % prose("wm-fixture"))
     a('<p class="intro">%s</p>\n' % prose("wm-intro"))
+    # how to use the buttons and the map: shown by the script only (fix round F7)
+    a('<p class="intro" id="wm-use" hidden>%s</p>\n' % prose("wm-use"))
     a('<p class="label-line">%s %s</p>\n' % (prose("label-main-start"), prose("label-rest")))
     a(hwc_line(prose))
     a('<fieldset class="m-row" id="m-row" hidden><legend>Show</legend>%s</fieldset>\n' % "".join(
@@ -528,7 +563,7 @@ def render_ward_map(data, geo, dj, trash, blocks, labels, fixture=False):
     a('<p class="note" data-mv="k">%s</p>\n' % prose("wm-desc-trash", start=start, end=end))
     a('<p class="no-print"><a class="skip-map" href="#wards-tables">Skip the map</a></p>\n')
     a('<div class="map-wrap"><div>%s</div><div>' % svg)
-    a("".join(key_block(m, bins[m], RAMPS, None) for m, _, _ in MEASURES))
+    a("".join(key_block(m, bins[m], RAMPS, lab) for m, _, lab in MEASURES))
     a(panel(data, meas, trash).replace("{hint}", prose("wm-hint")))
     a("</div></div>\n")
     a('<p class="note">%s %s</p>\n' % (prose("wm-key"), prose("wm-few")))
@@ -545,7 +580,7 @@ def render_ward_map(data, geo, dj, trash, blocks, labels, fixture=False):
     a('<p>Page link: <span class="page-link">%s</span></p>\n</section>\n' % e(link))
     a(actions())
     a("</main>\n<script>%s</script>\n</body>\n</html>\n" % script)
-    expect = {"wm-intro", "label-main-start", "label-rest", "hwc-link", "wm-desc-complaints", "wm-desc-citations",
+    expect = {"wm-intro", "wm-use", "label-main-start", "label-rest", "hwc-link", "wm-desc-complaints", "wm-desc-citations",
               "wm-desc-trash", "wm-hint", "wm-key", "wm-few", "wm-split", "wm-trash-pieces", "wm-unmatched", "wm-islands",
               "wm-boundaries", "wm-cap-complaints", "wm-cap-citations", "wm-cap-trash"} | set(SOURCES) | {"source-10"}
     if fixture:
@@ -561,6 +596,7 @@ TYPES_CSS = (
     ".ct-chart .dis{fill:var(--teal)}.ct-chart .bos-fill{fill:var(--surface)}.ct-chart .bos{fill:none;stroke:var(--ink-3);stroke-width:1}"
     ".ct-chart .bos-hatch{stroke:var(--ink-3);stroke-width:2}.ct-chart .grid{stroke:var(--line);stroke-width:1}"
     ".ct-chart .axis{stroke:var(--ink-3);stroke-width:1}.ct-chart .val{font-size:11px;fill:var(--ink-2)}"
+    ".ct-chart .few-t{font-weight:600;fill:var(--warn)}"
     "dl.defs{margin:0 0 12px;max-width:70ch}dl.defs div{padding:4px 0;border-bottom:1px solid var(--line)}"
     "dl.defs dt{font-weight:600;display:inline}dl.defs dt::after{content:\": \"}dl.defs dd{display:inline;margin:0;color:var(--ink-2)}"
     ".ct-view h2{margin-top:24px}"
@@ -571,8 +607,23 @@ TYPES_CSS = (
 )
 
 
-def type_chart(dist_rates, bos_rates, district, uid):
-    """Paired horizontal bars, district solid and Boston hatched, one scale from zero (as the age chart)."""
+FLAG_EM = 0.62          # a generous average glyph width at 11px, in ems, to check the flag words fit the chart
+
+
+def bar_value(v, n, x0, right):
+    """A bar's number, and after it the flag words when the bar rests on fewer than 20 complaints (fix round F1):
+    the same words as the tables, in words and not by color alone. Refused if the words would run off the chart."""
+    num = "%.2f" % v
+    if n >= FEW:
+        return num
+    if x0 + 11 * FLAG_EM * (len(num) + 1 + len(FEW_WORDS)) > right:
+        raise Refused("the few-cases words do not fit beside a bar")
+    return '%s<tspan class="few-t" dx="6">%s</tspan>' % (num, FEW_WORDS)
+
+
+def type_chart(dist_rates, bos_rates, district, uid, dist_counts, bos_counts):
+    """Paired horizontal bars, district solid and Boston hatched, one scale from zero (as the age chart). A bar
+    resting on fewer than 20 complaints carries the words "based on few cases" after its number."""
     labs = [lab for _, lab, _ in TYPES]
     top = max(max(dist_rates), max(bos_rates))
     step = 2 if top <= 12 else 5
@@ -588,16 +639,19 @@ def type_chart(dist_rates, bos_rates, district, uid):
         o.append('<line class="grid" x1="%.1f" y1="20" x2="%.1f" y2="%d"/><text class="tick" x="%.1f" y="14" '
                  'text-anchor="middle">%d</text>' % (x(t), x(t), h - 6, x(t), t))
     y = 26
-    for lab, dv, bv in zip(labs, dist_rates, bos_rates):
+    right = lw + pw + 50
+    for lab, dv, bv, dn, bn in zip(labs, dist_rates, bos_rates, dist_counts, bos_counts):
         o.append('<text x="%d" y="%.1f" text-anchor="end" dominant-baseline="central">%s</text>'
                  % (lw - 8, y + rh, e(lab)))
         o.append('<rect class="dis" x="%d" y="%d" width="%.1f" height="%d" rx="2"/>' % (lw, y, max(x(dv) - lw, 0), rh))
-        o.append('<text class="val" x="%.1f" y="%.1f" dominant-baseline="central">%s</text>' % (x(dv) + 4, y + rh / 2, "%.2f" % dv))
+        o.append('<text class="val" x="%.1f" y="%.1f" dominant-baseline="central">%s</text>'
+                 % (x(dv) + 4, y + rh / 2, bar_value(dv, dn, x(dv) + 4, right)))
         o.append('<rect class="bos-fill" x="%d" y="%d" width="%.1f" height="%d"/><rect x="%d" y="%d" width="%.1f" '
                  'height="%d" fill="url(#%s-h)"/><rect class="bos" x="%d" y="%d" width="%.1f" height="%d"/>'
                  % (lw, y + rh, max(x(bv) - lw, 0), rh, lw, y + rh, max(x(bv) - lw, 0), rh, uid, lw, y + rh,
                     max(x(bv) - lw, 0), rh))
-        o.append('<text class="val" x="%.1f" y="%.1f" dominant-baseline="central">%s</text>' % (x(bv) + 4, y + 1.5 * rh, "%.2f" % bv))
+        o.append('<text class="val" x="%.1f" y="%.1f" dominant-baseline="central">%s</text>'
+                 % (x(bv) + 4, y + 1.5 * rh, bar_value(bv, bn, x(bv) + 4, right)))
         y += 2 * rh + gap
     o.append('<line class="axis" x1="%d" y1="20" x2="%d" y2="%d"/>' % (lw, lw, h - 6))
     o.append("</svg>")
@@ -641,7 +695,8 @@ def render_types(data, dj, blocks, labels):
         a('<h2 id="ct-h-%d">%s</h2>\n' % (n, name))
         a('<figure class="ct-chart"><div class="chart-scroll" role="region" aria-labelledby="ct%d-t" tabindex="0">%s</div>'
           '<figcaption>%s</figcaption></figure>\n'
-          % (n, type_chart(dr, br, name, "ct%d" % n), prose("ct-chart-caption", district=name)))
+          % (n, type_chart(dr, br, name, "ct%d" % n, [da[k] for k, _, _ in TYPES], [bos[k] for k, _, _ in TYPES]),
+             prose("ct-chart-caption", district=name)))
         rows = []
         for k, lab, _ in TYPES:
             rows.append('<tr><th scope="row">%s</th>%s<td class="n">%s</td><td class="n">%s</td>'
@@ -903,7 +958,7 @@ def render_one_pager(dj, blocks, labels, n):
             '<th scope="col" class="n">Rental units</th><th scope="col" class="n">Rate per 1,000 rental units</th></tr></thead>')
     body = ('<tbody><tr><th scope="row">%s</th><td class="n">%s</td><td class="n">%s</td><td class="n">%s</td></tr>'
             '<tr class="boston"><th scope="row">Boston</th><td class="n">%s</td><td class="n">%s</td><td class="n">%s</td></tr>'
-            '</tbody>' % (name, n0(d["complaints"]), n0(d["rental_units"]), n2(d["rate"]), n0(bos["complaints"]),
+            '</tbody>' % (name, few(d["complaints"]), n0(d["rental_units"]), n2(d["rate"]), few(bos["complaints"]),
                           n0(bos["rental_units"]), n2(bos["rate"])))
     a(bd.table_box("op-rate", prose("op-rate-caption", district=name), head, body))
     a('<h2 id="key">Key numbers</h2>\n')
@@ -912,10 +967,18 @@ def render_one_pager(dj, blocks, labels, n):
     for k in (dk, bk):
         if cit[k]["rental_units"] != (d if k == dk else bos)["rental_units"]:
             raise Refused("citation rental units differ from the main count")
-    rows = [("Citations per 1,000 rental units", cit[dk]["citations_per_1000_rental_units"], cit[bk]["citations_per_1000_rental_units"]),
-            ("Buildings with a citation per 1,000 rental units", cit[dk]["buildings_with_a_citation_per_1000_rental_units"],
-             cit[bk]["buildings_with_a_citation_per_1000_rental_units"]),
-            ("Share of rental buildings built before 1920", age[dk]["share_percent"] + "%", age[bk]["share_percent"] + "%")]
+    def flagged(shown, count):
+        """A figure, with the few-cases pill when the count it rests on is under 20 (fix round F2)."""
+        return shown + (' <span class="few">%s</span>' % FEW_WORDS if count < FEW else "")
+    rows = [("Citations per 1,000 rental units",
+             flagged(cit[dk]["citations_per_1000_rental_units"], cit[dk]["citations"]),
+             flagged(cit[bk]["citations_per_1000_rental_units"], cit[bk]["citations"])),
+            ("Buildings with a citation per 1,000 rental units",
+             flagged(cit[dk]["buildings_with_a_citation_per_1000_rental_units"], cit[dk]["buildings_with_a_citation"]),
+             flagged(cit[bk]["buildings_with_a_citation_per_1000_rental_units"], cit[bk]["buildings_with_a_citation"])),
+            ("Share of rental buildings built before 1920",
+             flagged(age[dk]["share_percent"] + "%", age[dk]["built_before_1920"]),
+             flagged(age[bk]["share_percent"] + "%", age[bk]["built_before_1920"]))]
     head = ('<thead><tr><th scope="col">Figure</th><th scope="col" class="n">%s</th><th scope="col" class="n">Boston</th>'
             '</tr></thead>' % name)
     body = "<tbody>%s</tbody>" % "".join('<tr><th scope="row">%s</th><td class="n">%s</td><td class="n">%s</td></tr>'
@@ -924,8 +987,9 @@ def render_one_pager(dj, blocks, labels, n):
     pts = dj["ordinance_points"]
     a('<h2 id="points">%s</h2>\n' % prose("points-heading"))
     a('<p class="caution">%s</p>\n' % prose("points-label"))
-    a('<p class="pd">%s</p>\n' % prose("points-district", district=name,
-                                       count=bd.owners(pts["owners_with_at_least_one_point"][dk])))
+    owned = pts["owners_with_at_least_one_point"][dk]
+    pill = ' <span class="few">%s</span>' % FEW_WORDS if isinstance(owned, dict) or owned < FEW else ""
+    a('<p class="pd">%s%s</p>\n' % (prose("points-district", district=name, count=bd.owners(owned)), pill))
     a('<p class="cap">%s %s</p>\n' % (prose("points-district-caption"), prose("points-district-fines")))
     tag = ' <span class="draft-tag">Draft</span>' if blocks["op-isd-ask"]["kind"] == "draft" else ""
     a('<h2 id="isd">Ask for ISD%s</h2>\n<p>%s</p>\n' % (tag, prose("op-isd-ask")))
@@ -933,7 +997,10 @@ def render_one_pager(dj, blocks, labels, n):
     a('<div class="srcs"><h3 id="op-src">Data sources</h3><ol aria-labelledby="op-src">%s</ol></div>\n'
       % "".join("<li>%s</li>" % prose(k) for k in SOURCES + POINT_SOURCES))
     a('<p class="foot">Page link: <span class="page-link">%s</span><br>How we counted: '
-      '<span class="page-link">%s/districts/how-we-counted</span></p>\n' % (e(link), SITE))
+      '<a class="page-link" href="https://%s/districts/how-we-counted">%s/districts/how-we-counted</a></p>\n'
+      % (e(link), SITE, SITE))
+    # (the live address, not a relative one: the PDF keeps a link's target, and a relative link would print this
+    # computer's folder into it)
     a('<p class="no-print"><a href="one-pager.pdf">Download one-pager</a></p>\n')
     a(actions())
     a("</main>\n<script>%s</script>\n</body>\n</html>\n" % script)

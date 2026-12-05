@@ -337,13 +337,22 @@ class Pages(unittest.TestCase):
 
     def test_key_bins_read_as_ranges(self):
         p = self.pages["ward-map.html"] if self.has_trash else self.fix["ward-map.html"]
-        keys = dict(re.findall(r'<div class="key" data-mv="(\w)"><h3>Key</h3><ul>(.*?)</ul></div>', p))
+        found = re.findall(r'<div class="key" data-mv="(\w)"( hidden)?><h3>Key</h3><p class="key-m">([^<]*)</p>'
+                           r'<ul>(.*?)</ul></div>', p)
+        keys = {m: body for m, _, _, body in found}
+        # fix round F7: each key names its measure, and only the complaints key (the colors the map starts with)
+        # is on the page without scripts
+        self.assertEqual([(m, h, name) for m, h, name, _ in found],
+                         [("c", "", "Complaints per 1,000 rental units"),
+                          ("t", " hidden", "Inspector citations per 1,000 rental units"),
+                          ("k", " hidden", "Trash and snow tickets")])
+        self.assertIn('<svg class="wmap" id="wmap" data-m="c"', p)
         labs = {m: re.findall(r'<span class="sw" style="[^"]*"></span>([^<]*)</li>', keys[m]) for m in keys}
         self.assertEqual(labs["c"], ["0.00 to 19.99", "20.00 to 29.99", "30.00 to 39.99", "40.00 and over"])
         self.assertEqual(labs["t"], ["0.00 to 19.99", "20.00 to 39.99", "40.00 to 59.99", "60.00 and over"])
         if self.has_trash:
-            self.assertEqual(labs["k"], ["0 to 999", "1,000 to 1,999", "2,000 to 2,999", "3,000 to 3,999",
-                                         "4,000 and over"])
+            # fix round F10: the empty "3,000 to 3,999" band is joined to the one above it
+            self.assertEqual(labs["k"], ["0 to 999", "1,000 to 1,999", "2,000 to 2,999", "3,000 and over"])
         self.assertNotRegex(bv.visible_text(p), r"\bunder \d")
         # every ward's color is the bin its shown number falls in, by the key's own words
         for m in keys:
@@ -352,13 +361,103 @@ class Pages(unittest.TestCase):
                 a, b = (lab.split(" to ") + [None])[:2] if " to " in lab else (lab.split(" and over")[0], None)
                 ranges.append((float(a.replace(",", "")), None if b is None else float(b.replace(",", ""))))
             vals = bv.ward_measures(self.v, None if m != "k" else self.real_or_fixture())
+            used = set()
             for w, i in re.findall(r'<path class="w" id="w-(\d+)"[^>]* data-%s="(\d)"' % m, p):
                 v = float(vals[int(w)][m][2].replace(",", ""))
                 lo, hi = ranges[int(i)]
                 self.assertTrue(lo <= v and (hi is None or v <= hi), (m, w, v, ranges[int(i)]))
+                used.add(int(i))
+            # every band of the key has a ward in it (fix round F10)
+            self.assertEqual(used, set(range(len(ranges))), m)
+        self.assertEqual(bv.no_empty_bins([1000, 2000, 3000, 4000], [10, 1500, 2500, 4500]), [1000, 2000, 3000])
+        self.assertEqual(bv.no_empty_bins([10, 20, 30], [5, 25, 35]), [10, 30])
+        self.assertEqual(bv.no_empty_bins([10, 20, 30], [5, 15, 25]), [10, 20])
+        with self.assertRaises(bv.Refused):
+            bv.no_empty_bins([10, 20, 30], [5, 6])
         self.assertEqual(bv.bin_labels([2.5, 5], 2), ["0.00 to 2.49", "2.50 to 4.99", "5.00 and over"])
         with self.assertRaises(bv.Refused):
             bv.bin_labels([2.5, 5], 0)
+
+    # ---- fix round of 2026-12-04
+
+    def test_type_charts_flag_few_cases_in_words(self):
+        """F1: a bar resting on fewer than 20 complaints carries "based on few cases" after its number, in words."""
+        p = self.pages["complaint-types.html"]
+        areas = self.v["types_2025"]["areas"]
+        total = 0
+        for n in bd.DISTRICTS:
+            svg = re.search(r'<figure class="ct-chart">.*?<svg[^>]*aria-labelledby="ct%d-t">(.*?)</svg>' % n, p, re.S).group(1)
+            vals = re.findall(r'<text class="val"[^>]*>(.*?)</text>', svg)
+            want = []
+            for k, _, _ in bv.TYPES:
+                want += [areas[str(n)][k] < bv.FEW, areas["boston"][k] < bv.FEW]
+            got = [x.endswith('<tspan class="few-t" dx="6">%s</tspan>' % bv.FEW_WORDS) for x in vals]
+            self.assertEqual(got, want, n)
+            for x in vals:
+                self.assertRegex(x, r'^\d+\.\d\d(<tspan class="few-t" dx="6">based on few cases</tspan>)?$')
+            total += sum(want)
+        self.assertEqual(p.count('class="few-t"'), total)
+        self.assertEqual(total, 41)  # the verifiers' count
+        self.assertIn(".ct-chart .few-t{font-weight:600;fill:var(--warn)}", p)
+        with self.assertRaises(bv.Refused):
+            bv.bar_value(1.0, 5, 600, 670)
+
+    def test_ward_map_reads_true_without_scripts(self):
+        """F7: with scripts off there are no buttons, so the words about them and the empty panel are hidden;
+        the script shows them. Enter and Space on a focused ward do what a tap does. F8: no 6px ward numbers on a
+        narrow screen."""
+        for p in [self.fix["ward-map.html"]] + ([self.pages["ward-map.html"]] if self.has_trash else []):
+            intro = re.search(r'<p class="intro">(.*?)</p>', p).group(1)
+            self.assertNotIn("button", intro)
+            self.assertNotIn("Hover", intro)
+            self.assertIn('<p class="intro" id="wm-use" hidden>Use the buttons to choose what the colors show. Hover '
+                          'over a ward, tap it, or move to it with the Tab key to see its numbers.</p>', p)
+            self.assertIn('<div class="panel" id="panel" aria-live="polite" hidden><p id="wi-hint">', p)
+            self.assertIn('<fieldset class="m-row" id="m-row" hidden>', p)
+            script = re.search(r"<script>(.*?)</script>", p, re.S).group(1)
+            self.assertIn("d.getElementById('panel').hidden=false;d.getElementById('wm-use').hidden=false;", script)
+            self.assertIn("p.addEventListener('keydown',function(v){if(v.key==='Enter'||v.key===' '||"
+                          "v.key==='Spacebar'){v.preventDefault();show(p);}});", script)
+            self.assertIn("@media (max-width:600px){.wmap .wl{display:none}.wmap .dl{font-size:24px;stroke-width:5px}}", p)
+            # every ward is still reachable: a focusable button in the map, and a row in the table
+            self.assertEqual(len(re.findall(r'<path class="w" id="w-\d+"[^>]* tabindex="0" role="button"', p)), 22)
+
+    def test_split_sentence_is_about_rental_buildings(self):
+        """F9: a ward is split by where its rental buildings are (Ward 1 touches District 3 only at the islands)."""
+        split = sum(1 for w in self.v["wards"] if w["split"])
+        t = " ".join(bv.visible_text(self.fix["ward-map.html"]).split())
+        self.assertIn("%d wards have rental buildings in more than one council district." % split, t)
+        self.assertNotIn("cross a council district line", t)
+        for w in self.v["wards"]:
+            self.assertEqual(w["split"], len({pc["district"] for pc in w["pieces"]}) > 1, w["ward"])
+
+    def test_one_pager_flags_every_count_under_20(self):
+        """F2: her sentence unchanged, the pill after it when the owner count is under 20 (District 6: 17); any other
+        one-pager figure resting on a count under 20 is flagged the same way."""
+        pts = self.dj["ordinance_points"]["owners_with_at_least_one_point"]
+        cit, age = self.dj["citations_2025"], self.dj["age_before_1920"]
+        sentence = self.blocks["points-district"]["text"]
+        for n in bd.DISTRICTS:
+            p = self.pages["%d/one-pager.html" % n]
+            c = pts["district_%d" % n]
+            words = sentence.replace("{district}", "District %d" % n).replace("{count}", bd.owners(c))
+            pill = ' <span class="few">%s</span>' % bv.FEW_WORDS
+            under = isinstance(c, dict) or c < bv.FEW
+            self.assertIn('<p class="pd">%s%s</p>' % (_html.escape(words, quote=False), pill if under else ""), p)
+            counts = [cit["district_%d" % n]["citations"], cit["district_%d" % n]["buildings_with_a_citation"],
+                      age["district_%d" % n]["built_before_1920"], cit["boston"]["citations"],
+                      cit["boston"]["buildings_with_a_citation"], age["boston"]["built_before_1920"],
+                      self.dj["counts"][0]["districts"][n - 1]["complaints"], self.dj["counts"][0]["boston"]["complaints"]]
+            self.assertEqual(p.count('<span class="few">'), int(under) + sum(1 for x in counts if x < bv.FEW), n)
+        self.assertIn('<p class="pd">In District 6, 17 owners have at least one point. <span class="few">based on few '
+                      'cases</span></p>', self.pages["6/one-pager.html"])
+
+    def test_one_pager_links_how_we_counted(self):
+        """F4: on screen, "How we counted" on the one-pager is a real link; the printed words are the same."""
+        for n in bd.DISTRICTS:
+            p = self.pages["%d/one-pager.html" % n]
+            self.assertIn('How we counted: <a class="page-link" href="https://ratemyplace.org/districts/how-we-counted">'
+                          'ratemyplace.org/districts/how-we-counted</a></p>', p)
 
     def real_or_fixture(self):
         with open(REAL_TRASH if self.has_trash else FIXTURE, encoding="utf-8") as f:
@@ -506,6 +605,16 @@ class Published(unittest.TestCase):
                 self.assertEqual((round(float(w)), round(float(h))), (612, 792), n)
             self.assertEqual(re.findall(r"/(?:CreationDate|ModDate) \(([^)]*)\)", b),
                              ["D:20261117000000+00'00'"] * 2)
+
+    def test_one_pager_pdfs_hold_no_local_path(self):
+        """A printed link keeps its target: the PDFs may link only to the live site, never to a file on this
+        computer (fix round: the one-pager's How we counted link)."""
+        for n in range(1, 10):
+            with open(os.path.join(PUBLIC, str(n), "one-pager.pdf"), "rb") as f:
+                pdf = f.read()
+            self.assertNotIn(b"file:", pdf, n)
+            self.assertNotIn(b"Users", pdf, n)
+            self.assertEqual(re.findall(rb"/URI \(([^)]*)\)", pdf), [b"https://ratemyplace.org/districts/how-we-counted"], n)
 
     def test_one_pager_pdfs_print_again_byte_for_byte(self):
         node = shutil.which("node")

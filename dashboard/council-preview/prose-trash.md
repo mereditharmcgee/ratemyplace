@@ -89,10 +89,10 @@ Kind: draft
 > Unpaid trash and snow ticket lines in each council district, November 17, 2025 to November 17, 2026. Districts are in number order.
 
 ### ts-placed
-Source: coordinator draft for the owner to edit, 2026-12-04. Fill-ins: the lines placed in a district and a ward, all lines, the share placed (one decimal) and the lines not placed. Placement as on the district pages: ticket to lot through its SAM address record, lot to district by its location, lot to ward by the district pages' ward rule (analyze.py, the verified trash and snow check of 2026-12-04).
+Source: coordinator draft for the owner to edit, 2026-12-04. Fill-ins: the lines placed in a district and a ward, all lines, the share placed (one decimal) and the lines not placed. Placement as on the district pages: ticket to lot through its SAM address record, lot to district by its location, lot to ward by the district pages' ward rule (analyze.py, the verified trash and snow check of 2026-12-04). Fix round of 2026-12-04 (F5): "have no usable address record" was loose; the lines not placed include address ids missing from the address list, address records whose parcel is not in the fiscal year 2026 assessment, and lines with a blank id, so the sentence now says they can't be matched to a property lot in the city's address and assessing records.
 Kind: draft
 
-> Each ticket line is placed on a property lot through its city address record, and the lot in a council district and a ward the same way as on the district pages. {placed} of the {all} unpaid lines were placed ({share}%). The other {unplaced} have no usable address record; they count in Boston's total only.
+> Each ticket line is placed on a property lot through its city address record, and the lot in a council district and a ward the same way as on the district pages. {placed} of the {all} unpaid lines were placed ({share}%). The other {unplaced} can't be matched to a property lot in the city's address and assessing records; they count in Boston's total only.
 
 ### ts-district-caption
 Source: coordinator draft for the owner to edit, 2026-12-04. Fill-in: the district. Names a district view's codes table (the brief: "ticket counts ... by district").
@@ -270,7 +270,7 @@ Trash and snow:
 - `Unpaid lines`: draft (column header)
 - `Unpaid amount`: draft (column header)
 - `Boston`: district pages
-- `Not placed`: draft (column header: lines with no usable address record)
+- `Not placed`: draft (column header: lines that can't be matched to a property lot in the city's address and assessing records)
 - `Ward`: district pages (column header)
 - `All 12 codes`: draft (a total row and a column header)
 - `Improper storage (codes 1 and 2)`: the brief, item 1 ("improper storage (1, 2)")

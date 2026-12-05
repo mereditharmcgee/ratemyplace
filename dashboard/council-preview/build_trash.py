@@ -88,7 +88,9 @@ PRESETS = (
 
 SOURCES = ("source-10", "source-2", "source-3", "source-6", "source-7")
 WL_SOURCES = ("source-10", "source-2", "source-3")
-HWC_LINK = '<p class="hwc-nav"><a href="%s">How we counted</a></p>\n' % bd.HWC_FILE
+# No link to How we counted on these two pages (fix round F4, 2026-12-04): that page explains the complaint
+# counts and never mentions tickets or owner points; the owner's rule links it only where a page uses those
+# counts. These pages carry their own notes on the numbers.
 
 
 # ---------------------------------------------------------------- inputs
@@ -299,7 +301,6 @@ TS_CSS = ((".lead{font-size:18px;line-height:1.5;max-width:68ch}" + FEW_CSS +
           "tr.grp-row th{background:var(--paper);font-weight:600;color:var(--ink-2);padding-left:6px}"
           "tr.sub th{padding-left:18px;font-weight:400}"
           "ul.notes{margin:0 0 12px;padding-left:22px;max-width:70ch}ul.notes li{margin-bottom:6px}"
-          ".hwc-nav{font-weight:600}"
           ".dview{display:none}.dview:target{display:block}"
           "body:has(.dview:target) #citywide{display:none}"
           "body:not(:has(.dview:target)) ul.pick a[href=\"#citywide\"]{%s}"
@@ -309,7 +310,7 @@ TS_CSS = ((".lead{font-size:18px;line-height:1.5;max-width:68ch}" + FEW_CSS +
           "ul.notes{max-width:none;margin:0 0 3px}ul.notes li{margin-bottom:1px}"
           "tr.grp-row th{background:none;padding-left:0}tr.sub th{padding-left:8px}"
           "#ts-districts,#ts-codes{min-width:0}"
-          ".hwc-nav{display:none}%s}")
+          "%s}")
           % (CUR, "".join("body:has(#district-%d:target) ul.pick a[href=\"#district-%d\"]{%s}" % (n, n, CUR)
                           for n in bd.DISTRICTS),
              "".join("body:has(#district-%d:target) .pv-%d{display:inline}" % (n, n) for n in bd.DISTRICTS)))
@@ -362,7 +363,6 @@ def render_trash(data, wards, blocks, labels):
     # Boston as a whole, under every view
     a('<section aria-labelledby="owners"><h2 id="owners">Owners with points for unpaid fines</h2>\n')
     a("<p>%s</p>\n" % prose("ts-owners-intro", base=bd.n0(base), after=bd.n0(o["after_all_12"])))
-    a(HWC_LINK)
     a(bd.table_box("ts-drop", prose("ts-drop-caption", base=bd.n0(base)), *drop_table(data)))
     m = o["merged_duplicates"]
     a('<p class="note">%s</p>\n' % prose("ts-merged", merged_base=bd.n0(m["base"]), base=bd.n0(base),
@@ -405,7 +405,6 @@ WL_CSS = (".lead{font-size:18px;line-height:1.5;max-width:68ch}" + FEW_CSS +
           "fieldset.grp label{display:inline-flex;gap:8px;align-items:flex-start;cursor:pointer}"
           "fieldset.grp label.all{font-weight:600}"
           "fieldset.grp input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--teal);flex:none}"
-          ".hwc-nav{font-weight:600}"
           "@media print{.lead{font-size:10pt;line-height:1.3;max-width:none;margin-bottom:3px}"
           ".points-label{font-size:9pt;margin:0 0 3px}"
           ".wl-box{position:static;padding:4px 8px;margin:4px 0;border-color:var(--line-2)}"
@@ -413,7 +412,7 @@ WL_CSS = (".lead{font-size:18px;line-height:1.5;max-width:68ch}" + FEW_CSS +
           ".wl-sub,.mode-note{font-size:9pt}" + FEW_PRINT_CSS +
           "fieldset.grp{padding:2px 8px 3px;margin:0 0 3px;break-inside:avoid}fieldset.grp ul{columns:2;margin:0}"
           "fieldset.grp li{margin:0;font-size:8.5pt}fieldset.grp input{width:11px;height:11px;margin-top:1px}"
-          ".wl-codes{display:block}.hwc-nav{display:none}}")
+          ".wl-codes{display:block}}")
 
 
 def script_text(data):
@@ -493,7 +492,6 @@ def render_list(data, wards, blocks, labels):
             '<th scope="col" class="n">Per building</th></tr></thead>')
     a(bd.table_box("wl-presets", prose("wl-presets-caption"), head, "<tbody>%s</tbody>" % rows))
     a("<p>%s</p>\n" % prose("wl-base", building_all=bd.n0(pb_all), owner_all=bd.n0(po_all)))
-    a(HWC_LINK)
     a('<section class="methods" aria-labelledby="notes"><h2 id="notes">Notes on the numbers</h2>\n')
     a("<p>%s</p>\n<p>%s</p>\n" % (prose("wl-method"), prose("few-rule")))
     a('<dl><div><dt>Data snapshot</dt><dd>%s</dd></div></dl>\n' % bd.e(data["provenance"]["snapshot_date"]))
