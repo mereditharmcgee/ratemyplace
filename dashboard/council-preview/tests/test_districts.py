@@ -762,6 +762,21 @@ def strip_counted_link(page):
     return re.sub(re.escape(bd.HWC_LINK_OPEN) + r"([^<]*)</a>", r"\1", page)
 
 
+def strip_view_links(page, rel):
+    """A page without its links to the council-scope views (T16): on a district page the one screen-only line
+    before the Print button, on the picker page and the how-to file the list after the "How we counted" line.
+    Each must be there exactly once; the how-we-counted page has none."""
+    if rel[0].isdigit():
+        line = bd.view_links(int(rel.split("/")[0]))
+    elif rel in ("index.html", "how-to-use.html"):
+        line = bd.views_nav()
+    else:
+        assert "one-pager.pdf" not in page and "ward-map.html" not in page, rel
+        return page
+    assert page.count(line) == 1, rel
+    return page.replace(line, "")
+
+
 def fragments():
     blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
     return bd.points_fragments({k: b["text"] for k, b in blocks.items()})
@@ -1196,7 +1211,9 @@ class Pages(unittest.TestCase):
             # all but her two lines of 2026-11-29 print; those two are screen only here (T13ac)
             self.assertEqual(sources.count("no-print"), 2)
             self.assertTrue(sources.endswith(PART_SOURCES_LIS + "</ol>"))
-            self.assertEqual(p.count('<p class="no-print">'), 5)  # T13t: her floor note is the fifth, screen only
+            # T13t: her floor note is the fifth, screen only; T16: the links to the one-pager and two views the sixth
+            self.assertEqual(p.count('<p class="no-print">'), 6)
+            self.assertEqual(p.count(bd.view_links(n)), 1)
             self.assertEqual(p.count('<p class="no-print">%s</p>' % FLOOR_NOTE), 1)
 
     def test_every_visible_label_is_listed(self):
@@ -1206,10 +1223,13 @@ class Pages(unittest.TestCase):
             self.assertTrue(source.startswith(("older page", "run", "brief", "T13f", "the owner's words of 2026-11-22",
                                                "the owner's words of 2026-11-26", "her answer of 2026-11-27", "T13l",
                                                "her words of 2026-11-27", "the owner's words of 2026-11-27",
-                                               "T15 draft")), text)
+                                               "T15 draft",
+                                               "coordinator draft for the owner to edit, 2026-12-04; ")), text)
         d = committed()
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
-        for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston"):
+        for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston",
+                     "Download one-pager", "Complaint types in District {n}", "Heat complaints by month",
+                     "Ward map"):
             short = dict(labels)
             del short[gone]
             with self.assertRaisesRegex(ValueError, "not listed in prose-districts.md"):
@@ -1332,7 +1352,8 @@ class Pages(unittest.TestCase):
             for rel in sorted(pages):
                 if rel == bd.HWC_FILE:
                     continue  # the how-we-counted page (T15) is new, checked on its own
-                p = strip_counted_link(pages[rel])  # the headline's link to it (T15), checked on its own
+                p = strip_view_links(pages[rel], rel)  # the links to the five views (T16), checked in test_view_links
+                p = strip_counted_link(p)  # the headline's link to it (T15), checked on its own
                 if rel[0].isdigit() and wider:  # context-2 is on the page only with the wider count
                     p = restore_reliable(p)  # her "clear" for "reliable" (T15 round 3), checked on its own
                 self.assertNotIn("reliable", p if not (rel[0].isdigit() and wider) else p.replace(RELIABLE_COUNT, ""))
@@ -2032,25 +2053,44 @@ class Pages(unittest.TestCase):
         # a year inside a longer run of digits (a decimal in the data file) is not the word
         self.assertEqual(held_words.held_lines('"x": 57.0961958561,\n"h": "ab%sfe"' % y), [])
 
+    # The built HTML files under dist/districts (T16): build_districts.py's twelve pages, build_trash.py's two and
+    # build_views.py's three views and nine one-pagers. The dashboard CI job builds all three before the tests.
+    BUILT_HTML = sorted(["index.html", "how-to-use.html", "how-we-counted.html"]
+                        + ["%d/index.html" % n for n in range(1, 10)]
+                        + ["trash-and-snow.html", "what-the-list-would-count.html"]
+                        + ["ward-map.html", "complaint-types.html", "heat-by-month.html"]
+                        + ["%d/one-pager.html" % n for n in range(1, 10)])
+
     def check_built_file(self, path):
+        """A district page must hold every approved fragment once; a one-pager only the points heading (the brief
+        of 2026-12-04: the approved by-district sentence under its heading); the how-to file her step 2; any other
+        page none. A held-back word anywhere else fails."""
         with open(path, encoding="utf-8") as f:
             page = f.read()
         district = re.match(r"^\d+$", os.path.basename(os.path.dirname(path))) is not None
-        how_to = os.path.basename(path) == "how-to-use.html"
-        bd.check_held_terms(page, fragments() if district else how_fragments() if how_to else [])
+        name = os.path.basename(path)
+        if district and name not in ("index.html", "one-pager.html"):
+            raise ValueError("an unexpected file in a district folder: " + name)
+        if district and name == "one-pager.html":
+            heading = [f for f in fragments() if f.startswith('<h2 id="points">')]
+            self.assertEqual(len(heading), 1)
+            bd.check_held_terms(page, heading)
+            return
+        bd.check_held_terms(page, fragments() if district else how_fragments() if name == "how-to-use.html" else [])
 
     def test_held_words_in_the_built_files_on_disk(self):
         """The pages under dist/districts as they are on disk, so a hand edit after the build fails."""
         root = os.path.join(FOLDER, bd.OUT_DIR)
         if not os.path.isdir(root):
             self.skipTest("dist/districts not built")
-        seen = 0
+        seen = []
         for dirpath, dirnames, files in os.walk(root):
             for name in files:
                 if name.endswith(".html"):
                     self.check_built_file(os.path.join(dirpath, name))
-                    seen += 1
-        self.assertEqual(seen, 12)
+                    seen.append(os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/"))
+        self.assertEqual(sorted(seen), self.BUILT_HTML)
+        self.assertEqual(len(seen), 26)
         # a hand edit to a built page fails the same check
         d, c = held_words.WORDS["{D}"], held_words.WORDS["{C}"]
         with tempfile.TemporaryDirectory() as tmp:
@@ -2078,6 +2118,38 @@ class Pages(unittest.TestCase):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(how)
             self.check_built_file(path)  # the page as built passes
+            # a one-pager passes with its points heading, and fails with a held-back word anywhere else, with the
+            # heading gone, or with a district page's other fragments
+            with open(os.path.join(root, "7", "one-pager.html"), encoding="utf-8") as f:
+                one = f.read()
+            heading = [f for f in fragments() if f.startswith('<h2 id="points">')][0]
+            other = next(f for f in fragments() if not f.startswith('<h2 id="points">'))
+            os.makedirs(os.path.join(tmp, "7"), exist_ok=True)
+            path = os.path.join(tmp, "7", "one-pager.html")
+            for bad in (one.replace("</main>", "<p>%s</p></main>" % c), one.replace(heading, "<h2>x</h2>"),
+                        one.replace("</main>", other + "</main>")):
+                self.assertNotEqual(bad, one)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(bad)
+                with self.assertRaises((ValueError, AssertionError)):
+                    self.check_built_file(path)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(one)
+            self.check_built_file(path)
+            # a view with any held-back word fails; a stray file in a district folder fails
+            with open(os.path.join(root, "ward-map.html"), encoding="utf-8") as f:
+                view = f.read()
+            path = os.path.join(tmp, "ward-map.html")
+            for bad in (view.replace("</main>", "<p>%s</p></main>" % d), view.replace("</main>", heading + "</main>")):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(bad)
+                with self.assertRaises(ValueError):
+                    self.check_built_file(path)
+            path = os.path.join(tmp, "7", "extra.html")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(view)
+            with self.assertRaises(ValueError):
+                self.check_built_file(path)
 
     def test_held_words_in_freshly_built_pages(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -2265,11 +2337,54 @@ class Pages(unittest.TestCase):
                 self.assertNotIn("Inter", text_of(p), rel)
                 self.assertNotIn("License", text_of(p), rel)
 
+    def test_view_links(self):
+        """T16 (the coordinator's wiring of 2026-12-04): new links only, screen only, nothing else. Each district
+        page has one line just before the Print button: its one-pager, and the complaint types and heat views
+        opened at that district. The picker page and the how-to file list the five views right after the "How we
+        counted" line, in a fixed order."""
+        files = ["trash-and-snow.html", "what-the-list-would-count.html", "ward-map.html", "complaint-types.html",
+                 "heat-by-month.html"]
+        texts = ["Trash and snow tickets", "What the list would count", "Ward map", "Complaint types by district",
+                 "Heat complaints by month"]
+        self.assertEqual([f for f, _ in bd.VIEW_FILES], files)
+        self.assertEqual([t for _, t in bd.VIEW_FILES], texts)
+        nav = bd.views_nav()
+        self.assertEqual(nav, '<ul class="no-print">%s</ul>\n' % "".join(
+            '<li><a href="%s">%s</a></li>' % (f, t) for f, t in zip(files, texts)))
+        for pages in (self.on, self.off):
+            for n in range(1, 10):
+                p = pages["%d/index.html" % n]
+                line = ('<p class="no-print"><a href="one-pager.pdf">Download one-pager</a> &middot; '
+                        '<a href="../complaint-types.html#district-%d">Complaint types in District %d</a> &middot; '
+                        '<a href="../heat-by-month.html#district-%d">Heat complaints by month in District %d</a></p>\n'
+                        % (n, n, n, n))
+                self.assertEqual(bd.view_links(n), line)
+                self.assertEqual(p.count(line), 1)
+                self.assertIn(line + '<p class="actions" id="actions" hidden>', p)
+                self.assertNotIn(nav, p)
+            for rel, before in (("index.html", '<p class="no-print"><a href="how-we-counted.html">How we counted</a></p>\n'),
+                                ("how-to-use.html", '<p class="no-print"><a href="how-we-counted.html">How we counted</a></p>\n')):
+                self.assertEqual(pages[rel].count(nav), 1, rel)
+                self.assertIn(before + nav, pages[rel])
+            self.assertNotIn(nav, pages[bd.HWC_FILE])
+            self.assertNotIn("one-pager.pdf", pages[bd.HWC_FILE])
+        # screen only: the line and the list are in elements the print stylesheet hides
+        css = re.search(r"@media print\{(.*?)\n\}", self.on["7/index.html"], re.S).group(1)
+        self.assertIn(".no-print", css.split("{display:none!important}")[0])
+        # every link points at a file the site serves
+        public = os.path.join(os.path.dirname(os.path.dirname(FOLDER)), "public", "districts")
+        if os.path.isdir(public):
+            for f in files:
+                self.assertTrue(os.path.isfile(os.path.join(public, f)), f)
+            for n in range(1, 10):
+                self.assertTrue(os.path.isfile(os.path.join(public, str(n), "one-pager.pdf")), n)
+
     def test_how_to_file(self):
         p = self.on["how-to-use.html"]
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         self.assertIn("<h1>How to use this page</h1>", p)
-        items = re.findall(r"<li>(.*?)</li>", p)
+        self.assertEqual(p.count(bd.views_nav()), 1)  # T16, checked in test_view_links
+        items = re.findall(r"<li>(.*?)</li>", p.replace(bd.views_nav(), ""))
         self.assertEqual([_html.unescape(x) for x in items], [blocks["how-%d" % i]["text"] for i in range(1, 5)])
         self.assertEqual([_html.unescape(x) for x in items], HOW_TEXT)
         self.assertIn("ratemyplace.org/districts", p)

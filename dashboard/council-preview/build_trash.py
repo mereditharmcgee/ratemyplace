@@ -284,12 +284,17 @@ def picker():
 
 
 CUR = "background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600"
-TS_CSS = (".lead{font-size:18px;line-height:1.5;max-width:68ch}"
-          ".few{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid #fcd34d;background:var(--warn-wash);"
-          "color:var(--warn);border-radius:999px;font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap;"
-          "font-variant-numeric:normal}"
-          "td .few{display:block;width:fit-content;max-width:7.5em;margin:2px 0 0 auto;white-space:normal;text-align:center;"
-          "font-size:11px;line-height:1.2;padding:1px 6px;border-radius:8px}"
+# The "based on few cases" pill, on screen and in print: one definition for all five council-scope views (the two
+# pages here and build_views.py's three, which import these; T16 integration).
+FEW_CSS = (".few{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid #fcd34d;background:var(--warn-wash);"
+           "color:var(--warn);border-radius:999px;font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap;"
+           "font-variant-numeric:normal}"
+           "td .few{display:block;width:fit-content;max-width:7.5em;margin:2px 0 0 auto;white-space:normal;text-align:center;"
+           "font-size:11px;line-height:1.2;padding:1px 6px;border-radius:8px}")
+FEW_PRINT_CSS = (".few{font-size:7pt;padding:0 3px;margin-left:3px;border-color:var(--warn)}"
+                 "td .few{display:inline-block;font-size:6.5pt;padding:0 3px;margin:0 0 0 3px;white-space:nowrap;"
+                 "border-radius:999px;line-height:1.3}")
+TS_CSS = ((".lead{font-size:18px;line-height:1.5;max-width:68ch}" + FEW_CSS +
           "#ts-districts{min-width:760px}#ts-codes{min-width:540px}td.what{min-width:8em}"
           "tr.grp-row th{background:var(--paper);font-weight:600;color:var(--ink-2);padding-left:6px}"
           "tr.sub th{padding-left:18px;font-weight:400}"
@@ -300,13 +305,11 @@ TS_CSS = (".lead{font-size:18px;line-height:1.5;max-width:68ch}"
           "body:not(:has(.dview:target)) ul.pick a[href=\"#citywide\"]{%s}"
           "%s"
           ".pv{display:none}"
-          "@media print{.lead{font-size:10pt;line-height:1.3;max-width:none;margin-bottom:3px}"
-          ".few{font-size:7pt;padding:0 3px;margin-left:3px;border-color:var(--warn)}"
+          "@media print{.lead{font-size:10pt;line-height:1.3;max-width:none;margin-bottom:3px}" + FEW_PRINT_CSS +
           "ul.notes{max-width:none;margin:0 0 3px}ul.notes li{margin-bottom:1px}"
           "tr.grp-row th{background:none;padding-left:0}tr.sub th{padding-left:8px}"
-          "td .few{display:inline-block;font-size:6.5pt;padding:0 3px;margin:0 0 0 3px;white-space:nowrap;"
-          "border-radius:999px;line-height:1.3}#ts-districts,#ts-codes{min-width:0}"
-          ".hwc-nav{display:none}%s}"
+          "#ts-districts,#ts-codes{min-width:0}"
+          ".hwc-nav{display:none}%s}")
           % (CUR, "".join("body:has(#district-%d:target) ul.pick a[href=\"#district-%d\"]{%s}" % (n, n, CUR)
                           for n in bd.DISTRICTS),
              "".join("body:has(#district-%d:target) .pv-%d{display:inline}" % (n, n) for n in bd.DISTRICTS)))
@@ -386,11 +389,7 @@ def render_trash(data, wards, blocks, labels):
 
 # ---------------------------------------------------------------- what the list would count
 
-WL_CSS = (".lead{font-size:18px;line-height:1.5;max-width:68ch}"
-          ".few{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid #fcd34d;background:var(--warn-wash);"
-          "color:var(--warn);border-radius:999px;font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap}"
-          "td .few{display:block;width:fit-content;max-width:7.5em;margin:2px 0 0 auto;white-space:normal;text-align:center;"
-          "font-size:11px;line-height:1.2;padding:1px 6px;border-radius:8px}"
+WL_CSS = (".lead{font-size:18px;line-height:1.5;max-width:68ch}" + FEW_CSS +
           ".points-label{margin:0 0 12px;font-size:14px;color:var(--ink-3);font-weight:500}"
           ".wl-box{position:sticky;top:0;z-index:2;background:var(--paper);border:1px solid var(--line);"
           "border-radius:var(--radius);padding:12px 16px;margin:12px 0 16px}"
@@ -411,11 +410,9 @@ WL_CSS = (".lead{font-size:18px;line-height:1.5;max-width:68ch}"
           ".points-label{font-size:9pt;margin:0 0 3px}"
           ".wl-box{position:static;padding:4px 8px;margin:4px 0;border-color:var(--line-2)}"
           ".wl-line{font-size:10pt;margin:0 0 2px;max-width:none}.wl-count{font-size:11pt}.wl-count .big{font-size:20pt}"
-          ".wl-sub,.mode-note{font-size:9pt}.few{font-size:7pt;padding:0 3px;border-color:var(--warn)}"
+          ".wl-sub,.mode-note{font-size:9pt}" + FEW_PRINT_CSS +
           "fieldset.grp{padding:2px 8px 3px;margin:0 0 3px;break-inside:avoid}fieldset.grp ul{columns:2;margin:0}"
           "fieldset.grp li{margin:0;font-size:8.5pt}fieldset.grp input{width:11px;height:11px;margin-top:1px}"
-          "td .few{display:inline-block;font-size:6.5pt;padding:0 3px;margin:0 0 0 3px;white-space:nowrap;"
-          "border-radius:999px;line-height:1.3}"
           ".wl-codes{display:block}.hwc-nav{display:none}}")
 
 

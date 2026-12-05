@@ -145,6 +145,8 @@ suite('sitemap', () => {
       '/', '/about', '/contact',
       '/districts/', '/districts/1/', '/districts/2/', '/districts/3/', '/districts/4/', '/districts/5/', '/districts/6/',
       '/districts/7/', '/districts/8/', '/districts/9/', '/districts/how-we-counted',
+      '/districts/trash-and-snow', '/districts/what-the-list-would-count', '/districts/ward-map',
+      '/districts/complaint-types', '/districts/heat-by-month',
       '/guidelines', '/map', '/methodology', '/privacy', '/search', '/terms',
     ]);
     for (const path of STATIC_SITEMAP_PATHS) expect(path).not.toMatch(/admin|auth|profile|review|api/);

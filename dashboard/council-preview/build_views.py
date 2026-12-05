@@ -20,6 +20,7 @@ only (the PDFs need Node and Playwright, run by make_one_pagers.cjs).
 """
 
 import argparse
+from decimal import Decimal
 import html
 import json
 import os
@@ -35,6 +36,7 @@ if HERE not in sys.path:
 
 import build_districts as bd  # noqa: E402  (reused, not changed)
 import export_districts as ed  # noqa: E402  (reused, not changed: the half-up rate and share)
+import build_trash as bt  # noqa: E402  (reused: the few-cases pill styles, FEW_CSS and FEW_PRINT_CSS)
 
 VIEWS = os.path.join("data", "views.json")
 GEO = os.path.join("data", "wards-geo.json")
@@ -77,6 +79,7 @@ RAMPS = {3: ("#ccfbf1", "#14b8a6", "#115e59"),
          4: ("#ccfbf1", "#5eead4", "#0d9488", "#115e59"),
          5: ("#ccfbf1", "#5eead4", "#14b8a6", "#0f766e", "#134e4a")}
 DARK_FROM = {3: 2, 4: 2, 5: 3}
+KEY_PLACES = {"c": 2, "t": 2, "k": 0}  # the decimals each measure is shown with on the page
 NICE = (1, 2, 2.5, 5)
 # Ranking words (the owner's rule: no ranking language). "At least" is a quantity, not a ranking.
 RANKING_RE = re.compile(r"\b(highest|lowest|worst|best|rank|ranks|ranked|ranking|top|bottom|leads|leading|most)\b"
@@ -176,8 +179,13 @@ def long_date(iso):
     return bd.long_date(iso)
 
 
-def few_cell(n):
-    return '<td class="few">%s</td>' % (FEW_WORDS if n < FEW else "")
+def few(n):
+    """A count, never hidden: under 20 it carries the flag, the same pill as on the trash and snow pages."""
+    return n0(n) + (' <span class="few">%s</span>' % FEW_WORDS if n < FEW else "")
+
+
+def count_td(n):
+    return '<td class="n">%s</td>' % few(n)
 
 
 def and_list(items):
@@ -209,15 +217,18 @@ def bin_of(v, breaks):
     return i
 
 
-def fmt_break(b):
-    return n0(b) if b == int(b) else ("%g" % b)
-
-
-def bin_labels(breaks):
-    out = ["under %s" % fmt_break(breaks[0])]
-    for a, b in zip(breaks, breaks[1:]):
-        out.append("%s to under %s" % (fmt_break(a), fmt_break(b)))
-    out.append("%s and over" % fmt_break(breaks[-1]))
+def bin_labels(breaks, places):
+    """The key's words: each bin as the range of the values the page shows in it, starting at 0, at the precision
+    the page shows them (places: 2 for the rates, 0 for ticket counts). So the lowest complaints bin reads
+    "0.00 to 19.99", not "under 20", which could be read as the few-cases rule."""
+    unit = Decimal(1).scaleb(-places)
+    edges = [Decimal(repr(b)).quantize(unit) for b in breaks]
+    if [float(x) for x in edges] != [float(b) for b in breaks]:
+        raise Refused("a key break is finer than the page's precision")
+    fmt = "{:,.%df}" % places
+    lows = [Decimal(0).quantize(unit)] + edges
+    out = ["%s to %s" % (fmt.format(lo), fmt.format(hi - unit)) for lo, hi in zip(lows, edges)]
+    out.append("%s and over" % fmt.format(edges[-1]))
     return out
 
 
@@ -225,7 +236,8 @@ def bin_labels(breaks):
 
 VIEWS_CSS = (
     ".intro{max-width:70ch}"
-    ".few{color:var(--ink-3);font-style:italic;white-space:nowrap}"
+    # the few-cases pill: build_trash.py's one definition, so all five views flag small numbers alike
+    + bt.FEW_CSS +
     ".note{font-size:14px;color:var(--ink-2)}"
     ".m-row{border:0;margin:8px 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}"
     ".m-row legend{font:600 12px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);"
@@ -239,7 +251,8 @@ VIEWS_CSS = (
     "border-radius:var(--radius-input);color:var(--ink);background:var(--surface);cursor:pointer}"
     "ul.pick button[aria-pressed=\"true\"]{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}"
     ".hwc-line{font-size:14px}"
-    "@media print{.intro{max-width:none}.note{font-size:9pt}.few{font-size:8pt}.m-row{display:none!important}"
+    "@media print{.intro{max-width:none}.note{font-size:9pt}.m-row{display:none!important}"
+    + bt.FEW_PRINT_CSS +
     "body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
 )
 
@@ -355,8 +368,8 @@ def ward_measures(data, trash):
         c, t = w["complaints"], w["citations"]
         k = trash["wards"][str(w["ward"])]["tickets"] if trash else None
         out[w["ward"]] = {
-            "c": (c["rate"], c["n"], n2(c["rate"]), c["n"] < FEW),
-            "t": (t["n"] * 1000.0 / t["units"], t["n"], rate(t["n"], t["units"]), t["n"] < FEW),
+            "c": (float(n2(c["rate"])), c["n"], n2(c["rate"]), c["n"] < FEW),
+            "t": (float(rate(t["n"], t["units"])), t["n"], rate(t["n"], t["units"]), t["n"] < FEW),
             "k": None if k is None else (float(k), k, n0(k), k < FEW),
         }
     return out
@@ -409,7 +422,7 @@ def map_svg(geo, data, meas, bins, ramps):
 def key_block(m, bins, ramps, prose_few_label):
     nb = len(bins) + 1
     items = "".join('<li><span class="sw" style="background:%s"></span>%s</li>' % (col, e(lab))
-                    for col, lab in zip(ramps[nb], bin_labels(bins)))
+                    for col, lab in zip(ramps[nb], bin_labels(bins, KEY_PLACES[m])))
     items += '<li><span class="sw sw-few"></span>Hatched: %s</li>' % FEW_WORDS
     return '<div class="key" data-mv="%s"><h3>Key</h3><ul>%s</ul></div>' % (m, items)
 
@@ -421,10 +434,9 @@ def ward_table(data, which, prose, cap_id, trash=None):
             k = trash["wards"][str(w)]["tickets"]
             x = next(y for y in data["wards"] if y["ward"] == w)
             dist = "Split" if x["split"] else str(x["district"])
-            rows.append('<tr><th scope="row">Ward %d (whole ward)</th><td>%s</td><td class="n">%s</td>%s</tr>'
-                        % (w, dist, n0(k), few_cell(k)))
+            rows.append('<tr><th scope="row">Ward %d (whole ward)</th><td>%s</td>%s</tr>' % (w, dist, count_td(k)))
         head = ('<thead><tr><th scope="col">Ward</th><th scope="col">District</th><th scope="col" class="n">Tickets</th>'
-                '<th scope="col">Note</th></tr></thead>')
+                '</tr></thead>')
         cap = prose(cap_id, start=long_date(trash["lookback"][0]), end=long_date(trash["lookback"][1]))
         return bd.table_box("wt-k", cap, head, "<tbody>%s</tbody>" % "".join(rows))
     key = "complaints" if which == "c" else "citations"
@@ -432,8 +444,7 @@ def ward_table(data, which, prose, cap_id, trash=None):
 
     def cells(v):
         r = n2(v["rate"]) if which == "c" else rate(v["n"], v["units"])
-        return '<td class="n">%s</td><td class="n">%s</td><td class="n">%s</td>%s' % (n0(v["n"]), n0(v["units"]), r,
-                                                                                   few_cell(v["n"]))
+        return '%s<td class="n">%s</td><td class="n">%s</td>' % (count_td(v["n"]), n0(v["units"]), r)
     for x in sorted(data["wards"], key=lambda y: y["ward"]):
         dist = "Split" if x["split"] else str(x["district"])
         rows.append('<tr><th scope="row">Ward %d (whole ward)</th><td>%s</td>%s</tr>' % (x["ward"], dist, cells(x[key])))
@@ -443,10 +454,10 @@ def ward_table(data, which, prose, cap_id, trash=None):
     b = data["boston"][key]
     rb = n2(b["rate"]) if which == "c" else rate(b["n"], b["units"])
     rows.append('<tr class="boston"><th scope="row">Boston</th><td></td><td class="n">%s</td><td class="n">%s</td>'
-                '<td class="n">%s</td><td></td></tr>' % (n0(b["n"]), n0(b["units"]), rb))
+                '<td class="n">%s</td></tr>' % (n0(b["n"]), n0(b["units"]), rb))
     head = ('<thead><tr><th scope="col">Ward</th><th scope="col">District</th><th scope="col" class="n">%s</th>'
             '<th scope="col" class="n">Rental units</th><th scope="col" class="n">%s per 1,000 rental units</th>'
-            '<th scope="col">Note</th></tr></thead>' % (word, word))
+            '</tr></thead>' % (word, word))
     return bd.table_box("wt-" + which, prose(cap_id), head, "<tbody>%s</tbody>" % "".join(rows))
 
 
@@ -633,19 +644,17 @@ def render_types(data, dj, blocks, labels):
           % (n, type_chart(dr, br, name, "ct%d" % n), prose("ct-chart-caption", district=name)))
         rows = []
         for k, lab, _ in TYPES:
-            flags = [x for x, c in ((name, da[k]), ("Boston", bos[k])) if c < FEW]
-            note = "<br>".join("%s: %s" % (x, FEW_WORDS) for x in flags)
-            rows.append('<tr><th scope="row">%s</th><td class="n">%s</td><td class="n">%s</td><td class="n">%s</td>'
-                        '<td class="n">%s</td><td class="n">%s</td><td class="n">%s</td><td class="few">%s</td></tr>' % (
-                            e(lab), n0(da[k]), share(da[k], totals[str(n)]), rate(da[k], units[str(n)]),
-                            n0(bos[k]), share(bos[k], totals["boston"]), rate(bos[k], units["boston"]), note))
+            rows.append('<tr><th scope="row">%s</th>%s<td class="n">%s</td><td class="n">%s</td>'
+                        '%s<td class="n">%s</td><td class="n">%s</td></tr>' % (
+                            e(lab), count_td(da[k]), share(da[k], totals[str(n)]), rate(da[k], units[str(n)]),
+                            count_td(bos[k]), share(bos[k], totals["boston"]), rate(bos[k], units["boston"])))
         dm = main["districts"][n - 1]
         rows.append('<tr class="total"><th scope="row">All living-conditions complaints</th><td class="n">%s</td>'
                     '<td class="n">100.0%%</td><td class="n">%s</td><td class="n">%s</td><td class="n">100.0%%</td>'
-                    '<td class="n">%s</td><td></td></tr>' % (n0(totals[str(n)]), n2(dm["rate"]), n0(totals["boston"]),
+                    '<td class="n">%s</td></tr>' % (n0(totals[str(n)]), n2(dm["rate"]), n0(totals["boston"]),
                                                             n2(main["boston"]["rate"])))
         head = ('<thead><tr><th scope="col" rowspan="2">Type</th><th scope="colgroup" colspan="3" class="grp">%s</th>'
-                '<th scope="colgroup" colspan="3" class="grp">Boston</th><th scope="col" rowspan="2">Note</th></tr>'
+                '<th scope="colgroup" colspan="3" class="grp">Boston</th></tr>'
                 '<tr>%s%s</tr></thead>' % (name, *(
                     '<th scope="col" class="n">Complaints</th><th scope="col" class="n">Share of complaints</th>'
                     '<th scope="col" class="n">Per 1,000 rental units</th>',) * 2))
@@ -816,12 +825,12 @@ def render_heat(data, dj, blocks, labels):
             nm = "Boston" if c == "boston" else name
             head += ('<th scope="col" class="n" data-tip="%s, complaints">%s heat complaints</th>'
                      '<th scope="col" class="n" data-tip="%s, per 1,000">%s per 1,000 rental units</th>'
-                     '<th scope="col" data-tip="%s">Note</th>' % (nm, nm, nm, nm, nm))
+                     % (nm, nm, nm, nm))
         head += "</tr></thead>"
         rows = []
         for i, m in enumerate(months):
-            cells = "".join('<td class="n">%s</td><td class="n">%s</td>%s' % (n0(areas[c][i]), rate(areas[c][i], units[c]),
-                                                                            few_cell(areas[c][i])) for c in cols)
+            cells = "".join('%s<td class="n">%s</td>' % (count_td(areas[c][i]), rate(areas[c][i], units[c]))
+                            for c in cols)
             rows.append('<tr><th scope="row">%s</th>%s</tr>' % (month_name(m), cells))
         a(bd.table_box(tid, prose("hm-table-caption", areas=areas_name), head, "<tbody>%s</tbody>" % "".join(rows)))
         yrows = []
@@ -830,7 +839,7 @@ def render_heat(data, dj, blocks, labels):
             cells = ""
             for c in cols:
                 s = sum(x for m, x in zip(months, areas[c]) if m.startswith(yr))
-                cells += '<td class="n">%s</td><td class="n">%s</td>%s' % (n0(s), rate(s, units[c]), few_cell(s))
+                cells += '%s<td class="n">%s</td>' % (count_td(s), rate(s, units[c]))
             yrows.append('<tr><th scope="row">%s</th>%s</tr>' % (lab, cells))
         yhead = head.replace('data-tip="Month">Month', 'data-tip="Year">Year')
         a('<h3 id="hm-y-%s">Heat complaints by year</h3>\n' % key)

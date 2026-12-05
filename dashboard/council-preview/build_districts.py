@@ -1252,7 +1252,9 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     # Print only, the foot of page 1 (the owner's words of 2026-11-22): display:none on screen, so not read out.
     a('<p class="print-only">%s</p>\n' % P1_FOOT)
     a("</section>\n</div>\n")
-    # 8. print
+    # 8. the council-scope views (T16): screen only, one line, just before the Print button
+    a(view_links(n))
+    # 9. print
     a('<p class="actions" id="actions" hidden><button type="button" class="btn" id="print-button">Print</button></p>\n')
     a("</main>\n")
     a(ward_css)
@@ -1289,6 +1291,7 @@ def render_index(data, blocks, labels=None):
     a('<main id="main" class="wrap">\n<p class="eyebrow">Housing complaints</p>\n<h1>Council districts</h1>\n')
     a(district_picker(None, ""))
     a(hwc_nav(prose))
+    a(views_nav())
     a("</main>\n</body>\n</html>\n")
     if prose.used != {HWC_LINK_BLOCK}:
         raise ValueError("the picker page holds other text")
@@ -1304,6 +1307,7 @@ def render_how_to(blocks, labels=None):
     a(site_header(link))
     a('<main id="main" class="wrap how-file">\n<h1>How to use this page</h1>\n%s\n' % how_list(prose))
     a(hwc_nav(prose))
+    a(views_nav())
     a('<p>Page link: <span class="page-link">%s</span></p>\n</main>\n</body>\n</html>\n' % e(link))
     if prose.used != set(HOW_STEPS) | {HWC_LINK_BLOCK}:
         raise ValueError("the how-to file holds other text")
@@ -1355,6 +1359,31 @@ HWC_NAV = '<p class="no-print"><a href="%s">%%s</a></p>\n' % HWC_FILE
 
 def hwc_nav(prose):
     return HWC_NAV % prose(HWC_LINK_BLOCK)
+
+
+# Links to the council-scope pages built by build_trash.py and build_views.py (T16, coordinator's wiring of
+# 2026-12-04). Screen only, so every printout is unchanged; no new styles. Their texts are labels in
+# prose-districts.md. The district line's links are separated by a middle dot, which the label check reads
+# as punctuation.
+VIEW_FILES = (("trash-and-snow.html", "Trash and snow tickets"),
+              ("what-the-list-would-count.html", "What the list would count"),
+              ("ward-map.html", "Ward map"),
+              ("complaint-types.html", "Complaint types by district"),
+              ("heat-by-month.html", "Heat complaints by month"))
+
+
+def view_links(n):
+    """The district page's line: its one-pager, and the two views opened at this district."""
+    return ('<p class="no-print"><a href="one-pager.pdf">Download one-pager</a> &middot; '
+            '<a href="../complaint-types.html#district-%d">Complaint types in District %d</a> &middot; '
+            '<a href="../heat-by-month.html#district-%d">Heat complaints by month in District %d</a></p>\n'
+            % (n, n, n, n))
+
+
+def views_nav():
+    """The picker page's and the how-to file's list of the five views, after the "How we counted" line."""
+    return ('<ul class="no-print">%s</ul>\n'
+            % "".join('<li><a href="%s">%s</a></li>' % (f, e(t)) for f, t in VIEW_FILES))
 
 # The page's own styles (kept out of CSS, which the picker and the how-to file share).
 HWC_CSS = ("ul.hwc-terms{margin:0 0 12px;padding-left:22px;max-width:70ch}ul.hwc-terms li{margin-bottom:6px}"

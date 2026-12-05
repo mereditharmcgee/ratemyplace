@@ -51,12 +51,23 @@ def rows_of(page, table_id):
         head = re.search(r"<th[^>]*>(.*?)</th>", tr, re.S)
         cells = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
         out.append((_html.unescape(re.sub(r"<[^>]+>", "", head.group(1))),
-                    [_html.unescape(re.sub(r"<[^>]+>", " ", c)).strip() for c in cells]))
+                    [" ".join(_html.unescape(re.sub(r"<[^>]+>", " ", c)).split()) for c in cells]))
     return out
 
 
 def num(s):
     return int(s.replace(",", ""))
+
+
+COUNT_RE = re.compile(r"^([0-9][0-9,]*)(?: (based on few cases))?$")
+
+
+def count_flag(cell):
+    """A count cell: (the count, whether it carries the few-cases pill). Refuses any other shape."""
+    m = COUNT_RE.match(cell)
+    if not m:
+        raise AssertionError("not a count cell: %r" % cell)
+    return num(m.group(1)), m.group(2) is not None
 
 
 class Data(unittest.TestCase):
@@ -207,17 +218,17 @@ class Pages(unittest.TestCase):
                 self.assertEqual(head, e[0])
                 if len(e) == 3:
                     self.assertEqual(cells[0], str(e[2]))
-                self.assertEqual(num(cells[1]), e[1]["n"])
+                self.assertEqual(len(cells), 4)
+                self.assertEqual(count_flag(cells[1]), (e[1]["n"], e[1]["n"] < bv.FEW), head)
                 self.assertEqual(num(cells[2]), e[1]["units"])
                 self.assertNotEqual(cells[3], "", "a rate is hidden")  # nothing hidden, even under 20
-                self.assertEqual(cells[4], bv.FEW_WORDS if e[1]["n"] < bv.FEW else "", head)
             self.assertEqual(rows[-1][0], "Boston")
         rows = rows_of(p, "wt-k")  # whole wards only: tickets are not split into pieces
         self.assertEqual([r[0] for r in rows[:22]], ["Ward %d (whole ward)" % n for n in range(1, 23)])
         for n, (head, cells) in enumerate(rows[:22], 1):
             t = self.fixture_trash["wards"][str(n)]["tickets"]
-            self.assertEqual(num(cells[1]), t)
-            self.assertEqual(cells[-1], bv.FEW_WORDS if t < bv.FEW else "", head)
+            self.assertEqual(len(cells), 2)
+            self.assertEqual(count_flag(cells[1]), (t, t < bv.FEW), head)
 
     def test_map_flags_few_cases_with_a_pattern(self):
         p = self.fix["ward-map.html"]
@@ -247,7 +258,7 @@ class Pages(unittest.TestCase):
         p = self.pages["ward-map.html"]
         rows = rows_of(p, "wt-k")
         for n in range(1, 23):
-            self.assertEqual(num(rows[n - 1][1][1]), trash["wards"][str(n)]["tickets"])
+            self.assertEqual(count_flag(rows[n - 1][1][1])[0], trash["wards"][str(n)]["tickets"])
         self.assertNotIn("TEST BUILD", p)
         self.assertIn("TEST BUILD", self.fix["ward-map.html"])
 
@@ -275,10 +286,10 @@ class Pages(unittest.TestCase):
             self.assertEqual([r[0] for r in rows[:len(labels)]], labels)
             for (head, cells), k in zip(rows, TYPE_KEYS):
                 dc, bc = areas[str(n)][k], areas["boston"][k]
-                self.assertEqual((num(cells[0]), num(cells[3])), (dc, bc), head)
+                self.assertEqual(len(cells), 6)
+                self.assertEqual((count_flag(cells[0]), count_flag(cells[3])),
+                                 ((dc, dc < bv.FEW), (bc, bc < bv.FEW)), head)
                 self.assertNotEqual(cells[2], "")
-                want = [x for x, c in (("District %d" % n, dc), ("Boston", bc)) if c < bv.FEW]
-                self.assertEqual(cells[6], " ".join("%s: %s" % (x, bv.FEW_WORDS) for x in want), head)
 
     # ---- heat by month
 
@@ -291,11 +302,67 @@ class Pages(unittest.TestCase):
             self.assertEqual(len(rows), len(h["months"]))
             for i, (head, cells) in enumerate(rows):
                 dc, bc = h["areas"][str(n)][i], h["areas"]["boston"][i]
-                self.assertEqual((num(cells[0]), num(cells[3])), (dc, bc), head)
+                self.assertEqual(len(cells), 4)
+                self.assertEqual((count_flag(cells[0]), count_flag(cells[2])),
+                                 ((dc, dc < bv.FEW), (bc, bc < bv.FEW)), head)
                 self.assertNotEqual(cells[1], "")
-                self.assertEqual(cells[2], bv.FEW_WORDS if dc < bv.FEW else "", head)
-                self.assertEqual(cells[5], bv.FEW_WORDS if bc < bv.FEW else "", head)
         self.assertEqual(rows_of(p, "hm-t-7")[-1][0], "October 2026")
+
+    # ---- one flag for all five views (T16 integration)
+
+    def test_few_cases_flag_is_the_trash_pages_pill(self):
+        """Same words and same look on every new view: the pill after the count, styled by build_trash.py's own
+        rules; no other few-cases style and no separate note column."""
+        import build_trash as bt
+        rules = re.compile(r"(?:td )?\.few\{[^}]*\}")
+        data, wards, blocks, labels = bt.load(FOLDER)
+        trash_pages = bt.render_all(data, wards, blocks, labels)
+        want = None
+        for rel, p in list(trash_pages.items()) + [(k, v) for k, v in self.pages.items() if "one-pager" not in k]:
+            css = "".join(re.findall(r"<style>(.*?)</style>", p, re.S))
+            got = rules.findall(css)
+            self.assertEqual(len(got), 4, rel)  # screen and print, in a table cell and elsewhere
+            want = want or got
+            self.assertEqual(got, want, rel)
+        for rel in ("ward-map.html", "complaint-types.html", "heat-by-month.html"):
+            p = self.pages[rel]
+            self.assertNotIn('<td class="few">', p, rel)
+            self.assertNotIn(">Note</th>", p, rel)
+            flags = re.findall(r'<span class="few">([^<]*)</span>', p)
+            self.assertTrue(flags, rel)
+            self.assertEqual(set(flags), {bv.FEW_WORDS}, rel)
+            self.assertNotRegex(bv.visible_text(p), r"(District \d|Boston): based on few cases")
+
+    # ---- the ward map's key (T16 integration: ranges, not "under 20")
+
+    def test_key_bins_read_as_ranges(self):
+        p = self.pages["ward-map.html"] if self.has_trash else self.fix["ward-map.html"]
+        keys = dict(re.findall(r'<div class="key" data-mv="(\w)"><h3>Key</h3><ul>(.*?)</ul></div>', p))
+        labs = {m: re.findall(r'<span class="sw" style="[^"]*"></span>([^<]*)</li>', keys[m]) for m in keys}
+        self.assertEqual(labs["c"], ["0.00 to 19.99", "20.00 to 29.99", "30.00 to 39.99", "40.00 and over"])
+        self.assertEqual(labs["t"], ["0.00 to 19.99", "20.00 to 39.99", "40.00 to 59.99", "60.00 and over"])
+        if self.has_trash:
+            self.assertEqual(labs["k"], ["0 to 999", "1,000 to 1,999", "2,000 to 2,999", "3,000 to 3,999",
+                                         "4,000 and over"])
+        self.assertNotRegex(bv.visible_text(p), r"\bunder \d")
+        # every ward's color is the bin its shown number falls in, by the key's own words
+        for m in keys:
+            ranges = []
+            for lab in labs[m]:
+                a, b = (lab.split(" to ") + [None])[:2] if " to " in lab else (lab.split(" and over")[0], None)
+                ranges.append((float(a.replace(",", "")), None if b is None else float(b.replace(",", ""))))
+            vals = bv.ward_measures(self.v, None if m != "k" else self.real_or_fixture())
+            for w, i in re.findall(r'<path class="w" id="w-(\d+)"[^>]* data-%s="(\d)"' % m, p):
+                v = float(vals[int(w)][m][2].replace(",", ""))
+                lo, hi = ranges[int(i)]
+                self.assertTrue(lo <= v and (hi is None or v <= hi), (m, w, v, ranges[int(i)]))
+        self.assertEqual(bv.bin_labels([2.5, 5], 2), ["0.00 to 2.49", "2.50 to 4.99", "5.00 and over"])
+        with self.assertRaises(bv.Refused):
+            bv.bin_labels([2.5, 5], 0)
+
+    def real_or_fixture(self):
+        with open(REAL_TRASH if self.has_trash else FIXTURE, encoding="utf-8") as f:
+            return json.load(f)
 
     def test_heat_page_names_the_last_month_and_2026_so_far(self):
         t = " ".join(bv.visible_text(self.pages["heat-by-month.html"]).split())
