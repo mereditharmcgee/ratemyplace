@@ -731,8 +731,158 @@ class Committed(unittest.TestCase):
 
 # ---------------------------------------------------------------- the pages
 
-def build_pages(wider):
+# T17 (her brief of 2026-12-06, the navigation round): one navigation bar on every page, a link back to a district
+# on How we counted, and on the picker page a section on every view and the one-pagers; T16's link lines that
+# the bar made redundant went. The tests below pin the pages as T16 left them, so to_t16() takes T17's
+# additions off and puts T16's lines back, each piece found exactly once; class Navigation checks the pages as
+# built.
+T16_HWC_NAV = '<p class="no-print"><a href="how-we-counted.html">How we counted</a></p>\n'
+T16_VIEW_FILES = (("trash-and-snow.html", "Trash and snow tickets"),
+                  ("what-the-list-would-count.html", "What the list would count"),
+                  ("ward-map.html", "Ward map"),
+                  ("complaint-types.html", "Complaint types by district"),
+                  ("heat-by-month.html", "Heat complaints by month"))
+T16_VIEWS_NAV = '<ul class="no-print">%s</ul>\n' % "".join(
+    '<li><a href="%s">%s</a></li>' % (f, t) for f, t in T16_VIEW_FILES)
+
+
+def t16_view_links(n):
+    return ('<p class="no-print"><a href="one-pager.pdf">Download one-pager</a> &middot; '
+            '<a href="../complaint-types.html#district-%d">Complaint types in District %d</a> &middot; '
+            '<a href="../heat-by-month.html#district-%d">Heat complaints by month in District %d</a></p>\n'
+            % (n, n, n, n))
+
+
+# T17 fix F2 (the verifier's N10, 2026-12-06): the adapter takes off only these pinned bytes. They are written out
+# here, not read from build_districts, so any byte a builder adds inside the bar, its styles, the back links, the
+# one-pager line or the picker page's section stays on the page: the piece is then not found, and every T16
+# comparison below fails. test_nav.Pins checks that the builders still make exactly these bytes.
+T17_NAV_ITEMS = (("index.html", "Council districts", False),
+                 ("trash-and-snow.html", "Trash and snow", True),
+                 ("what-the-list-would-count.html", "What the list would count", True),
+                 ("ward-map.html", "Ward map", True),
+                 ("complaint-types.html", "Complaint types", True),
+                 ("heat-by-month.html", "Heat by month", True),
+                 ("how-we-counted.html", "How we counted", True))
+T17_NAV_CSS = ('nav.sitenav{border-bottom:1px solid var(--line);background:var(--paper)}'
+               'nav.sitenav ul{list-style:none;margin:0;padding:0}'
+               'nav.sitenav .nav-wide{display:flex;flex-wrap:wrap;margin:0 -5px;padding:6px 0}'
+               'nav.sitenav a{display:inline-block;padding:6px 5px;border-radius:var(--radius-input);color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:500;line-height:1.3}'
+               'nav.sitenav a:hover{background:var(--surface);color:var(--teal-deep);text-decoration:underline}'
+               'nav.sitenav a[aria-current="page"]{background:var(--teal);color:#fff;font-weight:600}'
+               'nav.sitenav a[aria-current="page"]:hover{background:var(--teal-deep);color:#fff}'
+               'nav.sitenav .nav-narrow{display:none}'
+               'nav.sitenav summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--ink)}'
+               '@media (max-width:760px){'
+               'nav.sitenav .nav-wide{display:none}'
+               'nav.sitenav .nav-narrow{display:block}'
+               'nav.sitenav .nav-wide{margin:0}'
+               'nav.sitenav .nav-narrow ul{padding:0 0 8px}'
+               'nav.sitenav .nav-narrow a{display:block;padding:10px 12px;font-size:16px}}'
+               '@media print{'
+               'nav.sitenav{display:none!important}}')
+T17_FRONT_CSS = ('ul.front-list{list-style:none;margin:0 0 12px;padding:0;max-width:70ch}'
+                 'ul.front-list li{padding:8px 0;border-bottom:1px solid var(--line)}'
+                 'ul.front-list a{display:block;font-weight:600}')
+T17_BACK_CSS = (".back-d{display:none;margin:12px 0}"
+                + "".join('body:not([data-d]):has(#district-%d:target) .bk-%d,body[data-d="district-%d"] .bk-%d'
+                          "{display:block}" % (n, n, n, n) for n in range(1, 10)))
+# The ward map's outline (her item 3): district N's existing line drawn 7px and its existing label in teal, on screen
+# only, when the address ends #district-N. The classes dist-N and dl-N sit on lines and labels the map already had.
+T17_MAP_OUTLINE_CSS = "@media screen{%s}" % "".join(
+    "body:has(#district-%d:target) .wmap .dist-%d{stroke-width:7}"
+    "body:has(#district-%d:target) .wmap .dl-%d{fill:var(--teal)}" % (n, n, n, n) for n in range(1, 10))
+T17_WM_OUTLINE = "District {n} is outlined on the map. "
+# Her three picker sentences of 2026-12-06, word for word (the ordinance's number written in pieces, held_words.py).
+T17_HER_FRONT = {
+    "front-trash": "Shows unpaid trash and snow tickets in each district and ward, and how much of the fine-point "
+                   "count under #" + "19" + "58 they make up.",
+    "front-list": "Choose which trash and snow tickets count, and whether fines add up per owner or per building, and "
+                  "see how many owners across Boston would get fine points.",
+    "front-heat": "Shows heat complaints month by month in each district and in Boston, so you can see when no-heat "
+                  "problems peak.",
+}
+T17_ONE_PAGER_LINK = '<p class="no-print"><a href="one-pager.pdf">Download one-pager</a></p>\n'
+T17_FRONT = (("trash-and-snow.html", "Trash and snow", "front-trash"),
+             ("what-the-list-would-count.html", "What the list would count", "front-list"),
+             ("ward-map.html", "Ward map", "front-ward-map"),
+             ("complaint-types.html", "Complaint types", "front-types"),
+             ("heat-by-month.html", "Heat by month", "front-heat"),
+             ("how-we-counted.html", "How we counted", "front-hwc"))
+
+
+def t17_nav(current=None, prefix="", district=None):
+    """The bar, byte for byte."""
+    lis = "".join('<li><a href="%s%s%s"%s>%s</a></li>' % (
+        prefix, f, "#district-%d" % district if district and carry else "",
+        ' aria-current="page"' if f == current else "", text) for f, text, carry in T17_NAV_ITEMS)
+    return ('<nav class="sitenav no-print" aria-label="Council district pages"><div class="wrap">'
+            '<ul class="nav-wide">%s</ul><details class="nav-narrow"><summary>Menu</summary><ul>%s</ul></details>'
+            '</div></nav>\n' % (lis, lis))
+
+
+def t17_back_link(n, note="", target=False):
+    """One link back to district n, byte for byte. target: with its empty target; note: the ward map's line."""
+    return '<p class="back-d bk-%d no-print">%s%s<a href="%d/index.html">Back to District %d</a></p>\n' % (
+        n, '<span id="district-%d" hidden></span>' % n if target else "", note.format(n=n), n, n)
+
+
+def t17_back_links(note=""):
+    """The nine links back at the top of a page (How we counted, the list page, the ward map), each with its target."""
+    return "".join(t17_back_link(n, note, True) for n in range(1, 10))
+
+
+def t17_front():
+    """The picker page's section, byte for byte; only the sentences come from the prose file (hers to edit)."""
+    blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+    say = lambda k: _html.escape(blocks[k]["text"], quote=False)  # noqa: E731
+    return ('<section class="front no-print" aria-labelledby="front-views"><h2 id="front-views">More views</h2>\n'
+            '<ul class="front-list">%s</ul>\n'
+            '<h2 id="front-one-pagers">One-page summaries</h2>\n<p>%s</p>\n'
+            '<ul class="pick">%s</ul>\n</section>\n' % (
+                "".join('<li><a href="%s">%s</a>%s</li>' % (f, t, say(k)) for f, t, k in T17_FRONT),
+                say("front-one-pagers"),
+                "".join('<li><a href="%d/one-pager.pdf">District %d</a></li>' % (n, n) for n in range(1, 10))))
+
+
+def nav_for(rel):
+    """The bar as the page carries it."""
+    if rel[0].isdigit():
+        return t17_nav(None, "../", int(rel.split("/")[0]))
+    return t17_nav({"index.html": "index.html", "how-to-use.html": None, "how-we-counted.html": "how-we-counted.html"}[rel])
+
+
+def cut_once(page, piece, rel, put=""):
+    if page.count(piece) != 1:
+        raise AssertionError("%s: a pinned T17 piece is not on the page exactly once: %r" % (rel, piece[:90]))
+    return page.replace(piece, put)
+
+
+def to_t16(page, rel):
+    """The page as T16 built it: the pinned T17 pieces off, T16's lines back."""
+    page = cut_once(page, nav_for(rel), rel)
+    if rel[0].isdigit():
+        page = cut_once(page, T17_NAV_CSS + "</style>", rel, "</style>")  # the end of the page's own extra styles
+        return cut_once(page, T17_ONE_PAGER_LINK, rel, t16_view_links(int(rel.split("/")[0])))
+    if rel == "index.html":
+        page = cut_once(page, "<style>%s</style>\n" % (T17_NAV_CSS + T17_FRONT_CSS), rel)
+        return cut_once(page, t17_front(), rel, T16_HWC_NAV + T16_VIEWS_NAV)
+    if rel == "how-to-use.html":
+        page = cut_once(page, "<style>%s</style>\n" % T17_NAV_CSS, rel)
+        return cut_once(page, "</ol>\n", rel, "</ol>\n" + T16_HWC_NAV + T16_VIEWS_NAV)
+    if rel == "how-we-counted.html":
+        page = cut_once(page, T17_NAV_CSS + T17_BACK_CSS + "</style>", rel, "</style>")
+        return cut_once(page, '<main id="main" class="wrap">\n' + t17_back_links(), rel, '<main id="main" class="wrap">\n')
+    raise AssertionError("no T16 form for " + rel)
+
+
+def build_pages_t17(wider):
     return bd.render_all(committed(), bd.read_prose(os.path.join(FOLDER, bd.PROSE)), wider)
+
+
+def build_pages(wider):
+    """The pages as T16 left them (see to_t16)."""
+    return {rel: to_t16(p, rel) for rel, p in build_pages_t17(wider).items()}
 
 
 def text_of(page):
@@ -756,7 +906,7 @@ def restore_reliable(page):
 def strip_counted_link(page):
     """A page without its link to the how-we-counted page (T15): on a district page the headline's words alone,
     as before; on the picker page and the how-to file the link's paragraph taken out (round 2)."""
-    page = page.replace(bd.HWC_NAV % "How we counted", "")
+    page = page.replace(T16_HWC_NAV, "")
     return re.sub(re.escape(bd.HWC_LINK_OPEN) + r"([^<]*)</a>", r"\1", page)
 
 
@@ -765,9 +915,9 @@ def strip_view_links(page, rel):
     before the Print button, on the picker page and the how-to file the list after the "How we counted" line.
     Each must be there exactly once; the how-we-counted page has none."""
     if rel[0].isdigit():
-        line = bd.view_links(int(rel.split("/")[0]))
+        line = t16_view_links(int(rel.split("/")[0]))
     elif rel in ("index.html", "how-to-use.html"):
-        line = bd.views_nav()
+        line = T16_VIEWS_NAV
     else:
         assert "one-pager.pdf" not in page and "ward-map.html" not in page, rel
         return page
@@ -789,6 +939,11 @@ def strip_fragments(page):
 def how_fragments():
     blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
     return bd.how_fragments({k: b["text"] for k, b in blocks.items()})
+
+
+def front_fragments():
+    blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+    return bd.front_fragments({k: b["text"] for k, b in blocks.items()})
 
 
 def strip_how(page):
@@ -968,6 +1123,7 @@ class Pages(unittest.TestCase):
     def setUpClass(cls):
         cls.on = build_pages(True)
         cls.off = build_pages(False)
+        cls.picker_t17 = build_pages_t17(True)["index.html"]  # T17: the picker page's front door, as built
 
     def test_two_builds_are_identical_and_the_existing_page_is_unchanged(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1055,7 +1211,7 @@ class Pages(unittest.TestCase):
 
     def test_every_prose_block_is_used(self):
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
-        allp = " ".join(" ".join(text_of(p).split()) for p in self.on.values())
+        allp = " ".join(" ".join(text_of(p).split()) for p in list(self.on.values()) + [self.picker_t17])
         for k, b in blocks.items():
             if "{" in b["text"]:
                 continue
@@ -1214,7 +1370,7 @@ class Pages(unittest.TestCase):
             self.assertTrue(sources.endswith(PART_SOURCES_LIS + "</ol>"))
             # T13t: her floor note is the fifth, screen only; T16: the links to the one-pager and two views the sixth
             self.assertEqual(p.count('<p class="no-print">'), 6)
-            self.assertEqual(p.count(bd.view_links(n)), 1)
+            self.assertEqual(p.count(t16_view_links(n)), 1)
             self.assertEqual(p.count('<p class="no-print">%s</p>' % FLOOR_NOTE), 1)
 
     def test_every_visible_label_is_listed(self):
@@ -1224,13 +1380,13 @@ class Pages(unittest.TestCase):
             self.assertTrue(source.startswith(("older page", "run", "brief", "T13f", "the owner's words of 2026-11-22",
                                                "the owner's words of 2026-11-26", "her answer of 2026-11-27", "T13l",
                                                "her words of 2026-11-27", "the owner's words of 2026-11-27",
-                                               "T15 draft",
+                                               "T15 draft", "T17",
                                                "coordinator draft for the owner to edit, 2026-12-04; ")), text)
         d = committed()
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for gone in ("Way of counting", "Ward {n} (piece)", "fewer than 5", "Print", "{n} buildings", "Boston",
-                     "Download one-pager", "Complaint types in District {n}", "Heat complaints by month",
-                     "Ward map"):
+                     "Download one-pager", "Complaint types", "Heat by month", "Ward map",  # T17: the bar's words
+                     "Menu", "Back to District {n}", "More views", "One-page summaries"):
             short = dict(labels)
             del short[gone]
             with self.assertRaisesRegex(ValueError, "not listed in prose-districts.md"):
@@ -2072,7 +2228,8 @@ class Pages(unittest.TestCase):
             self.assertEqual(len(heading), 1)
             bd.check_held_terms(page, heading)
             return
-        bd.check_held_terms(page, fragments() if district else how_fragments() if name == "how-to-use.html" else [])
+        bd.check_held_terms(page, fragments() if district else how_fragments() if name == "how-to-use.html"
+                            else front_fragments() if name == "index.html" else [])  # T17: her picker sentence
 
     def test_held_words_in_the_built_files_on_disk(self):
         """The pages under dist/districts as they are on disk, so a hand edit after the build fails."""
@@ -2342,9 +2499,9 @@ class Pages(unittest.TestCase):
                  "heat-by-month.html"]
         texts = ["Trash and snow tickets", "What the list would count", "Ward map", "Complaint types by district",
                  "Heat complaints by month"]
-        self.assertEqual([f for f, _ in bd.VIEW_FILES], files)
-        self.assertEqual([t for _, t in bd.VIEW_FILES], texts)
-        nav = bd.views_nav()
+        self.assertEqual([f for f, _ in T16_VIEW_FILES], files)
+        self.assertEqual([t for _, t in T16_VIEW_FILES], texts)
+        nav = T16_VIEWS_NAV
         self.assertEqual(nav, '<ul class="no-print">%s</ul>\n' % "".join(
             '<li><a href="%s">%s</a></li>' % (f, t) for f, t in zip(files, texts)))
         for pages in (self.on, self.off):
@@ -2354,7 +2511,7 @@ class Pages(unittest.TestCase):
                         '<a href="../complaint-types.html#district-%d">Complaint types in District %d</a> &middot; '
                         '<a href="../heat-by-month.html#district-%d">Heat complaints by month in District %d</a></p>\n'
                         % (n, n, n, n))
-                self.assertEqual(bd.view_links(n), line)
+                self.assertEqual(t16_view_links(n), line)
                 self.assertEqual(p.count(line), 1)
                 self.assertIn(line + '<p class="actions" id="actions" hidden>', p)
                 self.assertNotIn(nav, p)
@@ -2379,8 +2536,8 @@ class Pages(unittest.TestCase):
         p = self.on["how-to-use.html"]
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         self.assertIn("<h1>How to use this page</h1>", p)
-        self.assertEqual(p.count(bd.views_nav()), 1)  # T16, checked in test_view_links
-        items = re.findall(r"<li>(.*?)</li>", p.replace(bd.views_nav(), ""))
+        self.assertEqual(p.count(T16_VIEWS_NAV), 1)  # T16, checked in test_view_links
+        items = re.findall(r"<li>(.*?)</li>", p.replace(T16_VIEWS_NAV, ""))
         self.assertEqual([_html.unescape(x) for x in items], [blocks["how-%d" % i]["text"] for i in range(1, 5)])
         self.assertEqual([_html.unescape(x) for x in items], HOW_TEXT)
         self.assertIn("ratemyplace.org/districts", p)
@@ -2950,7 +3107,7 @@ class HowWeCounted(unittest.TestCase):
                 text = _html.unescape(strip_counted_link(head))
                 self.assertEqual(text.count(self.blocks["headline-" + SENTENCE_OF[n]]["text"]), 1, n)
         # the picker page and the how-to file: one screen-only link each, after the buttons / the four steps (round 2)
-        nav = bd.HWC_NAV % "How we counted"
+        nav = T16_HWC_NAV
         self.assertEqual(nav, '<p class="no-print"><a href="how-we-counted.html">How we counted</a></p>\n')
         for rel, after in (("index.html", "</ul></nav>\n"), ("how-to-use.html", "</ol>\n")):
             p = self.on[rel]
@@ -2987,7 +3144,10 @@ class HowWeCounted(unittest.TestCase):
             self.assertNotIn("—", b["text"], k)
             self.assertNotIn("–", b["text"], k)
         self.assertEqual(sorted(k for k, b in self.blocks.items() if b["kind"] == "draft"),
-                         sorted(bd.HWC_BLOCKS + (bd.HWC_LINK_BLOCK,)))
+                         sorted(bd.HWC_BLOCKS + (bd.HWC_LINK_BLOCK,)
+                                + tuple(k for k in bd.FRONT_BLOCKS if k not in T17_HER_FRONT)))  # T17: four drafts
+        for k, text in T17_HER_FRONT.items():  # and her three, word for word (2026-12-06)
+            self.assertEqual((self.blocks[k]["kind"], self.blocks[k]["text"]), ("owner", text), k)
         self.assertEqual(self.blocks[bd.HWC_LINK_BLOCK]["text"], "How we counted")
         drafts = [b["text"] for b in self.blocks.values() if b["kind"] == "draft"]
         for pages in (self.on, self.off):

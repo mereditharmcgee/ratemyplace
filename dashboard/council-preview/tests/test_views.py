@@ -245,7 +245,7 @@ class Pages(unittest.TestCase):
     def test_map_has_every_ward_and_district_and_a_panel_per_ward(self):
         p = self.fix["ward-map.html"]
         self.assertEqual(re.findall(r'<path class="w" id="w-(\d+)"', p), [str(n) for n in range(1, 23)])
-        self.assertEqual(len(re.findall(r'<path class="dist" ', p)), 9)
+        self.assertEqual(sorted(re.findall(r'<path class="dist dist-(\d)" ', p)), [str(n) for n in range(1, 10)])  # T17: one class per district
         for n in range(1, 23):
             self.assertIn('id="wi-%d"' % n, p)
         self.assertEqual(re.findall(r'<input type="radio" name="m" value="(\w)"', p), ["c", "t", "k"])

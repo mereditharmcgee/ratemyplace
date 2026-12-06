@@ -340,6 +340,7 @@ line, the label in backticks, then its source in brackets. All are coordinator d
 - `Tickets` [column header]
 - `Citations per 1,000 rental units` [column header]
 - `Skip the map` [skip link to the table]
+- `District {n} is outlined on the map.` [T17 draft: ward map, shown before the link back when reached from a district page]
 - `Split across Districts {n}` [panel]
 - `Split across Districts {n} and {n}` [panel]
 - `Split across Districts {n}, {n} and {n}` [panel]

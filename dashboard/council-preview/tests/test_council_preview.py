@@ -686,6 +686,11 @@ def district_text(rel, text):
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
         for f in bd.how_fragments({k: b["text"] for k, b in blocks.items()}):
             text = text.replace(f, " ", 1)
+    if rel == os.path.join(DISTRICT_DIST, "index.html"):  # her picker sentence on trash and snow (T17, 2026-12-06)
+        import build_districts as bd  # noqa: E402
+        blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+        for f in bd.front_fragments({k: b["text"] for k, b in blocks.items()}):
+            text = text.replace(f, " ", 1)
     return text
 
 

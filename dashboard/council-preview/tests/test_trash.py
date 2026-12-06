@@ -179,11 +179,18 @@ class Pages(unittest.TestCase):
 
     def test_no_link_to_how_we_counted(self):
         """Fix round F4 (2026-12-04): How we counted explains the complaint counts and never mentions tickets or
-        owner points, so these two pages, which carry their own notes on the numbers, do not link to it."""
-        for page in (self.ts, self.wl):
-            self.assertNotIn("how-we-counted", page)
-            self.assertNotIn("How we counted", visible(page))
-            self.assertNotIn("hwc-nav", page)
+        owner points, so these two pages, which carry their own notes on the numbers, do not link to it in their
+        text. T17 (her brief of 2026-12-06) puts the full navigation bar on every page under /districts, How we
+        counted included, so the bar's link is the only one. Her answer of 2026-12-06: "Keep How we counted in the bar
+        on the trash pages; the pages' own text still doesn't link it." (her words)."""
+        for name, page in (("trash-and-snow.html", self.ts), ("what-the-list-would-count.html", self.wl)):
+            nav = bd.site_nav(name)
+            self.assertEqual(page.count(nav), 1, name)
+            self.assertEqual(nav.count('href="how-we-counted.html"'), 2)  # the row and the phone menu
+            rest = page.replace(nav, "")
+            self.assertNotIn("how-we-counted", rest)
+            self.assertNotIn("How we counted", visible(rest))
+            self.assertNotIn("hwc-nav", rest)
 
     def test_lines_not_placed_say_why(self):
         """Fix round F5: the lines not placed can't be matched to a lot in the address and assessing records."""

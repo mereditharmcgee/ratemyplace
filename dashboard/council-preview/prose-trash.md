@@ -239,7 +239,13 @@ Header and navigation:
 - `Council districts`: district pages (eyebrow on the how-we-counted page)
 - `District {n}`: district pages
 - `Citywide`: draft (the picker's first button)
-- `How we counted`: district pages (the link to how-we-counted.html)
+- `How we counted`: district pages (the link to how-we-counted.html; since T17 also the navigation bar's last item)
+- `Trash and snow`: district pages (T17, the navigation bar item, her words of 2026-12-06)
+- `Ward map`: district pages (T17, the navigation bar item, her words of 2026-12-06)
+- `Complaint types`: district pages (T17, the navigation bar item, her words of 2026-12-06)
+- `Heat by month`: district pages (T17, the navigation bar item, her words of 2026-12-06)
+- `Menu`: district pages (T17 draft, the navigation bar's menu on phones)
+- `Back to District {n}`: district pages (T17 draft, the link back to a district page)
 - `Page link:`: district pages
 - `Print`: district pages (the print button)
 - `Data sources`: district pages
