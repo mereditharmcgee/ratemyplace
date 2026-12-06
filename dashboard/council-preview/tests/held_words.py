@@ -38,11 +38,14 @@ ALLOW = {
     "prose-districts.md": [
         "> {D} #{Y}",                                                  # block points-heading
         "> How {D} #{Y} would work, using public data.",               # block points-intro-title
-        "> The counts in this section do not include points from housing {C} cases.",  # block points-no-cases (T13v)
-        # block points-unseen
+        # block points-no-cases (T13v; reworded in the owner's words of 2026-12-06)
+        "> The counts in this section do not include points for unfixed violations, which public data shows only "
+        "through housing {C} cases.",
+        # block points-unseen (its second sentence added in the owner's words of 2026-12-06)
         "> What we can't see. Two kinds of points can't be checked with public data: emergency violations "
-        "that reach {C}, and unregistered rental units. Across Boston, {count} owners are within two points of "
-        "the threshold, so a single unseen violation could put them on the list.",
+        "that reach {C}, and unregistered rental units. Points for unfixed violations are left out too: public "
+        "data shows them only partly, through housing {C} cases. Across Boston, {count} owners are within two "
+        "points of the threshold, so a single unseen violation could put them on the list.",
         # Labels: the three points-table cells
         "- `Partly, through the city's housing {C} cases, which undercount` — brief (\"Points table\")",
         "- `Emergency violation that reaches {C}` — brief (\"Points table\")",
@@ -62,8 +65,9 @@ ALLOW = {
         '"How {D} #{Y} would work, using public data. The proposed ordinance gives owners points for certain problems, "',
         '"Partly, through the city\'s housing {C} cases, which undercount"),',
         '("Emergency violation that reaches {C}", "3 per violation", "No, {C} records don\'t say which are emergencies"),',
-        '"The counts in this section do not include points from housing {C} cases."]',
+        '"only through housing {C} cases."]',
         '"What we can\'t see. Two kinds of points can\'t be checked with public data: emergency violations that reach {C}, "',
+        '"partly, through housing {C} cases. Across Boston, fewer than 5 owners are within two points of the "',
     ],
     os.path.join("data", "districts.json"): [],
     os.path.join("tests", "held_words.py"): [],

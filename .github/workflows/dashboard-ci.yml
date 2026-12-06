@@ -38,6 +38,12 @@ jobs:
       - name: District pages build
         working-directory: dashboard/council-preview
         run: python build_districts.py
+      - name: Trash and snow pages build
+        working-directory: dashboard/council-preview
+        run: python build_trash.py
+      - name: Views and one-pagers build (pages only; the PDFs need Playwright and are checked in public/)
+        working-directory: dashboard/council-preview
+        run: python build_views.py
       - name: District pages tests (with the public/districts drift test)
         working-directory: dashboard/council-preview
         run: python -m unittest discover -s tests

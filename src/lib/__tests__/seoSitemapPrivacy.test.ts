@@ -24,7 +24,7 @@ const USER_ID = 'user-INTERNAL-9c1d';
 const SECRETS = ['INTERNAL', UNIT, 'unit_number', EMAIL, 'example.test', '4.8', '4.6', '5.0', '1.2', '/property-manager/', 'admin_notes'];
 
 const ALLOWED_LOC = new RegExp(
-  `^${SITE.replace(/\./g, '\\.')}(/|/(about|contact|guidelines|map|methodology|privacy|search|terms)|/districts/([1-9]/|how-we-counted)?|/landlord/[a-z0-9-]+|/building/[a-z0-9-]+|/sitemaps/(static|buildings-\\d+)\\.xml)$`,
+  `^${SITE.replace(/\./g, '\\.')}(/|/(about|contact|guidelines|map|methodology|privacy|search|terms)|/districts/([1-9]/|how-we-counted|trash-and-snow|what-the-list-would-count|ward-map|complaint-types|heat-by-month)?|/landlord/[a-z0-9-]+|/building/[a-z0-9-]+|/sitemaps/(static|buildings-\\d+)\\.xml)$`,
 );
 const ALLOWED_ELEMENTS = ['urlset', 'url', 'loc', 'lastmod', 'sitemapindex', 'sitemap'];
 

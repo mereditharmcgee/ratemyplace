@@ -304,7 +304,7 @@ After housing age. The owner's brief (page structure, item 9, and its sections o
 with her answers of 2026-11-26, passed word for word by the coordinator: no slider, a shorter
 district sentence, her paragraph in place of the slider text, two phrases changed, one line
 added under the table, and her label first. The figures come from one pinned file (see
-README-districts.md); the owner's three intro facts are checked at build time. The section's
+README-districts.md). The section's
 heading, its intro, the table's cells, the line under it and her last paragraph hold words that
 are allowed there and nowhere else on the pages (`points_fragments` in build_districts.py).
 
@@ -327,10 +327,10 @@ Kind: approved
 > How Docket #1958 would work, using public data.
 
 ### points-intro-rest
-Source: the brief, the ordinance section's intro, sentences 2 to 7, with sentence 6 changed in the owner's words of 2026-11-26 ("only because of trash and snow tickets"). The build refuses data whose three intro facts differ from what these sentences state.
+Source: the brief, the ordinance section's intro, sentences 2 to 7, with sentence 6 changed in the owner's words of 2026-11-26. Sentences 5 and 6 replaced by the owner's words of 2026-12-06, word for word (her follow-up, docs/coordination/2026-12-05-council-scope-answers.md in the main checkout); every other sentence unchanged. Three further edits in the owner's words of 2026-12-06 (her second follow-up, same file): sentence 4 reworded to "The ordinance leaves one thing open: ...", sentence 6 tightened to "the points we can check", and the last sentence ("Two of the six kinds of points ...") deleted. The build no longer checks the data for a statement here.
 Kind: owner
 
-> The proposed ordinance gives owners points for certain problems, and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public data. The answer depends on something the ordinance leaves open: whether fines add up per owner or per building. Counted per owner, no one reaches the threshold. Counted per building, one owner does, only because of trash and snow tickets. Two of the six kinds of points can't be checked with public data at all.
+> The proposed ordinance gives owners points for certain problems, and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public data. The ordinance leaves one thing open: whether fines add up per owner or per building. Public data can't show exactly who the list would catch, because ISD works from fuller records. What it can show is what the points we can check would be made of.
 
 ### points-table-caption
 Source: Own, written for this page (2026-11-26): names the points table. The table's cells are the brief's "Points table", listed under Labels.
@@ -345,10 +345,10 @@ Kind: approved
 > Owners make the list at 6 points if they own 1 to 50 units, 10 points for 51 to 500, and 14 points for 501 or more.
 
 ### points-no-cases
-Source: the owner's words of 2026-11-28 (T13v): she chose the coordinator's wording, "in this section" in place of "on this page" (her line of 2026-11-26, the coordinator's line she accepted then), so it cannot be read to cover the complaint, building and citation counts higher up; under the points table.
+Source: the owner's words of 2026-11-28 (T13v): she chose the coordinator's wording, "in this section" in place of "on this page" (her line of 2026-11-26, the coordinator's line she accepted then), so it cannot be read to cover the complaint, building and citation counts higher up; under the points table. Reworded, word for word, in the owner's words of 2026-12-06 (her third follow-up, docs/coordination/2026-12-05-council-scope-answers.md in the main checkout): it now names the points it leaves out, those for unfixed violations.
 Kind: owner
 
-> The counts in this section do not include points from housing court cases.
+> The counts in this section do not include points for unfixed violations, which public data shows only through housing court cases.
 
 ### points-district
 Source: the owner's words of 2026-11-26 (the brief's district sentence, shortened). Fill-ins: the district and its count of owners with at least one point.
@@ -381,10 +381,10 @@ Kind: owner
 > This part is the same for both counts.
 
 ### points-unseen
-Source: the owner's words of 2026-11-26, in place of the brief's slider text. Fill-in: the small-count mark for the owners within two points of the threshold across Boston. Its first sentence, "What we can't see.", is shown bold as a lead-in, like the other parts' lead-ins: her words of 2026-11-28 (T13y). The words are unchanged.
+Source: the owner's words of 2026-11-26, in place of the brief's slider text. Fill-in: the small-count mark for the owners within two points of the threshold across Boston. Its first sentence, "What we can't see.", is shown bold as a lead-in, like the other parts' lead-ins: her words of 2026-11-28 (T13y). The words were unchanged until the owner's words of 2026-12-06 (her third follow-up, same file), which add, word for word, a second sentence on the points for unfixed violations; the rest is unchanged.
 Kind: owner
 
-> What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, and unregistered rental units. Across Boston, {count} owners are within two points of the threshold, so a single unseen violation could put them on the list.
+> What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, and unregistered rental units. Points for unfixed violations are left out too: public data shows them only partly, through housing court cases. Across Boston, {count} owners are within two points of the threshold, so a single unseen violation could put them on the list.
 
 ## How to use this page
 
@@ -936,3 +936,11 @@ How we counted (T15, drafts for the owner to rewrite; the item names are the one
 - `Which owners and building sizes` — T15 draft (group heading)
 - `Which year` — T15 draft (group heading; the why-counted paragraph's "which year you look at")
 - `How addresses and records are matched` — T15 draft (group heading)
+- `Download one-pager` — coordinator draft for the owner to edit, 2026-12-04; district pages, screen-only links line (T16)
+- `Complaint types in District {n}` — coordinator draft for the owner to edit, 2026-12-04; district pages, screen-only links line (T16)
+- `Heat complaints by month in District {n}` — coordinator draft for the owner to edit, 2026-12-04; district pages, screen-only links line (T16)
+- `Trash and snow tickets` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
+- `What the list would count` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
+- `Ward map` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
+- `Complaint types by district` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
+- `Heat complaints by month` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
