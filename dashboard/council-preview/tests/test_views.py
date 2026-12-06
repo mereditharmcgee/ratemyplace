@@ -563,27 +563,34 @@ class Pages(unittest.TestCase):
         self.assertIsNone(bv.ranking_word(want))
         self.assertEqual(bv.ranking_word(want.replace("only 70", "only 71")), "most")
 
-    def test_retired_verdict_framing_is_on_no_new_file(self):
-        """Her rule of 2026-12-05 (item 2): the per owner or per building verdict she retired on December 3 is on no
-        new page (the nine one-pagers and the five views, as published) and in neither new prose file. The district
-        pages' own ordinance paragraph is left alone: she will word it separately."""
+    # Her rule of 2026-12-05 (item 2): the per owner or per building verdict she retired on December 3. Only this
+    # test holds the phrases (the build and the data no longer encode the old claim: her words of 2026-12-06).
+    RETIRED_RE = re.compile(r"no one reach|nobody|no owner reach|one owner does|reaches the threshold"
+                            r"|reach the threshold|counted per owner|counted per building|reaches_threshold", re.I)
+
+    def test_retired_verdict_framing_is_on_no_file(self):
+        """The verdict she retired is on no published page: the nine one-pagers, the five views, and (since her words
+        of 2026-12-06 replaced the two sentences) the nine district pages, the picker, the how-to file and how we
+        counted; nor in any of the four prose files, nor in the data the pages are built from."""
         public_files = ["%d/one-pager.html" % n for n in range(1, 10)] + [
             "trash-and-snow.html", "what-the-list-would-count.html", "ward-map.html", "complaint-types.html",
-            "heat-by-month.html"]
+            "heat-by-month.html"] + ["%d/index.html" % n for n in range(1, 10)] + [
+            "index.html", "how-to-use.html", "how-we-counted.html"]
         texts = []
         for rel in public_files:
             with open(os.path.join(PUBLIC, *rel.split("/")), encoding="utf-8") as f:
                 texts.append((rel, f.read()))
-        for name in ("prose-trash.md", "prose-views.md"):
+        for name in ("prose-trash.md", "prose-views.md", "prose-districts.md", "prose-sources.md",
+                     "README-districts.md", os.path.join("data", "districts.json")):
             with open(os.path.join(FOLDER, name), encoding="utf-8") as f:
                 texts.append((name, f.read()))
         texts += [(k, v) for k, v in self.pages.items()]
         for rel, t in texts:
             flat = " ".join(_html.unescape(t).split())
-            self.assertIsNone(bv.RETIRED_RE.search(flat), rel)
+            self.assertIsNone(self.RETIRED_RE.search(flat), rel)
         for phrase in ("Counted per owner, no one reaches the threshold.", "nobody citywide",
                        "Counted per building, one owner does"):
-            self.assertIsNotNone(bv.RETIRED_RE.search(phrase), phrase)
+            self.assertIsNotNone(self.RETIRED_RE.search(phrase), phrase)
 
     def test_one_pager_held_words_only_in_the_approved_heading(self):
         for n in range(1, 10):

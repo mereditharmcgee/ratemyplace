@@ -93,9 +93,6 @@ FINES_LINE = ("Citywide, most fine points come from trash and snow tickets: 247 
 ISD_ASK = ("Public data can't show exactly who the list would catch: ISD works from fuller records, and some kinds of "
            "points, like unregistered units, can't be checked publicly at all. Before a vote, ISD should run the rule "
            "against its own records and show who it would list, and for what.")
-# Her rule of 2026-12-05 (item 2): the verdict framing she retired on December 3 is on no new page or prose file.
-RETIRED_RE = re.compile(r"no one reach|nobody|no owner reach|one owner does|reaches the threshold|reach the threshold"
-                        r"|counted per owner|counted per building", re.I)
 
 
 def ranking_word(text):
@@ -325,9 +322,6 @@ def finish(page, prose, labels, expect_used):
     m = ranking_word(text)
     if m:
         raise Refused("a ranking word on a page: %r" % m)
-    m = RETIRED_RE.search(text)
-    if m:
-        raise Refused("the retired verdict framing on a page: %r" % m.group(0))
     bd.check_held_terms(page, held_fragments(prose))
     return page
 

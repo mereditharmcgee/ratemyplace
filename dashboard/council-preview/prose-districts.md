@@ -304,7 +304,7 @@ After housing age. The owner's brief (page structure, item 9, and its sections o
 with her answers of 2026-11-26, passed word for word by the coordinator: no slider, a shorter
 district sentence, her paragraph in place of the slider text, two phrases changed, one line
 added under the table, and her label first. The figures come from one pinned file (see
-README-districts.md); the owner's three intro facts are checked at build time. The section's
+README-districts.md). The section's
 heading, its intro, the table's cells, the line under it and her last paragraph hold words that
 are allowed there and nowhere else on the pages (`points_fragments` in build_districts.py).
 
@@ -327,10 +327,10 @@ Kind: approved
 > How Docket #1958 would work, using public data.
 
 ### points-intro-rest
-Source: the brief, the ordinance section's intro, sentences 2 to 7, with sentence 6 changed in the owner's words of 2026-11-26 ("only because of trash and snow tickets"). The build refuses data whose three intro facts differ from what these sentences state.
+Source: the brief, the ordinance section's intro, sentences 2 to 7, with sentence 6 changed in the owner's words of 2026-11-26. Sentences 5 and 6 replaced by the owner's words of 2026-12-06, word for word (her follow-up, docs/coordination/2026-12-05-council-scope-answers.md in the main checkout); every other sentence unchanged. The build no longer checks the data for a statement here.
 Kind: owner
 
-> The proposed ordinance gives owners points for certain problems, and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public data. The answer depends on something the ordinance leaves open: whether fines add up per owner or per building. Counted per owner, no one reaches the threshold. Counted per building, one owner does, only because of trash and snow tickets. Two of the six kinds of points can't be checked with public data at all.
+> The proposed ordinance gives owners points for certain problems, and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public data. The answer depends on something the ordinance leaves open: whether fines add up per owner or per building. Public data can't show exactly who the list would catch, because ISD works from fuller records. What it can show is what the points would be made of. Two of the six kinds of points can't be checked with public data at all.
 
 ### points-table-caption
 Source: Own, written for this page (2026-11-26): names the points table. The table's cells are the brief's "Points table", listed under Labels.

@@ -137,9 +137,6 @@ def made_up_points():
         "label": "made-up label",
         "date": "2001-02-05",
         "reading": "made-up reading NEVER-READ-1",
-        "intro_facts": {"per_owner_any_owner_reaches_threshold": False,
-                        "per_building_some_owner_reaches_threshold_all_tickets": True,
-                        "per_building_some_owner_reaches_threshold_without_trash_and_snow": False},
         "district_placement_rule": "NEVER-READ-2",
         "owners_with_at_least_one_point_by_district": {"District %d" % d: 10 + d for d in range(1, 10)},
         "citywide_owners_within_two_points": "fewer than 5",
@@ -437,7 +434,7 @@ class MadeUp(unittest.TestCase):
 
 TOP = ["provenance", "counts", "one_change", "headline", "buildings", "ordinance_points", "age_before_1920",
        "citations_2025"]
-POINTS_KEYS = ["input_file_sha256", "intro_facts", "owners_with_at_least_one_point",
+POINTS_KEYS = ["input_file_sha256", "owners_with_at_least_one_point",
                "citywide_owners_within_two_points", "point_sources"]
 DISTRICT_KEYS = {"district", "complaints", "rental_units", "rate", "lower_95", "upper_95", "class_95",
                  "lower_99_8", "upper_99_8", "class_99_8"}
@@ -452,8 +449,6 @@ def check_closed_list(tc, data):
     pts = data["ordinance_points"]
     tc.assertEqual(list(pts), POINTS_KEYS)
     tc.assertRegex(pts["input_file_sha256"], "^[0-9a-f]{64}$")
-    tc.assertEqual(list(pts["intro_facts"]), list(ex.INTRO_FACTS))
-    tc.assertTrue(all(isinstance(v, bool) for v in pts["intro_facts"].values()))
     tc.assertEqual(list(pts["owners_with_at_least_one_point"]), AREAS)
     tc.assertEqual(pts["citywide_owners_within_two_points"], {"shown": "fewer than 5"})
     tc.assertEqual(list(pts["point_sources"]), ["all_tickets", "without_trash_and_snow"])
@@ -616,21 +611,24 @@ class Committed(unittest.TestCase):
         with the c5a577b file (6895825a...) masked the same way at each of its lower limits below zero.
         So the zeros sit exactly where those limits were, and nothing else in the file changed. The
         pins below are those masked c5a577b hashes; unmasked they were 6895825a..., 84cb06b4...,
-        dffbaa09... and 962872d6..."""
+        dffbaa09... and 962872d6...
+        T16 round 3 (the owner's words of 2026-12-06): the one change since is the removal of the
+        ordinance section's three yes or no intro figures. The first three pins were e7928a4c...,
+        ddd73e8a... and fb0ee83d...; the new ones are the c041ef9 file with only that key taken out.
+        The last pin, without the ordinance section, is unchanged."""
         d = mask_floored(committed())
         self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
-                         "e7928a4c56afc342ffc290b147b54da5f914a8ac667f6864a3f1bc2292fad2e3")
+                         "ad58bb1ea9071d280927a08b785d4667230620c7f07a105682e7b9a621a9bb6a")
         d.pop("citations_2025")
         self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
-                         "ddd73e8ad1ed9a47e94bb516f1817f523f58bfa6f0de949ab1f5d72c807edae0")
+                         "d328fb372f4922d34d540d9fed60e8a790ce1e28a51c9d6c521dba66ab3363b4")
         d.pop("age_before_1920")
         self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
-                         "fb0ee83d4d52a19a77e5ef9ed2c2e88d745b0097093df94426d6b26c9ee9c1b3")
+                         "c649d29821715b730f9d7211410cf46d6f20cca42869a413c36c4a6899a7e536")
         pts = d.pop("ordinance_points")
         self.assertEqual(hashlib.sha256(ex.dump(d).encode("utf-8")).hexdigest(),
                          "efb9962569d33424b1521986a6808b0ce644193e454289287a528f57372ddc77")
         self.assertEqual(pts["input_file_sha256"], ex.PINNED_POINTS["for_page_v2.json"])
-        self.assertEqual(pts["intro_facts"], bd.INTRO_FACTS)
 
     def test_no_lower_limit_below_zero_in_the_data_file(self):
         """T13t: the export writes a lower limit below zero as 0 (the owner's words of 2026-11-28)."""
@@ -888,8 +886,9 @@ POINTS_INTRO = (
     "How Docket #1958 would work, using public data. The proposed ordinance gives owners points for certain problems, "
     "and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public "
     "data. The answer depends on something the ordinance leaves open: whether fines add up per owner or per building. "
-    "Counted per owner, no one reaches the threshold. Counted per building, one owner does, only because of trash and "
-    "snow tickets. Two of the six kinds of points can't be checked with public data at all.")
+    "Public data can't show exactly who the list would catch, because ISD works from fuller records. What it can "
+    "show is what the points would be made of. Two of the six kinds of points can't be checked with public data at "
+    "all.")
 POINTS_TABLE = [
     ("Property is on the city's Problem Properties list", "4 per property", "Yes"),
     ("Owner doesn't fix a violation an inspector cited, and the city takes enforcement action", "2 per violation",
@@ -1920,13 +1919,8 @@ class Pages(unittest.TestCase):
         self.assertNotIn("points-", self.on["how-to-use.html"])
         self.assertNotIn("points-", self.on["index.html"])
 
-    def test_points_build_refuses_other_intro_facts(self):
+    def test_points_build_refuses_a_small_owner_count(self):
         blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
-        for k in bd.INTRO_FACTS:
-            d = committed()
-            d["ordinance_points"]["intro_facts"][k] = not d["ordinance_points"]["intro_facts"][k]
-            with self.assertRaisesRegex(ValueError, "intro's facts"):
-                bd.render_district(d, blocks, 7)
         d = committed()
         d["ordinance_points"]["owners_with_at_least_one_point"]["district_7"] = 3
         with self.assertRaisesRegex(ValueError, "fewer than 5"):

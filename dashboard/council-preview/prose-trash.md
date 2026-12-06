@@ -77,10 +77,10 @@ Kind: draft
 > Boston as a whole: the 12 trash and snow codes in three groups, the fine for one ticket line, and the unpaid ticket lines from November 17, 2025 to November 17, 2026, with what they add up to.
 
 ### ts-dollars
-Source: coordinator draft for the owner to edit, 2026-12-04. Fill-in: the citywide unpaid total of the 12 codes. The owner's answer of 2026-12-05 (item 1: "Fine column: leave it. Drop the "dollars by district stay internal" rule. Fines are fixed per code and the counts are public."; docs/coordination/2026-12-05-council-scope-answers.md in the main checkout): the page is left as it is, with no district or ward dollar totals added.
+Source: coordinator draft for the owner to edit, 2026-12-04. Fill-in: the citywide unpaid total of the 12 codes. The owner's answer of 2026-12-05 (item 1: "Fine column: leave it. Drop the "dollars by district stay internal" rule. Fines are fixed per code and the counts are public."; docs/coordination/2026-12-05-council-scope-answers.md in the main checkout): the page is left as it is, with no district or ward dollar totals added. The block's second sentence, on where dollar amounts are shown, removed by the owner's words of 2026-12-06 (her follow-up, docs/coordination/2026-12-05-council-scope-answers.md in the main checkout).
 Kind: draft
 
-> Across Boston, the unpaid trash and snow ticket lines add up to {dollars}. Dollar amounts are shown for Boston as a whole only, not by district or ward.
+> Across Boston, the unpaid trash and snow ticket lines add up to {dollars}.
 
 ### ts-districts-caption
 Source: coordinator draft for the owner to edit, 2026-12-04. Names the side-by-side table (DECISIONS ALREADY MADE: "districts side by side, ordered 1 to 9").

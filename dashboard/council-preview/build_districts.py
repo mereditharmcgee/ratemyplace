@@ -704,10 +704,6 @@ POINT_SOURCE_ROWS = (("problem_properties_list", "Problem Properties list"),
                      ("unpaid_fines_over_1000", "Unpaid fines over $1,000"))
 POINT_POSITIONS = (("all_tickets", "all", "All tickets"),
                    ("without_trash_and_snow", "without", "Without trash and snow tickets"))
-# The facts the intro states (the owner's copy). The build refuses data that says otherwise.
-INTRO_FACTS = {"per_owner_any_owner_reaches_threshold": False,
-               "per_building_some_owner_reaches_threshold_all_tickets": True,
-               "per_building_some_owner_reaches_threshold_without_trash_and_snow": False}
 # The three words held back everywhere else on these pages; allowed only in the fragments that
 # points_fragments() lists (each must appear exactly once on a district page; the how-to file:
 # how_fragments()). Written in pieces
@@ -809,8 +805,6 @@ def closing_paragraph(prose):
 
 def points_section(data, n, prose, view):
     pts = data["ordinance_points"]
-    if pts.get("intro_facts") != INTRO_FACTS:
-        raise ValueError("the ordinance figures do not bear out the intro's facts")
     if pts.get("citywide_owners_within_two_points") != {"shown": FEWER_THAN_5}:
         raise ValueError("the within-two-points figure is not the small-count mark")
     name = "District %d" % n

@@ -573,9 +573,6 @@ def age_block(dims, totals):
 POINT_SOURCES = (("Problem Properties list", "problem_properties_list"),
                  ("Unpaid fines over $1,000", "unpaid_fines_over_1000"))
 POINT_POSITIONS = ("all_tickets", "without_trash_and_snow")
-INTRO_FACTS = ("per_owner_any_owner_reaches_threshold",
-               "per_building_some_owner_reaches_threshold_all_tickets",
-               "per_building_some_owner_reaches_threshold_without_trash_and_snow")
 
 
 def _owner_count(v):
@@ -590,8 +587,9 @@ def _owner_count(v):
 
 def points_block(doc, digest):
     """The ordinance points figures, from a closed list: owners with at least one point in each
-    district, the citywide within-two-points mark, two citywide point sources in both positions,
-    and the three facts the intro states. Nothing else in the file is read."""
+    district, the citywide within-two-points mark, and two citywide point sources in both
+    positions. Nothing else in the file is read (the owner's words of 2026-12-06 retired the
+    intro's yes or no figures)."""
     by = doc.get("owners_with_at_least_one_point_by_district")
     if not isinstance(by, dict) or set(by) != {"District %s" % d for d in DISTRICTS}:
         raise Refused("district owner counts differ from the nine districts")
@@ -601,9 +599,6 @@ def points_block(doc, digest):
     src = doc.get("citywide_point_sources")
     if not isinstance(src, dict) or not all(isinstance(src.get(k), dict) for k in POINT_POSITIONS):
         raise Refused("point sources missing")
-    facts = doc.get("intro_facts")
-    if not isinstance(facts, dict) or not all(isinstance(facts.get(k), bool) for k in INTRO_FACTS):
-        raise Refused("intro facts missing")
     sources = {}
     for pos in POINT_POSITIONS:
         sources[pos] = {}
@@ -613,7 +608,6 @@ def points_block(doc, digest):
             sources[pos][key] = _owner_count(src[pos][name])
     return {
         "input_file_sha256": digest,
-        "intro_facts": {k: facts[k] for k in INTRO_FACTS},
         "owners_with_at_least_one_point": {"district_%s" % d: _owner_count(by["District %s" % d]) for d in DISTRICTS},
         "citywide_owners_within_two_points": {"shown": FEWER_THAN_5},
         "point_sources": sources,
