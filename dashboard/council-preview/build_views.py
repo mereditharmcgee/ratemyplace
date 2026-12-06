@@ -293,12 +293,7 @@ VIEWS_CSS = (
 
 
 def view_head(title, script, css):
-    return bd.head(title, script, extra_css=VIEWS_CSS + css, base="")
-
-
-def districts_link():
-    """Back to the picker page (the district pages' own picker is left alone)."""
-    return '<nav class="pick no-print" aria-label="Council districts"><p><a href="index.html">Council districts</a></p></nav>\n'
+    return bd.head(title, script, extra_css=VIEWS_CSS + css + bd.NAV_CSS + bd.BACK_CSS, base="")
 
 
 def methods(prose, pv, sources=SOURCES):
@@ -350,11 +345,11 @@ SCRIPT_PICK = (
     "function pick(k,push){var s=d.querySelectorAll('[data-view]');for(var i=0;i<s.length;i++){"
     "s[i].hidden=s[i].getAttribute('data-view')!==k;}var b=d.querySelectorAll('[data-pick]');"
     "for(var j=0;j<b.length;j++){b[j].setAttribute('aria-pressed',b[j].getAttribute('data-pick')===k?'true':'false');}"
-    "if(push&&history.replaceState){history.replaceState(null,'','#'+k);}}"
+    "if(push&&history.replaceState){history.replaceState(null,'','#'+k);}if(push){d.body.setAttribute('data-d',k);}}"
     "var pr=d.getElementById('pick-row');if(pr){pr.hidden=false;var bs=d.querySelectorAll('[data-pick]');"
     "for(var i=0;i<bs.length;i++){bs[i].addEventListener('click',function(){pick(this.getAttribute('data-pick'),true);});}"
     "var h=(location.hash||'').slice(1),ok=false;for(var j=0;j<bs.length;j++){if(bs[j].getAttribute('data-pick')===h){ok=true;}}"
-    "pick(ok?h:bs[0].getAttribute('data-pick'),false);}"
+    "pick(ok?h:bs[0].getAttribute('data-pick'),false);if(ok){d.body.setAttribute('data-d',h);}}"
 )
 SCRIPT_PRINT = ("var p=d.getElementById('print-button');if(p){d.getElementById('actions').hidden=false;"
                 "p.addEventListener('click',function(){window.print();});}")
@@ -398,7 +393,13 @@ MAP_CSS = (
     ".key{font-size:8pt;margin:2px 0}.key ul{display:flex;flex-wrap:wrap;gap:2px 12px}.key h3{display:none}"
     ".key .key-m{margin:0 0 2px}"
     ".wards-tables{break-before:page}}"
+    # T17 (her item 3): reached from a district page (#district-N), that district's line drawn bold and its label
+    # in teal, on screen only, so a printout is the same whichever way the page was opened
+    + "@media screen{%s}" % "".join(
+        "body:has(#district-%d:target) .wmap .dist-%d{stroke-width:7}"
+        "body:has(#district-%d:target) .wmap .dl-%d{fill:var(--teal)}" % (n, n, n, n) for n in DISTRICTS)
 )
+WM_OUTLINE = "District {n} is outlined on the map."
 
 
 def ward_measures(data, trash):
@@ -445,7 +446,7 @@ def map_svg(geo, data, meas, bins, ramps):
         if flags:
             p.append('<path class="few-o %s" data-ward="%d" d="%s"/>' % (flags, n, geo["wards"][str(n)]))
     for d in DISTRICTS:
-        p.append('<path class="dist" d="%s"/>' % geo["districts"][str(d)])
+        p.append('<path class="dist dist-%d" d="%s"/>' % (d, geo["districts"][str(d)]))
     p.append('<path class="hl" id="hl" d="" hidden/><path class="hl2" id="hl2" d="" hidden/>')
     for x in wards:
         n = x["ward"]
@@ -454,7 +455,7 @@ def map_svg(geo, data, meas, bins, ramps):
         p.append('<text class="wl" x="%s" y="%s"%s aria-hidden="true">%d</text>' % (cx, cy, attrs, n))
     for d in DISTRICTS:
         cx, cy = geo["district_points"][str(d)]
-        p.append('<text class="dl" x="%s" y="%s" aria-hidden="true">D%d</text>' % (cx, cy, d))
+        p.append('<text class="dl dl-%d" x="%s" y="%s" aria-hidden="true">D%d</text>' % (d, cx, cy, d))
     p.append("</svg>")
     return "".join(p), "".join(css)
 
@@ -561,8 +562,9 @@ def render_ward_map(data, geo, dj, trash, blocks, labels, fixture=False):
     p = [view_head("Ward map | RateMyPlace", script, MAP_CSS + map_css)]
     a = p.append
     a(bd.site_header(link))
+    a(bd.site_nav("ward-map.html"))
     a('<main id="main" class="wrap">\n')
-    a(districts_link())
+    a(bd.back_links("", WM_OUTLINE, targets=True))
     a('<p class="eyebrow">Council districts</p>\n<h1>Ward map</h1>\n')
     if fixture:
         a('<p class="count-box"><strong>%s</strong></p>\n' % prose("wm-fixture"))
@@ -694,8 +696,8 @@ def render_types(data, dj, blocks, labels):
     p = [view_head("Complaint types by district | RateMyPlace", script, TYPES_CSS)]
     a = p.append
     a(bd.site_header(link))
+    a(bd.site_nav("complaint-types.html"))
     a('<main id="main" class="wrap">\n')
-    a(districts_link())
     a('<p class="eyebrow">Council districts</p>\n<h1>Complaint types by district</h1>\n')
     a('<p class="intro">%s</p>\n' % prose("ct-intro"))
     a('<p class="label-line">%s %s</p>\n' % (prose("label-main-start"), prose("label-rest")))
@@ -710,6 +712,7 @@ def render_types(data, dj, blocks, labels):
         br = [bos[k] * 1000.0 / units["boston"] for k, _, _ in TYPES]
         a('<section class="ct-view" id="district-%d" data-view="district-%d" aria-labelledby="ct-h-%d">' % (n, n, n))
         a('<h2 id="ct-h-%d">%s</h2>\n' % (n, name))
+        a(bd.back_link(n))  # T17: shown when this district is set
         a('<figure class="ct-chart"><div class="chart-scroll" role="region" aria-labelledby="ct%d-t" tabindex="0">%s</div>'
           '<figcaption>%s</figcaption></figure>\n'
           % (n, type_chart(dr, br, name, "ct%d" % n, [da[k] for k, _, _ in TYPES], [bos[k] for k, _, _ in TYPES]),
@@ -859,8 +862,8 @@ def render_heat(data, dj, blocks, labels):
     p = [view_head("Heat complaints by month | RateMyPlace", script, HEAT_CSS)]
     a = p.append
     a(bd.site_header(link))
+    a(bd.site_nav("heat-by-month.html"))
     a('<main id="main" class="wrap">\n')
-    a(districts_link())
     a('<p class="eyebrow">Council districts</p>\n<h1>Heat complaints by month</h1>\n')
     a('<p class="intro">%s</p>\n' % prose("hm-intro", first=first, last=last, snapshot=long_date(pv["snapshot_date"])))
     a('<p class="label-line">%s %s</p>\n' % (prose("label-main-start"), prose("label-rest")))
@@ -878,6 +881,8 @@ def render_heat(data, dj, blocks, labels):
         series.append(("b", rates["boston"], areas["boston"]))
         a('<section class="hm-view" id="%s" data-view="%s" aria-labelledby="hm-h-%s">' % (vid, vid, key))
         a('<h2 id="hm-h-%s">%s</h2>\n' % (key, name))
+        if key != "boston":
+            a(bd.back_link(int(key)))  # T17: shown when this district is set
         for k2 in ([key] if key == "boston" else [key, "boston"]):
             tot = sum(areas[k2])
             cold = sum(c for m, c in zip(months, areas[k2]) if m[5:] in COLD)

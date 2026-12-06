@@ -99,6 +99,22 @@ describe('header navigation', () => {
     expect(link?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('links the council district pages from the desktop row and the mobile menu', async () => {
+    // T17 (her brief of 2026-12-06, item 4): "Council districts" points at /districts/, the address Pages serves
+    // without a redirect. The desktop row shows it from lg up, the mobile menu always.
+    const doc = await render();
+    const desktop = doc.querySelector('header .hidden.md\\:flex a[href="/districts/"]');
+    expect(desktop?.textContent?.trim()).toBe('Council districts');
+    expect(desktop?.getAttribute('class')?.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'lg:inline']));
+    const mobile = doc.querySelector('#mobile-menu a[href="/districts/"]');
+    expect(mobile?.textContent?.trim()).toBe('Council districts');
+    // right after Map in both
+    for (const scope of ['header .hidden.md\\:flex', '#mobile-menu']) {
+      const hrefs = Array.from(doc.querySelectorAll(`${scope} a`)).map((a) => a.getAttribute('href'));
+      expect(hrefs[hrefs.indexOf('/map') + 1]).toBe('/districts/');
+    }
+  });
+
   it('keeps the plain name when nothing is unread', async () => {
     const doc = await render({ user: { id: 'u1', isAdmin: false }, unread: 0 });
     const link = doc.querySelector('header .hidden.md\\:flex a[href="/profile"][aria-label]');

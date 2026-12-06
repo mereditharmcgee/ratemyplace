@@ -333,9 +333,10 @@ def render_trash(data, wards, blocks, labels):
     share = "{:.1f}".format(100.0 * placed / total)
     base = scenario(data, "per_owner")
 
-    p = [bd.head("Trash and snow tickets | RateMyPlace", None, extra_css=TS_CSS)]
+    p = [bd.head("Trash and snow tickets | RateMyPlace", None, extra_css=TS_CSS + bd.NAV_CSS + bd.BACK_CSS)]
     a = p.append
     a(bd.site_header(link, anchors))
+    a(bd.site_nav("trash-and-snow.html"))
     a('<main id="main" class="wrap">\n')
     a(picker())
     a('<p class="eyebrow">Council districts</p>\n<h1>Trash and snow tickets</h1>\n')
@@ -354,6 +355,7 @@ def render_trash(data, wards, blocks, labels):
     for n in bd.DISTRICTS:
         name = "District %d" % n
         a('<section class="dview" id="district-%d" aria-labelledby="dh-%d">\n<h2 id="dh-%d">%s</h2>\n' % (n, n, n, name))
+        a(bd.back_link(n))  # T17: shown when this district is set
         a(bd.table_box("ts-d%d" % n, prose("ts-district-caption", district=name), *district_codes_table(data, n)))
         a('<h3 id="dw-%d">Wards in %s</h3>\n' % (n, name))
         a(bd.table_box("ts-w%d" % n, prose("ts-wards-caption", district=name), *ward_table(data, n)))
@@ -449,10 +451,13 @@ def render_list(data, wards, blocks, labels):
     link = "%s/districts/what-the-list-would-count" % bd.SITE
     po_all, pb_all = scenario(data, "per_owner"), scenario(data, "per_building")
     script = script_text(data)
-    p = [bd.head("What the list would count | RateMyPlace", script, extra_css=WL_CSS)]
+    p = [bd.head("What the list would count | RateMyPlace", script, extra_css=WL_CSS + bd.NAV_CSS + bd.BACK_CSS)]
     a = p.append
     a(bd.site_header(link))
+    a(bd.site_nav("what-the-list-would-count.html"))
     a('<main id="main" class="wrap">\n')
+    # T17: Boston as a whole, so a district from the address only brings the link back to its page
+    a(bd.back_links("", targets=True))
     a('<p class="eyebrow">Council districts</p>\n<h1>What the list would count</h1>\n')
     a('<p class="points-label">%s</p>\n' % prose("points-label"))
     a('<p class="lead">%s</p>\n' % prose("wl-intro"))

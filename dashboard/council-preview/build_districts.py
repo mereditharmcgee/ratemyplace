@@ -1163,10 +1163,11 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     main, wide = data["counts"][0], data["counts"][1]
     script = script_text(wider)
 
-    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS + AGE_CMP_CSS + CIT_CSS,
+    p = [head("%s: housing complaints | RateMyPlace" % name, script, extra_css=PAGE1_PRINT_SPACING + POINTS_CSS + AGE_CMP_CSS + CIT_CSS + NAV_CSS,
               base="../")]
     a = p.append
     a(site_header(link, ward_anchors(data, n)))
+    a(site_nav(None, "../", n))
     a('<main id="main" class="wrap">\n')
     # 1. pickers
     a(district_picker(n, "../"))
@@ -1247,7 +1248,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     a('<p class="print-only">%s</p>\n' % P1_FOOT)
     a("</section>\n</div>\n")
     # 8. the council-scope views (T16): screen only, one line, just before the Print button
-    a(view_links(n))
+    a(ONE_PAGER_LINK)
     # 9. print
     a('<p class="actions" id="actions" hidden><button type="button" class="btn" id="print-button">Print</button></p>\n')
     a("</main>\n")
@@ -1255,7 +1256,7 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
     a("<script>%s</script>\n</body>\n</html>\n" % script)
 
     expected = (set(blocks) - {"headline-" + k for k in SENTENCES if k != sentence} - set(HWC_BLOCKS)
-                - {HWC_LINK_BLOCK})
+                - {HWC_LINK_BLOCK} - set(FRONT_BLOCKS))
     if any(blocks[k]["kind"] == "draft" for k in prose.used):
         raise ValueError("a draft block on a district page")
     if not age_note:
@@ -1279,15 +1280,15 @@ def render_district(data, blocks, n, wider=WIDER_COUNT_ENABLED, labels=None, age
 
 def render_index(data, blocks, labels=None):
     prose = Prose(blocks)
-    p = [head("Council districts | RateMyPlace", None)]
+    p = [head("Council districts | RateMyPlace", None, extra_css=NAV_CSS + FRONT_CSS)]
     a = p.append
     a(site_header("%s/districts" % SITE))
+    a(site_nav("index.html"))
     a('<main id="main" class="wrap">\n<p class="eyebrow">Housing complaints</p>\n<h1>Council districts</h1>\n')
     a(district_picker(None, ""))
-    a(hwc_nav(prose))
-    a(views_nav())
+    a(front_door(prose))
     a("</main>\n</body>\n</html>\n")
-    if prose.used != {HWC_LINK_BLOCK}:
+    if prose.used != set(FRONT_BLOCKS):
         raise ValueError("the picker page holds other text")
     return checked("".join(p), prose, labels)
 
@@ -1296,14 +1297,13 @@ def render_how_to(blocks, labels=None):
     """The owner's "How to use this page" text on its own, to attach: one printed page."""
     prose = Prose(blocks)
     link = "%s/districts" % SITE
-    p = [head("How to use this page | RateMyPlace", None)]
+    p = [head("How to use this page | RateMyPlace", None, extra_css=NAV_CSS)]
     a = p.append
     a(site_header(link))
+    a(site_nav())
     a('<main id="main" class="wrap how-file">\n<h1>How to use this page</h1>\n%s\n' % how_list(prose))
-    a(hwc_nav(prose))
-    a(views_nav())
     a('<p>Page link: <span class="page-link">%s</span></p>\n</main>\n</body>\n</html>\n' % e(link))
-    if prose.used != set(HOW_STEPS) | {HWC_LINK_BLOCK}:
+    if prose.used != set(HOW_STEPS):
         raise ValueError("the how-to file holds other text")
     page = "".join(p)
     check_held_terms(page, how_fragments({k: b["text"] for k, b in blocks.items()}))
@@ -1345,39 +1345,117 @@ def hwc_row_block(label):
 HWC_TEXT_BLOCKS = ("hwc-intro", "hwc-same-row", "hwc-every", "hwc-almost", "hwc-mixed", "hwc-ties", "hwc-hidden",
                    "hwc-checked", "hwc-list-intro", "hwc-not-run")
 HWC_BLOCKS = HWC_TEXT_BLOCKS + tuple(hwc_row_block(x) for _, labels in HWC_GROUPS for x in labels)
-# The link to the page from the picker page and the how-to file (her answer of 2026-12-04, T15 round 2):
-# screen only, since on paper it would be a name with nowhere to go.
+# The views' link to the page, its text (her answer of 2026-12-04, T15 round 2). Since T17 the picker page and
+# the how-to file reach the page through the navigation bar instead.
 HWC_LINK_BLOCK = "hwc-link"
-HWC_NAV = '<p class="no-print"><a href="%s">%%s</a></p>\n' % HWC_FILE
 
 
-def hwc_nav(prose):
-    return HWC_NAV % prose(HWC_LINK_BLOCK)
+# ---------------------------------------------------------------- navigation (T17, her brief of 2026-12-06)
+
+# The one navigation bar for all 16 pages under /districts: her seven items, in her order and her words. Each
+# builder (this file, build_trash.py, build_views.py) calls site_nav(); nothing else draws the bar. carry: from
+# a district page the link takes #district-N with it, so the page opens at that district where it can, and
+# shows a link back to it (the picker is the way to every district, so it carries none).
+NAV_ITEMS = (("index.html", "Council districts", False),
+             ("trash-and-snow.html", "Trash and snow", True),
+             ("what-the-list-would-count.html", "What the list would count", True),
+             ("ward-map.html", "Ward map", True),
+             ("complaint-types.html", "Complaint types", True),
+             ("heat-by-month.html", "Heat by month", True),
+             (HWC_FILE, "How we counted", True))
+NAV_MENU = "Menu"
+NAV_LABEL = "Council district pages"
+# Screen only (the class no-print, and its own print rule). Wide screens show the row; narrow ones a <details>
+# menu, which opens and closes with scripts off. Only one of the two is ever displayed, so a screen reader or
+# the Tab key meets the links once.
+NAV_CSS = (
+    "nav.sitenav{border-bottom:1px solid var(--line);background:var(--paper)}"
+    "nav.sitenav ul{list-style:none;margin:0;padding:0}"
+    # the row is pulled out by its items' padding, so the first item's words line up with the page's edge and the
+    # seven fit on one row at the page's width (880px)
+    "nav.sitenav .nav-wide{display:flex;flex-wrap:wrap;margin:0 -5px;padding:6px 0}"
+    "nav.sitenav a{display:inline-block;padding:6px 5px;border-radius:var(--radius-input);color:var(--ink-2);"
+    "text-decoration:none;font-size:14px;font-weight:500;line-height:1.3}"
+    "nav.sitenav a:hover{background:var(--surface);color:var(--teal-deep);text-decoration:underline}"
+    "nav.sitenav a[aria-current=\"page\"]{background:var(--teal);color:#fff;font-weight:600}"
+    "nav.sitenav a[aria-current=\"page\"]:hover{background:var(--teal-deep);color:#fff}"
+    "nav.sitenav .nav-narrow{display:none}"
+    "nav.sitenav summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--ink)}"
+    "@media (max-width:760px){nav.sitenav .nav-wide{display:none}nav.sitenav .nav-narrow{display:block}"
+    "nav.sitenav .nav-wide{margin:0}nav.sitenav .nav-narrow ul{padding:0 0 8px}"
+    "nav.sitenav .nav-narrow a{display:block;padding:10px 12px;font-size:16px}}"
+    "@media print{nav.sitenav{display:none!important}}"
+)
 
 
-# Links to the council-scope pages built by build_trash.py and build_views.py (T16, coordinator's wiring of
-# 2026-12-04). Screen only, so every printout is unchanged; no new styles. Their texts are labels in
-# prose-districts.md. The district line's links are separated by a middle dot, which the label check reads
-# as punctuation.
-VIEW_FILES = (("trash-and-snow.html", "Trash and snow tickets"),
-              ("what-the-list-would-count.html", "What the list would count"),
-              ("ward-map.html", "Ward map"),
-              ("complaint-types.html", "Complaint types by district"),
-              ("heat-by-month.html", "Heat complaints by month"))
+def site_nav(current=None, prefix="", district=None):
+    """The navigation bar. current: the file of the page it is on, marked with aria-current="page" (None on a
+    district page, whose own District menu marks it); prefix: "../" from a district page; district: its number."""
+    items = []
+    for f, text, carry in NAV_ITEMS:
+        href = prefix + f + ("#district-%d" % district if district and carry else "")
+        cur = ' aria-current="page"' if f == current else ""
+        items.append('<li><a href="%s"%s>%s</a></li>' % (href, cur, e(text)))
+    lis = "".join(items)
+    return ('<nav class="sitenav no-print" aria-label="%s"><div class="wrap"><ul class="nav-wide">%s</ul>'
+            '<details class="nav-narrow"><summary>%s</summary><ul>%s</ul></details></div></nav>\n'
+            % (e(NAV_LABEL), lis, e(NAV_MENU), lis))
 
 
-def view_links(n):
-    """The district page's line: its one-pager, and the two views opened at this district."""
-    return ('<p class="no-print"><a href="one-pager.pdf">Download one-pager</a> &middot; '
-            '<a href="../complaint-types.html#district-%d">Complaint types in District %d</a> &middot; '
-            '<a href="../heat-by-month.html#district-%d">Heat complaints by month in District %d</a></p>\n'
-            % (n, n, n, n))
+# Her item 3: on every view, once a district is set, a link back to its page. Set means the address ends in
+# #district-N (a link from a district page), or, on the two views with district buttons, a button was pressed
+# (their script marks <body data-d>). With scripts off the address alone sets it; with no district set
+# nothing shows, and the bar's first item leads to every district. A view with a section per district puts
+# each district's link in its own section, under its heading, where the address lands; the others put all
+# nine at the top of the page.
+BACK_TEXT = "Back to District {n}"
+BACK_CSS = (".back-d{display:none;margin:12px 0}"
+            + "".join("body:not([data-d]):has(#district-%d:target) .bk-%d,body[data-d=\"district-%d\"] .bk-%d"
+                      "{display:block}" % (n, n, n, n) for n in DISTRICTS))
 
 
-def views_nav():
-    """The picker page's and the how-to file's list of the five views, after the "How we counted" line."""
-    return ('<ul class="no-print">%s</ul>\n'
-            % "".join('<li><a href="%s">%s</a></li>' % (f, e(t)) for f, t in VIEW_FILES))
+def back_link(n, prefix="", note=None, target=False):
+    """District n's link back, shown only when n is set. target: the page has no element of its own with the id
+    district-n, so an empty one is added for the address to point at; hidden, so it has no box and the page opens
+    at its top. note: a label shown before the link (the ward map's)."""
+    return '<p class="back-d bk-%d no-print">%s%s<a href="%s%d/index.html">%s</a></p>\n' % (
+        n, '<span id="district-%d" hidden></span>' % n if target else "", e(note.format(n=n)) + " " if note else "",
+        prefix, n, e(BACK_TEXT.format(n=n)))
+
+
+def back_links(prefix="", note=None, targets=False):
+    """All nine links back, for the top of a page without a section per district."""
+    return "".join(back_link(n, prefix, note, targets) for n in DISTRICTS)
+
+
+# The district page's own link to its one-pager, one click away (T16's line, without the two view links the
+# bar now carries).
+ONE_PAGER_LINK = '<p class="no-print"><a href="one-pager.pdf">Download one-pager</a></p>\n'
+
+# Her item 2: the picker page as the front door. Under the nine district buttons, every view with one sentence
+# (Kind: draft, hers to edit), then the nine one-pagers. Screen only, so the picker's printout is unchanged.
+FRONT_VIEWS = (("trash-and-snow.html", "front-trash"), ("what-the-list-would-count.html", "front-list"),
+               ("ward-map.html", "front-ward-map"), ("complaint-types.html", "front-types"),
+               ("heat-by-month.html", "front-heat"), (HWC_FILE, "front-hwc"))
+FRONT_BLOCKS = tuple(k for _, k in FRONT_VIEWS) + ("front-one-pagers",)
+FRONT_VIEWS_HEADING = "More views"
+FRONT_ONE_PAGERS_HEADING = "One-page summaries"
+FRONT_CSS = ("ul.front-list{list-style:none;margin:0 0 12px;padding:0;max-width:70ch}"
+             "ul.front-list li{padding:8px 0;border-bottom:1px solid var(--line)}"
+             "ul.front-list a{display:block;font-weight:600}")
+
+
+def front_door(prose):
+    names = {f: t for f, t, _ in NAV_ITEMS}
+    out = ['<section class="front no-print" aria-labelledby="front-views"><h2 id="front-views">%s</h2>\n'
+           % e(FRONT_VIEWS_HEADING)]
+    out.append('<ul class="front-list">%s</ul>\n' % "".join(
+        '<li><a href="%s">%s</a>%s</li>' % (f, e(names[f]), prose(k)) for f, k in FRONT_VIEWS))
+    out.append('<h2 id="front-one-pagers">%s</h2>\n<p>%s</p>\n' % (e(FRONT_ONE_PAGERS_HEADING),
+                                                                  prose("front-one-pagers")))
+    out.append('<ul class="pick">%s</ul>\n</section>\n' % "".join(
+        '<li><a href="%d/one-pager.pdf">District %d</a></li>' % (n, n) for n in DISTRICTS))
+    return "".join(out)
 
 # The page's own styles (kept out of CSS, which the picker and the how-to file share).
 HWC_CSS = ("ul.hwc-terms{margin:0 0 12px;padding-left:22px;max-width:70ch}ul.hwc-terms li{margin-bottom:6px}"
@@ -1428,10 +1506,12 @@ def render_how_counted(data, blocks, labels=None):
     prose = Prose(blocks)
     rows = {r["label"]: r for r in data["one_change"]["rows"]}
     link = "%s/districts/how-we-counted" % SITE
-    p = [head("How we counted | RateMyPlace", None, extra_css=HWC_CSS)]
+    p = [head("How we counted | RateMyPlace", None, extra_css=HWC_CSS + NAV_CSS + BACK_CSS)]
     a = p.append
     a(site_header(link))
+    a(site_nav(HWC_FILE))
     a('<main id="main" class="wrap">\n')
+    a(back_links("", targets=True))
     a(district_picker(None, ""))
     a('<p class="eyebrow">Council districts</p>\n<h1>How we counted</h1>\n')
     why = prose("why-counted")

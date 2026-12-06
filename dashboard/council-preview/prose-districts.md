@@ -747,10 +747,54 @@ Kind: draft
 > One more way was planned but not run: dividing by the rental units registered with the city. The city has not published those counts by district, so this way could not be counted.
 
 ### hwc-link
-Source: T15 draft. Round 2 (2026-12-04): her answer "Yes, link the new page from the picker and the how-to page". The link's text, on the picker page under the district buttons and in the how-to file under the four steps; screen only.
+Source: T15 draft. Round 2 (2026-12-04): her answer "Yes, link the new page from the picker and the how-to page". The link's text, on the picker page under the district buttons and in the how-to file under the four steps; screen only. Since T17 (her brief of 2026-12-06) those two pages reach it through the navigation bar; the three views still show this line under their label line.
 Kind: draft
 
 > How we counted
+
+## Picker page: more views (T17, drafts)
+
+### front-trash
+Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
+Kind: draft
+
+> Shows unpaid city trash and snow tickets in each district and ward, and how much they change the number of owners with over $1,000 in unpaid fines, for staff weighing how the ordinance should treat these tickets.
+
+### front-list
+Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
+Kind: draft
+
+> Lets you pick which trash and snow tickets count and whether fines add up per owner or per building, then shows how many owners across Boston would get points for unpaid fines, for staff comparing ways the ordinance could be worded.
+
+### front-ward-map
+Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
+Kind: draft
+
+> Shows complaint and inspector citation rates and trash and snow tickets for each of Boston's 22 wards, with the district lines drawn over them, for staff who want to see which parts of a district the numbers come from.
+
+### front-types
+Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
+Kind: draft
+
+> Shows the kinds of living-conditions complaints made in 2025, such as heat, pests and mold, in each district and in Boston, for staff who want to know what people are calling the city about.
+
+### front-heat
+Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
+Kind: draft
+
+> Shows heat complaints month by month in each district and in Boston, for staff planning ahead of the heating season.
+
+### front-hwc
+Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
+Kind: draft
+
+> Explains the middle sentence of each district page's headline and lists every way we counted behind it, for staff who are asked how firm a district's result is.
+
+### front-one-pagers
+Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: the one-pager downloads). Screen only, on the picker page above the row of nine one-pager links.
+Kind: draft
+
+> Each district on one printed page, as a PDF to attach to an email or hand out at a meeting.
 
 ## Labels
 
@@ -937,10 +981,12 @@ How we counted (T15, drafts for the owner to rewrite; the item names are the one
 - `Which year` — T15 draft (group heading; the why-counted paragraph's "which year you look at")
 - `How addresses and records are matched` — T15 draft (group heading)
 - `Download one-pager` — coordinator draft for the owner to edit, 2026-12-04; district pages, screen-only links line (T16)
-- `Complaint types in District {n}` — coordinator draft for the owner to edit, 2026-12-04; district pages, screen-only links line (T16)
-- `Heat complaints by month in District {n}` — coordinator draft for the owner to edit, 2026-12-04; district pages, screen-only links line (T16)
-- `Trash and snow tickets` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
-- `What the list would count` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
-- `Ward map` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
-- `Complaint types by district` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
-- `Heat complaints by month` — coordinator draft for the owner to edit, 2026-12-04; picker page and how-to file, screen-only list of views (T16)
+- `What the list would count` — T17, her brief of 2026-12-06 (navigation bar item, her words)
+- `Ward map` — T17, her brief of 2026-12-06 (navigation bar item, her words)
+- `Trash and snow` — T17, her brief of 2026-12-06 (navigation bar item, her words)
+- `Complaint types` — T17, her brief of 2026-12-06 (navigation bar item, her words)
+- `Heat by month` — T17, her brief of 2026-12-06 (navigation bar item, her words)
+- `Menu` — T17 draft (the navigation bar's menu on phones)
+- `Back to District {n}` — T17 draft (views and How we counted: the link back to a district page, her item 3)
+- `More views` — T17 draft (picker page heading, her item 2)
+- `One-page summaries` — T17 draft (picker page heading, her item 2)
