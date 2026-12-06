@@ -56,6 +56,9 @@ ALLOW = {
         # block how-2: the how-to step naming the section (approved by the owner 2026-11-27, T13s)
         "> The headline gives the main result. Scroll down for complaints, rental buildings, housing age, "
         "inspector citations, and {D} #{Y}.",
+        # block front-trash: the picker page's trash and snow sentence (the owner's words of 2026-12-06, T17)
+        "> Shows unpaid trash and snow tickets in each district and ward, and how much of the fine-point count "
+        "under #{Y} they make up.",
     ],
     os.path.join("tests", "test_districts.py"): [
         # the tests' exact copies of the approved blocks

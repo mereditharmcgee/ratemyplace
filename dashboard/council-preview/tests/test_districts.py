@@ -787,6 +787,21 @@ T17_FRONT_CSS = ('ul.front-list{list-style:none;margin:0 0 12px;padding:0;max-wi
 T17_BACK_CSS = (".back-d{display:none;margin:12px 0}"
                 + "".join('body:not([data-d]):has(#district-%d:target) .bk-%d,body[data-d="district-%d"] .bk-%d'
                           "{display:block}" % (n, n, n, n) for n in range(1, 10)))
+# The ward map's outline (her item 3): district N's existing line drawn 7px and its existing label in teal, on screen
+# only, when the address ends #district-N. The classes dist-N and dl-N sit on lines and labels the map already had.
+T17_MAP_OUTLINE_CSS = "@media screen{%s}" % "".join(
+    "body:has(#district-%d:target) .wmap .dist-%d{stroke-width:7}"
+    "body:has(#district-%d:target) .wmap .dl-%d{fill:var(--teal)}" % (n, n, n, n) for n in range(1, 10))
+T17_WM_OUTLINE = "District {n} is outlined on the map. "
+# Her three picker sentences of 2026-12-06, word for word (the ordinance's number written in pieces, held_words.py).
+T17_HER_FRONT = {
+    "front-trash": "Shows unpaid trash and snow tickets in each district and ward, and how much of the fine-point "
+                   "count under #" + "19" + "58 they make up.",
+    "front-list": "Choose which trash and snow tickets count, and whether fines add up per owner or per building, and "
+                  "see how many owners across Boston would get fine points.",
+    "front-heat": "Shows heat complaints month by month in each district and in Boston, so you can see when no-heat "
+                  "problems peak.",
+}
 T17_ONE_PAGER_LINK = '<p class="no-print"><a href="one-pager.pdf">Download one-pager</a></p>\n'
 T17_FRONT = (("trash-and-snow.html", "Trash and snow", "front-trash"),
              ("what-the-list-would-count.html", "What the list would count", "front-list"),
@@ -806,10 +821,15 @@ def t17_nav(current=None, prefix="", district=None):
             '</div></nav>\n' % (lis, lis))
 
 
-def t17_back_links():
-    """How we counted's nine links back, each with its empty target, byte for byte."""
-    return "".join('<p class="back-d bk-%d no-print"><span id="district-%d" hidden></span>'
-                   '<a href="%d/index.html">Back to District %d</a></p>\n' % (n, n, n, n) for n in range(1, 10))
+def t17_back_link(n, note="", target=False):
+    """One link back to district n, byte for byte. target: with its empty target; note: the ward map's line."""
+    return '<p class="back-d bk-%d no-print">%s%s<a href="%d/index.html">Back to District %d</a></p>\n' % (
+        n, '<span id="district-%d" hidden></span>' % n if target else "", note.format(n=n), n, n)
+
+
+def t17_back_links(note=""):
+    """The nine links back at the top of a page (How we counted, the list page, the ward map), each with its target."""
+    return "".join(t17_back_link(n, note, True) for n in range(1, 10))
 
 
 def t17_front():
@@ -919,6 +939,11 @@ def strip_fragments(page):
 def how_fragments():
     blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
     return bd.how_fragments({k: b["text"] for k, b in blocks.items()})
+
+
+def front_fragments():
+    blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+    return bd.front_fragments({k: b["text"] for k, b in blocks.items()})
 
 
 def strip_how(page):
@@ -2203,7 +2228,8 @@ class Pages(unittest.TestCase):
             self.assertEqual(len(heading), 1)
             bd.check_held_terms(page, heading)
             return
-        bd.check_held_terms(page, fragments() if district else how_fragments() if name == "how-to-use.html" else [])
+        bd.check_held_terms(page, fragments() if district else how_fragments() if name == "how-to-use.html"
+                            else front_fragments() if name == "index.html" else [])  # T17: her picker sentence
 
     def test_held_words_in_the_built_files_on_disk(self):
         """The pages under dist/districts as they are on disk, so a hand edit after the build fails."""
@@ -3118,7 +3144,10 @@ class HowWeCounted(unittest.TestCase):
             self.assertNotIn("—", b["text"], k)
             self.assertNotIn("–", b["text"], k)
         self.assertEqual(sorted(k for k, b in self.blocks.items() if b["kind"] == "draft"),
-                         sorted(bd.HWC_BLOCKS + (bd.HWC_LINK_BLOCK,) + bd.FRONT_BLOCKS))  # T17: the picker page's sentences, hers to edit
+                         sorted(bd.HWC_BLOCKS + (bd.HWC_LINK_BLOCK,)
+                                + tuple(k for k in bd.FRONT_BLOCKS if k not in T17_HER_FRONT)))  # T17: four drafts
+        for k, text in T17_HER_FRONT.items():  # and her three, word for word (2026-12-06)
+            self.assertEqual((self.blocks[k]["kind"], self.blocks[k]["text"]), ("owner", text), k)
         self.assertEqual(self.blocks[bd.HWC_LINK_BLOCK]["text"], "How we counted")
         drafts = [b["text"] for b in self.blocks.values() if b["kind"] == "draft"]
         for pages in (self.on, self.off):

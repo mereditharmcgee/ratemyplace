@@ -752,19 +752,19 @@ Kind: draft
 
 > How we counted
 
-## Picker page: more views (T17, drafts)
+## Picker page: more views (T17: three in the owner's words, four drafts)
 
 ### front-trash
-Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
-Kind: draft
+Source: the owner's words of 2026-12-06, word for word (her answer after the two-failure stop, at the end of docs/coordination/2026-12-06-navigation-brief.md in the main checkout), in place of the T17 draft. Screen only, on the picker page under the nine district buttons.
+Kind: owner
 
-> Shows unpaid city trash and snow tickets in each district and ward, and how much they change the number of owners in Boston as a whole with over $1,000 in unpaid fines, for staff weighing how the ordinance should treat these tickets.
+> Shows unpaid trash and snow tickets in each district and ward, and how much of the fine-point count under #1958 they make up.
 
 ### front-list
-Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
-Kind: draft
+Source: the owner's words of 2026-12-06, word for word (her answer after the two-failure stop, at the end of docs/coordination/2026-12-06-navigation-brief.md in the main checkout), in place of the T17 draft. Screen only, on the picker page under the nine district buttons.
+Kind: owner
 
-> Lets you pick which trash and snow codes count and whether fines add up per owner or per building, then shows how many owners across Boston would get points for unpaid fines, for staff comparing ways the ordinance could be worded.
+> Choose which trash and snow tickets count, and whether fines add up per owner or per building, and see how many owners across Boston would get fine points.
 
 ### front-ward-map
 Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
@@ -779,10 +779,10 @@ Kind: draft
 > Shows the kinds of living-conditions complaints made in 2025, such as heat, pests and mold, in each district and in Boston, for staff who want to know what people are calling the city about.
 
 ### front-heat
-Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
-Kind: draft
+Source: the owner's words of 2026-12-06, word for word (her answer after the two-failure stop, at the end of docs/coordination/2026-12-06-navigation-brief.md in the main checkout), in place of the T17 draft. Screen only, on the picker page under the nine district buttons.
+Kind: owner
 
-> Shows heat complaints month by month in each district and in Boston, for staff planning ahead of the heating season.
+> Shows heat complaints month by month in each district and in Boston, so you can see when no-heat problems peak.
 
 ### front-hwc
 Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.

@@ -719,6 +719,13 @@ def how_fragments(prose_text):
     return ["<li>%s</li>" % html.escape(prose_text["how-2"], quote=False)]
 
 
+def front_fragments(prose_text):
+    """The picker page's trash and snow sentence (the owner's words of 2026-12-06, T17): the one fragment of the
+    picker page allowed a held-back word (the ordinance's number, in her words)."""
+    return ['<a href="trash-and-snow.html">Trash and snow</a>%s</li>'
+            % html.escape(prose_text["front-trash"], quote=False)]
+
+
 def how_list(prose):
     return '<ol class="how">%s</ol>' % "".join("<li>%s</li>" % prose(k) for k in HOW_STEPS)
 
@@ -1290,7 +1297,9 @@ def render_index(data, blocks, labels=None):
     a("</main>\n</body>\n</html>\n")
     if prose.used != set(FRONT_BLOCKS):
         raise ValueError("the picker page holds other text")
-    return checked("".join(p), prose, labels)
+    page = checked("".join(p), prose, labels)
+    check_held_terms(page, front_fragments({k: b["text"] for k, b in blocks.items()}))
+    return page
 
 
 def render_how_to(blocks, labels=None):

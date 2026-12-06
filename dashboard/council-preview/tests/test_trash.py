@@ -181,7 +181,8 @@ class Pages(unittest.TestCase):
         """Fix round F4 (2026-12-04): How we counted explains the complaint counts and never mentions tickets or
         owner points, so these two pages, which carry their own notes on the numbers, do not link to it in their
         text. T17 (her brief of 2026-12-06) puts the full navigation bar on every page under /districts, How we
-        counted included, so the bar's link is the only one."""
+        counted included, so the bar's link is the only one. Her answer of 2026-12-06: "Keep How we counted in the bar
+        on the trash pages; the pages' own text still doesn't link it." (her words)."""
         for name, page in (("trash-and-snow.html", self.ts), ("what-the-list-would-count.html", self.wl)):
             nav = bd.site_nav(name)
             self.assertEqual(page.count(nav), 1, name)
