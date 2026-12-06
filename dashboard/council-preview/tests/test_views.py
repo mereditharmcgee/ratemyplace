@@ -512,18 +512,78 @@ class Pages(unittest.TestCase):
                 for x in sentences:
                     self.assertIn(x.replace(" ", ""), full.replace(" ", ""), n)
 
-    def test_one_pager_isd_ask_is_a_marked_draft(self):
+    def test_one_pager_isd_ask_is_her_approved_wording(self):
+        """Her ISD ask of 2026-12-05 (her answers, item 5), word for word, with no Draft marking left."""
+        want = ("Public data can't show exactly who the list would catch: ISD works from fuller records, and some "
+                "kinds of points, like unregistered units, can't be checked publicly at all. Before a vote, ISD should "
+                "run the rule against its own records and show who it would list, and for what.")
+        self.assertEqual(bv.ISD_ASK, want)
         b = self.blocks["op-isd-ask"]
-        self.assertEqual(b["kind"], "draft")
-        self.assertTrue(b["source"].startswith("DRAFT: ISD ask, owner to supply or edit"))
+        self.assertEqual((b["kind"], b["text"]), ("owner", want))
+        self.assertTrue(b["source"].startswith("the owner's approved wording of 2026-12-05, word for word"))
         for n in range(1, 10):
             p = self.pages["%d/one-pager.html" % n]
-            self.assertIn('<h2 id="isd">Ask for ISD <span class="draft-tag">Draft</span></h2>', p)
-            self.assertIn(_html.escape(b["text"], quote=False), p)
+            self.assertIn('<h2 id="isd">Ask for ISD</h2>\n<p>%s</p>' % _html.escape(want, quote=False), p)
+            self.assertNotIn("draft-tag", p)
+            self.assertNotIn(">Draft<", p)
+            self.assertNotIn("Ask ISD to publish", p)
             self.assertIn("ratemyplace.org/districts/%d<" % n, p)
             self.assertIn("ratemyplace.org/districts/how-we-counted", p)
             self.assertIn(bd.read_prose(os.path.join(FOLDER, bd.PROSE))["points-district"]["text"]
                           .split("{", 1)[0].strip(), _html.unescape(p))
+
+    def test_one_pager_fines_line_is_hers_from_the_data(self):
+        """Her fines line of 2026-12-05 (her answers, item 2) in place of the two method lines, its two figures
+        from the data; the build refuses data that would change her sentence."""
+        want = ("Citywide, most fine points come from trash and snow tickets: 247 owners have points from unpaid fines "
+                "over $1,000, and only 70 still do once those come out.")
+        self.assertEqual(bv.FINES_LINE, want)
+        self.assertEqual(self.blocks["op-fines"]["kind"], "owner")
+        self.assertNotIn("247", self.blocks["op-fines"]["text"])  # filled from the data, not typed in
+        self.assertNotIn("70", self.blocks["op-fines"]["text"])
+        src = self.dj["ordinance_points"]["point_sources"]
+        self.assertEqual((src["all_tickets"]["unpaid_fines_over_1000"],
+                          src["without_trash_and_snow"]["unpaid_fines_over_1000"]), (247, 70))
+        old = [bd.read_prose(os.path.join(FOLDER, bd.PROSE))[k]["text"]
+               for k in ("points-district-caption", "points-district-fines")]
+        for n in range(1, 10):
+            p = self.pages["%d/one-pager.html" % n]
+            self.assertEqual(p.count('<p class="cap">%s</p>' % _html.escape(want, quote=False)), 1, n)
+            for x in old:
+                self.assertNotIn(_html.escape(x, quote=False), p, n)
+        # the build fails if the figures differ from hers, in either data file
+        bad = json.loads(json.dumps(self.dj))
+        bad["ordinance_points"]["point_sources"]["without_trash_and_snow"]["unpaid_fines_over_1000"] = 71
+        with self.assertRaises(bv.Refused):
+            blocks, labels = bv.load_blocks(FOLDER)
+            bv.render_one_pager(bad, blocks, labels, 7)
+        with self.assertRaises(bv.Refused):
+            bv.fines_line(bv.ViewProse(self.blocks), self.dj, {"base": 247, "after_all_12": 69})
+        # her "most" is the ranking check's one exception, and only in her exact sentence
+        self.assertIsNone(bv.ranking_word(want))
+        self.assertEqual(bv.ranking_word(want.replace("only 70", "only 71")), "most")
+
+    def test_retired_verdict_framing_is_on_no_new_file(self):
+        """Her rule of 2026-12-05 (item 2): the per owner or per building verdict she retired on December 3 is on no
+        new page (the nine one-pagers and the five views, as published) and in neither new prose file. The district
+        pages' own ordinance paragraph is left alone: she will word it separately."""
+        public_files = ["%d/one-pager.html" % n for n in range(1, 10)] + [
+            "trash-and-snow.html", "what-the-list-would-count.html", "ward-map.html", "complaint-types.html",
+            "heat-by-month.html"]
+        texts = []
+        for rel in public_files:
+            with open(os.path.join(PUBLIC, *rel.split("/")), encoding="utf-8") as f:
+                texts.append((rel, f.read()))
+        for name in ("prose-trash.md", "prose-views.md"):
+            with open(os.path.join(FOLDER, name), encoding="utf-8") as f:
+                texts.append((name, f.read()))
+        texts += [(k, v) for k, v in self.pages.items()]
+        for rel, t in texts:
+            flat = " ".join(_html.unescape(t).split())
+            self.assertIsNone(bv.RETIRED_RE.search(flat), rel)
+        for phrase in ("Counted per owner, no one reaches the threshold.", "nobody citywide",
+                       "Counted per building, one owner does"):
+            self.assertIsNotNone(bv.RETIRED_RE.search(phrase), phrase)
 
     def test_one_pager_held_words_only_in_the_approved_heading(self):
         for n in range(1, 10):
@@ -542,7 +602,7 @@ class Pages(unittest.TestCase):
             t = bv.visible_text(p)
             for d in bv.DASHES:
                 self.assertNotIn(d, p, rel)
-            self.assertIsNone(bv.RANKING_RE.search(t), rel)
+            self.assertIsNone(bv.ranking_word(t), rel)
         with open(os.path.join(FOLDER, bv.PROSE), encoding="utf-8") as f:
             prose = f.read()
         for d in bv.DASHES:

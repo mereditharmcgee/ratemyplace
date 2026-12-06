@@ -77,7 +77,7 @@ Kind: draft
 > Boston as a whole: the 12 trash and snow codes in three groups, the fine for one ticket line, and the unpaid ticket lines from November 17, 2025 to November 17, 2026, with what they add up to.
 
 ### ts-dollars
-Source: coordinator draft for the owner to edit, 2026-12-04. Fill-in: the citywide unpaid total of the 12 codes. DECISIONS ALREADY MADE: "Unpaid dollars by district stay internal ... Citywide dollar totals are fine."
+Source: coordinator draft for the owner to edit, 2026-12-04. Fill-in: the citywide unpaid total of the 12 codes. The owner's answer of 2026-12-05 (item 1: "Fine column: leave it. Drop the "dollars by district stay internal" rule. Fines are fixed per code and the counts are public."; docs/coordination/2026-12-05-council-scope-answers.md in the main checkout): the page is left as it is, with no district or ward dollar totals added.
 Kind: draft
 
 > Across Boston, the unpaid trash and snow ticket lines add up to {dollars}. Dollar amounts are shown for Boston as a whole only, not by district or ward.
@@ -149,10 +149,10 @@ Kind: draft
 > Counts are ticket lines, not ticket numbers. One ticket can carry several lines, one for each code written on it, so there are fewer tickets than lines.
 
 ### ts-note-letters
-Source: coordinator draft for the owner to edit, 2026-12-04. The brief's required note: "snow code letters are property type, not repeat offenses".
-Kind: draft
+Source: the owner's words of 2026-12-05, word for word (her answers to the five T16 decisions, item 4, which also drops the draft's claim about what the letters stand for; docs/coordination/2026-12-05-council-scope-answers.md in the main checkout).
+Kind: owner
 
-> The letters in the snow codes (15a to 15d, 16a and 16b, 17a to 17c) stand for the type of property. They do not mean a first, second or third offense.
+> The letter after a snow code is not a count of repeat offenses.
 
 ### ts-note-same
 Source: coordinator draft for the owner to edit, 2026-12-04. The brief's required note: "codes 1 and 3 often appear on the same ticket".

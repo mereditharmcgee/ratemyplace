@@ -160,9 +160,22 @@ class Pages(unittest.TestCase):
         text = " ".join(visible(self.ts).split())
         for phrase in ("drive most of the drop", "rats", "can't tell a building with a rat problem from one that missed a pickup day",
                        "who the city billed, not who caused the problem", '"Unpaid" means the ticket line\'s status',
-                       "never closed out", "Counts are ticket lines, not ticket numbers", "stand for the type of property",
-                       "do not mean a first, second or third offense", "Codes 1 and 3 often appear on the same ticket"):
+                       "never closed out", "Counts are ticket lines, not ticket numbers",
+                       "The letter after a snow code is not a count of repeat offenses.",
+                       "Codes 1 and 3 often appear on the same ticket"):
             self.assertIn(phrase, text)
+
+    def test_snow_letters_make_no_property_type_claim(self):
+        """Her answer of 2026-12-05 (item 4): the note in her words, and no claim anywhere that a snow code's letter
+        stands for a type or size of property. The codes' own descriptions from the ticket file stay."""
+        with open(os.path.join(FOLDER, "prose-trash.md"), encoding="utf-8") as f:
+            prose = f.read()
+        claim = re.compile(r"type of property|property type|kind of property|size of (the )?(property|building)"
+                           r"|small home|letters? (in|after) (the|a) snow codes? (stand|mean|show)", re.I)
+        for name, t in (("trash-and-snow.html", self.ts), ("what-the-list-would-count.html", self.wl),
+                        ("prose-trash.md", prose)):
+            self.assertIsNone(claim.search(" ".join(t.split())), name)
+        self.assertEqual(visible(self.ts).count("The letter after a snow code is not a count of repeat offenses."), 1)
 
     def test_no_link_to_how_we_counted(self):
         """Fix round F4 (2026-12-04): How we counted explains the complaint counts and never mentions tickets or

@@ -14,12 +14,14 @@ Kinds:
 - **draft**: new wording, written for these views on 2026-12-04, for the owner to edit. The `Source:` line says
   "coordinator draft for the owner to edit, 2026-12-04" and names what the sentence rests on. No em or en dashes
   (the build refuses a draft that holds one).
+- **owner**: the owner's own approved words, word for word, from her answers of 2026-12-05 to the five T16
+  decisions (docs/coordination/2026-12-05-council-scope-answers.md in the main checkout). The build pins them and refuses a page whose text
+  differs from her sentence.
 
 Blocks reused from `prose-districts.md`, unchanged (the build reads them from there and refuses any of them that is
 a draft or holds a dash): `label-rest` (approved), `headline-1` and the headline's middle sentence for the district
 (approved), `headline-3` (approved), `label-main-start` (approved), `points-heading` (approved), `points-label`
-(owner), `points-district` (owner), `points-district-caption` (coordinator), `points-district-fines` (owner),
-`source-1` to `source-7`, `source-9`, `source-10` and `source-11` (copied and owner), and `hwc-link` (the link text
+(owner), `points-district` (owner), `source-1` to `source-7`, `source-9`, `source-10` and `source-11` (copied and owner), and `hwc-link` (the link text
 "How we counted", T15 draft already on the published pages).
 
 ## Ward map
@@ -282,11 +284,17 @@ Kind: draft
 
 > {district} and Boston. Each of these figures is also on the district page.
 
-### op-isd-ask
-Source: DRAFT: ISD ask, owner to supply or edit. Coordinator draft for the owner to edit, 2026-12-04. No approved wording exists. Drafted only from facts already on the pages: block context-2 (ISD's figure of 140,291 registered rental units at the November 16 hearing, and "ISD hasn't published those counts by district") and block hwc-not-run (the way of counting by registered units could not be run). States no policy position beyond asking for those counts.
-Kind: draft
+### op-fines
+Source: the owner's approved wording of 2026-12-05, word for word (her answers to the five T16 decisions, item 2; docs/coordination/2026-12-05-council-scope-answers.md in the main checkout). The one-pager's fines line, in place of the two method lines (blocks points-district-caption and points-district-fines) under the district sentence. Fill-ins: owners with points from unpaid fines over $1,000, added up per owner, with every Public Works ticket ({every}) and without the trash and snow tickets ({without}), from ordinance_points.point_sources in data/districts.json and checked against owners in data/trash.json. The build refuses any figures but her 247 and 70. Her "most" is a share of the fine points, not a ranking; the ranking check lets this one sentence through.
+Kind: owner
 
-> Ask ISD to publish its registered rental unit counts by council district. ISD told the City Council on November 16, 2026 that 140,291 rental units are registered, but it has not published those counts by district, so these figures use our own building-by-building counts.
+> Citywide, most fine points come from trash and snow tickets: {every} owners have points from unpaid fines over $1,000, and only {without} still do once those come out.
+
+### op-isd-ask
+Source: the owner's approved wording of 2026-12-05, word for word (her answers to the five T16 decisions, item 5: "this is the approved wording, from my emails to all 13 councilors"; docs/coordination/2026-12-05-council-scope-answers.md in the main checkout). It replaces the coordinator's draft of 2026-12-04 and its Draft marking.
+Kind: owner
+
+> Public data can't show exactly who the list would catch: ISD works from fuller records, and some kinds of points, like unregistered units, can't be checked publicly at all. Before a vote, ISD should run the rule against its own records and show who it would list, and for what.
 
 ### op-more
 Source: coordinator draft for the owner to edit, 2026-12-04. Points the reader to the full page; names only parts that are on it.
@@ -378,7 +386,6 @@ line, the label in backticks, then its source in brackets. All are coordinator d
 - `Figure` [one-pager column header]
 - `Buildings with a citation per 1,000 rental units` [one-pager row; the district page's two column headers read together]
 - `Ask for ISD` [one-pager heading]
-- `Draft` [one-pager: marks the ISD ask while its block is a draft]
 - `How we counted:` [one-pager line lead]
 - `ratemyplace.org/districts/how-we-counted` [one-pager line; the page's own link label]
 - `Download one-pager` [screen link on the one-pager's own screen view]

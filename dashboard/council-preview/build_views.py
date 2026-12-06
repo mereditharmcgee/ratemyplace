@@ -59,7 +59,7 @@ TRASH_LOOKBACK = ["2025-11-17", "2026-11-17"]
 # Reused blocks of prose-districts.md (read only; refused if a draft other than hwc-link, or holding a dash).
 REUSED = ("label-rest", "label-main-start", "headline-1", "headline-higher_all", "headline-higher_almost",
           "headline-lower_all", "headline-lower_almost", "headline-mixed", "headline-3", "points-heading",
-          "points-label", "points-district", "points-district-caption", "points-district-fines", "hwc-link")
+          "points-label", "points-district", "hwc-link")
 SOURCES = ("source-1", "source-2", "source-3", "source-4", "source-5", "source-6", "source-7", "source-9")
 POINT_SOURCES = ("source-10", "source-11")
 
@@ -85,6 +85,24 @@ NICE = (1, 2, 2.5, 5)
 RANKING_RE = re.compile(r"\b(highest|lowest|worst|best|rank|ranks|ranked|ranking|top|bottom|leads|leading|most)\b"
                         r"|(?<!\bat )\bleast\b", re.I)
 DASHES = (chr(0x2014), chr(0x2013))
+# The owner's approved wording of 2026-12-05 (her answers to the five T16 decisions, items 2 and 5), word for word.
+# Blocks op-fines and op-isd-ask must render to exactly these; the fines figures are filled from the data, so the
+# build refuses data that no longer gives 247 and 70.
+FINES_LINE = ("Citywide, most fine points come from trash and snow tickets: 247 owners have points from unpaid fines "
+              "over $1,000, and only 70 still do once those come out.")
+ISD_ASK = ("Public data can't show exactly who the list would catch: ISD works from fuller records, and some kinds of "
+           "points, like unregistered units, can't be checked publicly at all. Before a vote, ISD should run the rule "
+           "against its own records and show who it would list, and for what.")
+# Her rule of 2026-12-05 (item 2): the verdict framing she retired on December 3 is on no new page or prose file.
+RETIRED_RE = re.compile(r"no one reach|nobody|no owner reach|one owner does|reaches the threshold|reach the threshold"
+                        r"|counted per owner|counted per building", re.I)
+
+
+def ranking_word(text):
+    """The first ranking word in a page's text, or None. Her approved fines line is the one exception: its "most"
+    is a share of the fine points, not a ranking, and her words go in unchanged (2026-12-05)."""
+    m = RANKING_RE.search(text.replace(FINES_LINE, " "))
+    return m.group(0) if m else None
 
 
 class Refused(Exception):
@@ -117,8 +135,10 @@ def load_blocks(root):
     old = bd.read_prose(os.path.join(root, bd.PROSE))
     if set(new) & set(old):
         raise Refused("a block id is in both prose files")
-    if any(b["kind"] != "draft" for b in new.values()):
-        raise Refused("every new block is a draft for the owner")
+    if any(b["kind"] not in ("draft", "owner") for b in new.values()):
+        raise Refused("every new block is a draft for the owner or her own approved words")
+    if any(x in b["text"] for b in new.values() for x in DASHES):
+        raise Refused("a new block holds an em or en dash")
     blocks = dict(new)
     for k in REUSED + SOURCES + POINT_SOURCES:
         b = old[k]
@@ -302,9 +322,12 @@ def finish(page, prose, labels, expect_used):
     text = visible_text(page)
     if any(x in text for x in DASHES):
         raise Refused("a page shows an em or en dash")
-    m = RANKING_RE.search(text)
+    m = ranking_word(text)
     if m:
-        raise Refused("a ranking word on a page: %r" % m.group(0))
+        raise Refused("a ranking word on a page: %r" % m)
+    m = RETIRED_RE.search(text)
+    if m:
+        raise Refused("the retired verdict framing on a page: %r" % m.group(0))
     bd.check_held_terms(page, held_fragments(prose))
     return page
 
@@ -915,8 +938,6 @@ def render_heat(data, dj, blocks, labels):
 
 ONE_CSS = (
     ".op h2{font-size:18px;margin:18px 0 4px}.op .headline{font-size:17px}.op .table-scroll{max-width:640px}"
-    ".op .draft-tag{display:inline-block;margin-left:8px;padding:1px 6px;border:1px solid #fcd34d;background:#fffbeb;"
-    "color:#92400e;border-radius:4px;font-size:12px;font-weight:600;vertical-align:middle}"
     ".op .caution{font-weight:600;color:var(--ink-2);border-left:3px solid var(--teal);padding-left:10px}"
     ".op .pd{font-size:16px;font-weight:600;margin:6px 0 2px}.op .cap{font-size:13px;color:var(--ink-3);font-weight:500}"
     ".op .srcs{font-size:13px;color:var(--ink-2)}.op .srcs h3,.op .srcs ol,.op .srcs li{display:inline;font-size:inherit;"
@@ -927,12 +948,41 @@ ONE_CSS = (
     ".op .label-line{font-size:9pt;margin:0 0 4px}.op p{margin:0 0 4px}.op .table-scroll{max-width:5.6in;margin:2px 0 4px}"
     ".op table{font-size:9.5pt}.op caption{font-size:8.5pt}.op th,.op td{padding:1px 8px 1px 0}"
     ".op .pd{font-size:10.5pt;margin:4px 0 1px}.op .cap,.op .srcs{font-size:8.5pt}.op .caution{font-size:9.5pt}"
-    ".op .draft-tag{font-size:8pt}.op .foot{margin-top:10px;font-size:9pt}}"
+    ".op .foot{margin-top:10px;font-size:9pt}}"
 )
 
 
-def render_one_pager(dj, blocks, labels, n):
-    prose = bd.Prose(blocks)
+class ViewProse(bd.Prose):
+    """The district pages' Prose, which lets only listed owner blocks take fill-ins. The one owner block of these
+    views that does is her fines line, whose two figures come from the data; its result is pinned to her sentence."""
+    FILL_INS = ("op-fines",)
+
+    def __call__(self, block_id, **fill):
+        if not (fill and block_id in self.FILL_INS):
+            return super().__call__(block_id, **fill)
+        text = self.blocks[block_id]["text"].format(**fill)
+        self.used.add(block_id)
+        self.outputs.append(text)
+        return html.escape(text, quote=False)
+
+
+def fines_line(prose, dj, trash_owners=None):
+    """Her fines line (2026-12-05), filled from the data: owners with points from unpaid fines over $1,000, per
+    owner, with every Public Works ticket and without the trash and snow tickets. Refused unless the figures are the
+    ones her words state, and unless the trash pages' own file gives the same two."""
+    src = dj["ordinance_points"]["point_sources"]
+    every = src["all_tickets"]["unpaid_fines_over_1000"]
+    without = src["without_trash_and_snow"]["unpaid_fines_over_1000"]
+    if trash_owners is not None and (trash_owners["base"], trash_owners["after_all_12"]) != (every, without):
+        raise Refused("the trash pages' owner counts differ from the district pages'")
+    text = prose("op-fines", every=bd.n0(every), without=bd.n0(without))
+    if html.unescape(text) != FINES_LINE:
+        raise Refused("the fines line is not her approved sentence: the figures differ")
+    return text
+
+
+def render_one_pager(dj, blocks, labels, n, trash_owners=None):
+    prose = ViewProse(blocks)
     pv = dj["provenance"]
     name = "District %d" % n
     main = dj["counts"][0]
@@ -990,9 +1040,13 @@ def render_one_pager(dj, blocks, labels, n):
     owned = pts["owners_with_at_least_one_point"][dk]
     pill = ' <span class="few">%s</span>' % FEW_WORDS if isinstance(owned, dict) or owned < FEW else ""
     a('<p class="pd">%s%s</p>\n' % (prose("points-district", district=name, count=bd.owners(owned)), pill))
-    a('<p class="cap">%s %s</p>\n' % (prose("points-district-caption"), prose("points-district-fines")))
-    tag = ' <span class="draft-tag">Draft</span>' if blocks["op-isd-ask"]["kind"] == "draft" else ""
-    a('<h2 id="isd">Ask for ISD%s</h2>\n<p>%s</p>\n' % (tag, prose("op-isd-ask")))
+    # her fines line of 2026-12-05 in place of the two method lines (her answers, item 2)
+    a('<p class="cap">%s</p>\n' % fines_line(prose, dj, trash_owners))
+    # her ISD ask of 2026-12-05 (her answers, item 5): approved, so no draft tag
+    isd = prose("op-isd-ask")
+    if blocks["op-isd-ask"]["kind"] != "owner" or html.unescape(isd) != ISD_ASK:
+        raise Refused("the ISD ask is not her approved wording of 2026-12-05")
+    a('<h2 id="isd">Ask for ISD</h2>\n<p>%s</p>\n' % isd)
     a('<p class="note">%s</p>\n' % prose("op-more"))
     a('<div class="srcs"><h3 id="op-src">Data sources</h3><ol aria-labelledby="op-src">%s</ol></div>\n'
       % "".join("<li>%s</li>" % prose(k) for k in SOURCES + POINT_SOURCES))
@@ -1005,8 +1059,8 @@ def render_one_pager(dj, blocks, labels, n):
     a(actions())
     a("</main>\n<script>%s</script>\n</body>\n</html>\n" % script)
     expect = {"headline-1", "headline-" + sentence, "headline-3", "label-main-start", "label-rest", "op-rate-caption",
-              "op-key-caption", "points-heading", "points-label", "points-district", "points-district-caption",
-              "points-district-fines", "op-isd-ask", "op-more"} | set(SOURCES) | set(POINT_SOURCES)
+              "op-key-caption", "points-heading", "points-label", "points-district", "op-fines", "op-isd-ask",
+              "op-more"} | set(SOURCES) | set(POINT_SOURCES)
     return finish("".join(p), prose, labels, expect)
 
 
@@ -1044,8 +1098,12 @@ def render_all(root=HERE, trash_path=None, ward_map=True, fixture=False):
         return pages, blocks
     pages["complaint-types.html"] = render_types(data, dj, blocks, labels)
     pages["heat-by-month.html"] = render_heat(data, dj, blocks, labels)
+    owners = None
+    if os.path.isfile(os.path.join(root, bt.DATA)):
+        with open(os.path.join(root, bt.DATA), encoding="utf-8") as f:
+            owners = json.load(f)["owners"]
     for n in DISTRICTS:
-        pages["%d/one-pager.html" % n] = render_one_pager(dj, blocks, labels, n)
+        pages["%d/one-pager.html" % n] = render_one_pager(dj, blocks, labels, n, owners)
     return pages, blocks
 
 
