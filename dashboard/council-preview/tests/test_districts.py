@@ -753,35 +753,106 @@ def t16_view_links(n):
             % (n, n, n, n))
 
 
+# T17 fix F2 (the verifier's N10, 2026-12-06): the adapter takes off only these pinned bytes. They are written out
+# here, not read from build_districts, so any byte a builder adds inside the bar, its styles, the back links, the
+# one-pager line or the picker page's section stays on the page: the piece is then not found, and every T16
+# comparison below fails. test_nav.Pins checks that the builders still make exactly these bytes.
+T17_NAV_ITEMS = (("index.html", "Council districts", False),
+                 ("trash-and-snow.html", "Trash and snow", True),
+                 ("what-the-list-would-count.html", "What the list would count", True),
+                 ("ward-map.html", "Ward map", True),
+                 ("complaint-types.html", "Complaint types", True),
+                 ("heat-by-month.html", "Heat by month", True),
+                 ("how-we-counted.html", "How we counted", True))
+T17_NAV_CSS = ('nav.sitenav{border-bottom:1px solid var(--line);background:var(--paper)}'
+               'nav.sitenav ul{list-style:none;margin:0;padding:0}'
+               'nav.sitenav .nav-wide{display:flex;flex-wrap:wrap;margin:0 -5px;padding:6px 0}'
+               'nav.sitenav a{display:inline-block;padding:6px 5px;border-radius:var(--radius-input);color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:500;line-height:1.3}'
+               'nav.sitenav a:hover{background:var(--surface);color:var(--teal-deep);text-decoration:underline}'
+               'nav.sitenav a[aria-current="page"]{background:var(--teal);color:#fff;font-weight:600}'
+               'nav.sitenav a[aria-current="page"]:hover{background:var(--teal-deep);color:#fff}'
+               'nav.sitenav .nav-narrow{display:none}'
+               'nav.sitenav summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--ink)}'
+               '@media (max-width:760px){'
+               'nav.sitenav .nav-wide{display:none}'
+               'nav.sitenav .nav-narrow{display:block}'
+               'nav.sitenav .nav-wide{margin:0}'
+               'nav.sitenav .nav-narrow ul{padding:0 0 8px}'
+               'nav.sitenav .nav-narrow a{display:block;padding:10px 12px;font-size:16px}}'
+               '@media print{'
+               'nav.sitenav{display:none!important}}')
+T17_FRONT_CSS = ('ul.front-list{list-style:none;margin:0 0 12px;padding:0;max-width:70ch}'
+                 'ul.front-list li{padding:8px 0;border-bottom:1px solid var(--line)}'
+                 'ul.front-list a{display:block;font-weight:600}')
+T17_BACK_CSS = (".back-d{display:none;margin:12px 0}"
+                + "".join('body:not([data-d]):has(#district-%d:target) .bk-%d,body[data-d="district-%d"] .bk-%d'
+                          "{display:block}" % (n, n, n, n) for n in range(1, 10)))
+T17_ONE_PAGER_LINK = '<p class="no-print"><a href="one-pager.pdf">Download one-pager</a></p>\n'
+T17_FRONT = (("trash-and-snow.html", "Trash and snow", "front-trash"),
+             ("what-the-list-would-count.html", "What the list would count", "front-list"),
+             ("ward-map.html", "Ward map", "front-ward-map"),
+             ("complaint-types.html", "Complaint types", "front-types"),
+             ("heat-by-month.html", "Heat by month", "front-heat"),
+             ("how-we-counted.html", "How we counted", "front-hwc"))
+
+
+def t17_nav(current=None, prefix="", district=None):
+    """The bar, byte for byte."""
+    lis = "".join('<li><a href="%s%s%s"%s>%s</a></li>' % (
+        prefix, f, "#district-%d" % district if district and carry else "",
+        ' aria-current="page"' if f == current else "", text) for f, text, carry in T17_NAV_ITEMS)
+    return ('<nav class="sitenav no-print" aria-label="Council district pages"><div class="wrap">'
+            '<ul class="nav-wide">%s</ul><details class="nav-narrow"><summary>Menu</summary><ul>%s</ul></details>'
+            '</div></nav>\n' % (lis, lis))
+
+
+def t17_back_links():
+    """How we counted's nine links back, each with its empty target, byte for byte."""
+    return "".join('<p class="back-d bk-%d no-print"><span id="district-%d" hidden></span>'
+                   '<a href="%d/index.html">Back to District %d</a></p>\n' % (n, n, n, n) for n in range(1, 10))
+
+
+def t17_front():
+    """The picker page's section, byte for byte; only the sentences come from the prose file (hers to edit)."""
+    blocks = bd.read_prose(os.path.join(FOLDER, bd.PROSE))
+    say = lambda k: _html.escape(blocks[k]["text"], quote=False)  # noqa: E731
+    return ('<section class="front no-print" aria-labelledby="front-views"><h2 id="front-views">More views</h2>\n'
+            '<ul class="front-list">%s</ul>\n'
+            '<h2 id="front-one-pagers">One-page summaries</h2>\n<p>%s</p>\n'
+            '<ul class="pick">%s</ul>\n</section>\n' % (
+                "".join('<li><a href="%s">%s</a>%s</li>' % (f, t, say(k)) for f, t, k in T17_FRONT),
+                say("front-one-pagers"),
+                "".join('<li><a href="%d/one-pager.pdf">District %d</a></li>' % (n, n) for n in range(1, 10))))
+
+
 def nav_for(rel):
     """The bar as the page carries it."""
     if rel[0].isdigit():
-        return bd.site_nav(None, "../", int(rel.split("/")[0]))
-    return bd.site_nav({"index.html": "index.html", "how-to-use.html": None, bd.HWC_FILE: bd.HWC_FILE}[rel])
+        return t17_nav(None, "../", int(rel.split("/")[0]))
+    return t17_nav({"index.html": "index.html", "how-to-use.html": None, "how-we-counted.html": "how-we-counted.html"}[rel])
 
 
 def cut_once(page, piece, rel, put=""):
     if page.count(piece) != 1:
-        raise AssertionError("%s: a T17 piece is not on the page exactly once: %r" % (rel, piece[:90]))
+        raise AssertionError("%s: a pinned T17 piece is not on the page exactly once: %r" % (rel, piece[:90]))
     return page.replace(piece, put)
 
 
 def to_t16(page, rel):
-    """The page as T16 built it."""
+    """The page as T16 built it: the pinned T17 pieces off, T16's lines back."""
     page = cut_once(page, nav_for(rel), rel)
     if rel[0].isdigit():
-        page = cut_once(page, bd.NAV_CSS, rel)  # added to the end of the page's own extra styles
-        return cut_once(page, bd.ONE_PAGER_LINK, rel, t16_view_links(int(rel.split("/")[0])))
+        page = cut_once(page, T17_NAV_CSS + "</style>", rel, "</style>")  # the end of the page's own extra styles
+        return cut_once(page, T17_ONE_PAGER_LINK, rel, t16_view_links(int(rel.split("/")[0])))
     if rel == "index.html":
-        page = cut_once(page, "<style>%s</style>\n" % (bd.NAV_CSS + bd.FRONT_CSS), rel)
-        front = re.findall(r'<section class="front no-print".*?</section>\n', page, re.S)
-        return cut_once(page, front[0] if len(front) == 1 else "<no front door>", rel, T16_HWC_NAV + T16_VIEWS_NAV)
+        page = cut_once(page, "<style>%s</style>\n" % (T17_NAV_CSS + T17_FRONT_CSS), rel)
+        return cut_once(page, t17_front(), rel, T16_HWC_NAV + T16_VIEWS_NAV)
     if rel == "how-to-use.html":
-        page = cut_once(page, "<style>%s</style>\n" % bd.NAV_CSS, rel)
+        page = cut_once(page, "<style>%s</style>\n" % T17_NAV_CSS, rel)
         return cut_once(page, "</ol>\n", rel, "</ol>\n" + T16_HWC_NAV + T16_VIEWS_NAV)
-    if rel == bd.HWC_FILE:
-        page = cut_once(page, bd.NAV_CSS + bd.BACK_CSS, rel)
-        return cut_once(page, bd.back_links("", targets=True), rel)
+    if rel == "how-we-counted.html":
+        page = cut_once(page, T17_NAV_CSS + T17_BACK_CSS + "</style>", rel, "</style>")
+        return cut_once(page, '<main id="main" class="wrap">\n' + t17_back_links(), rel, '<main id="main" class="wrap">\n')
     raise AssertionError("no T16 form for " + rel)
 
 

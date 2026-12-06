@@ -758,13 +758,13 @@ Kind: draft
 Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
 Kind: draft
 
-> Shows unpaid city trash and snow tickets in each district and ward, and how much they change the number of owners with over $1,000 in unpaid fines, for staff weighing how the ordinance should treat these tickets.
+> Shows unpaid city trash and snow tickets in each district and ward, and how much they change the number of owners in Boston as a whole with over $1,000 in unpaid fines, for staff weighing how the ordinance should treat these tickets.
 
 ### front-list
 Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.
 Kind: draft
 
-> Lets you pick which trash and snow tickets count and whether fines add up per owner or per building, then shows how many owners across Boston would get points for unpaid fines, for staff comparing ways the ordinance could be worded.
+> Lets you pick which trash and snow codes count and whether fines add up per owner or per building, then shows how many owners across Boston would get points for unpaid fines, for staff comparing ways the ordinance could be worded.
 
 ### front-ward-map
 Source: T17 draft, for the owner to edit (her brief of 2026-12-06, item 2: one plain sentence on what the view shows and who it is useful for). Screen only, on the picker page under the nine district buttons.

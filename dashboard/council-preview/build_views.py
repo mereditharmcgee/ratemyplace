@@ -361,6 +361,12 @@ def actions():
 
 # ---------------------------------------------------------------- ward map
 
+# T17 (her item 3): reached from a district page (#district-N), that district's line drawn bold and its label in
+# teal, on screen only, so a printout is the same whichever way the page was opened. Its own constant, so the
+# T17 tests can check that every rule it brings is aimed at the district lines' own new classes.
+MAP_OUTLINE_CSS = "@media screen{%s}" % "".join(
+    "body:has(#district-%d:target) .wmap .dist-%d{stroke-width:7}"
+    "body:has(#district-%d:target) .wmap .dl-%d{fill:var(--teal)}" % (n, n, n, n) for n in DISTRICTS)
 MAP_CSS = (
     ".map-wrap{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start;margin:8px 0 12px}"
     "@media (max-width:760px){.map-wrap{grid-template-columns:1fr}}"
@@ -393,11 +399,7 @@ MAP_CSS = (
     ".key{font-size:8pt;margin:2px 0}.key ul{display:flex;flex-wrap:wrap;gap:2px 12px}.key h3{display:none}"
     ".key .key-m{margin:0 0 2px}"
     ".wards-tables{break-before:page}}"
-    # T17 (her item 3): reached from a district page (#district-N), that district's line drawn bold and its label
-    # in teal, on screen only, so a printout is the same whichever way the page was opened
-    + "@media screen{%s}" % "".join(
-        "body:has(#district-%d:target) .wmap .dist-%d{stroke-width:7}"
-        "body:has(#district-%d:target) .wmap .dl-%d{fill:var(--teal)}" % (n, n, n, n) for n in DISTRICTS)
+    + MAP_OUTLINE_CSS
 )
 WM_OUTLINE = "District {n} is outlined on the map."
 

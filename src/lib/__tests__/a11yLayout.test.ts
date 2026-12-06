@@ -90,7 +90,7 @@ describe('header navigation', () => {
 
   it('says how many notifications are unread in the link name', async () => {
     const doc = await render({ user: { id: 'u1', isAdmin: false }, unread: 3 });
-    const link = doc.querySelector('header .hidden.md\\:flex a[href="/profile"][aria-label]');
+    const link = doc.querySelector('header .hidden.lg\\:flex a[href="/profile"][aria-label]');
     expect(link?.getAttribute('aria-label')).toBe('Notifications, 3 unread');
     // The label carries the count, so the badge and the bell are hidden from the reader.
     const badge = link?.querySelector('span');
@@ -101,23 +101,87 @@ describe('header navigation', () => {
 
   it('links the council district pages from the desktop row and the mobile menu', async () => {
     // T17 (her brief of 2026-12-06, item 4): "Council districts" points at /districts/, the address Pages serves
-    // without a redirect. The desktop row shows it from lg up, the mobile menu always.
+    // without a redirect. It is in the row wherever the row shows, and always in the mobile menu.
     const doc = await render();
-    const desktop = doc.querySelector('header .hidden.md\\:flex a[href="/districts/"]');
+    const desktop = doc.querySelector('header .hidden.lg\\:flex a[href="/districts/"]');
     expect(desktop?.textContent?.trim()).toBe('Council districts');
-    expect(desktop?.getAttribute('class')?.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'lg:inline']));
+    expect(desktop?.getAttribute('class')?.split(/\s+/)).not.toContain('hidden');
     const mobile = doc.querySelector('#mobile-menu a[href="/districts/"]');
     expect(mobile?.textContent?.trim()).toBe('Council districts');
     // right after Map in both
-    for (const scope of ['header .hidden.md\\:flex', '#mobile-menu']) {
+    for (const scope of ['header .hidden.lg\\:flex', '#mobile-menu']) {
       const hrefs = Array.from(doc.querySelectorAll(`${scope} a`)).map((a) => a.getAttribute('href'));
       expect(hrefs[hrefs.indexOf('/map') + 1]).toBe('/districts/');
     }
   });
 
+  // T17 fix F1: between 768 and 1023px the row showed but hid the link, and the menu button was hidden, so the
+  // link could not be reached. The row now starts at lg and the button covers every width below it. Tailwind's
+  // display classes are read here as the built CSS applies them (mobile first, the widest matching breakpoint wins).
+  const BREAKPOINTS: [string, number][] = [['', 0], ['sm', 640], ['md', 768], ['lg', 1024], ['xl', 1280]];
+  const DISPLAY = ['hidden', 'block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid'];
+  function shownAt(el: Element, width: number, ignoreHidden = false): boolean {
+    let shown = true;
+    const classes = (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+    for (const [bp, min] of BREAKPOINTS) {
+      if (width < min) break;
+      for (const c of classes) {
+        const i = c.indexOf(':');
+        const [pre, val] = i < 0 ? ['', c] : [c.slice(0, i), c.slice(i + 1)];
+        if (pre !== bp || !DISPLAY.includes(val)) continue;
+        if (val === 'hidden' && bp === '' && ignoreHidden) continue;
+        shown = val !== 'hidden';
+      }
+    }
+    return shown;
+  }
+  /** Shown with every ancestor shown. openMenu: the menu script has removed the menu's own "hidden". */
+  function visibleAt(el: Element | null, width: number, openMenu = false): boolean {
+    for (let e = el; e && e.tagName !== 'BODY'; e = e.parentElement) {
+      if (!shownAt(e, width, openMenu && e.id === 'mobile-menu')) return false;
+    }
+    return el !== null;
+  }
+  const WIDTHS = [320, 375, 640, 767, 768, 800, 900, 1000, 1023, 1024, 1100, 1279, 1280, 1440];
+  const STATES: [string, RenderOptions][] = [
+    ['signed out', {}],
+    ['signed in', { user: { id: 'u1', isAdmin: false }, unread: 3 }],
+    ['admin', { user: { id: 'u2', isAdmin: true }, unread: 0 }],
+  ];
+
+  it('reaches the council district pages at every width, in every sign-in state', async () => {
+    for (const [who, options] of STATES) {
+      const doc = await render(options);
+      const button = doc.getElementById('mobile-menu-button');
+      for (const width of WIDTHS) {
+        const inRow = visibleAt(doc.querySelector('header .hidden.lg\\:flex a[href="/districts/"]'), width);
+        const menuButton = visibleAt(button, width);
+        const inMenu = menuButton && visibleAt(doc.querySelector('#mobile-menu a[href="/districts/"]'), width, true);
+        expect({ who, width, reachable: inRow || inMenu }).toEqual({ who, width, reachable: true });
+        // one way at a time: the row from lg up, the menu button below it
+        expect({ who, width, inRow, menuButton }).toEqual({ who, width, inRow: width >= 1024, menuButton: width < 1024 });
+        // the menu stays shut until the button opens it
+        expect(visibleAt(doc.querySelector('#mobile-menu a[href="/districts/"]'), width)).toBe(false);
+      }
+    }
+  });
+
+  it('reaches the housing records link below lg and from xl up (1024 to 1279px is left as it was)', async () => {
+    for (const [who, options] of STATES) {
+      const doc = await render(options);
+      for (const width of WIDTHS) {
+        const inRow = visibleAt(doc.querySelector('header .hidden.lg\\:flex a[href="https://data.ratemyplace.org"]'), width);
+        const inMenu = visibleAt(doc.getElementById('mobile-menu-button'), width)
+          && visibleAt(doc.querySelector('#mobile-menu a[href="https://data.ratemyplace.org"]'), width, true);
+        expect({ who, width, reachable: inRow || inMenu })
+          .toEqual({ who, width, reachable: width < 1024 || width >= 1280 });
+      }
+    }
+  });
+
   it('keeps the plain name when nothing is unread', async () => {
     const doc = await render({ user: { id: 'u1', isAdmin: false }, unread: 0 });
-    const link = doc.querySelector('header .hidden.md\\:flex a[href="/profile"][aria-label]');
+    const link = doc.querySelector('header .hidden.lg\\:flex a[href="/profile"][aria-label]');
     expect(link?.getAttribute('aria-label')).toBe('Notifications');
     expect(link?.querySelector('span')).toBeNull();
   });
