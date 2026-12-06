@@ -345,10 +345,10 @@ Kind: approved
 > Owners make the list at 6 points if they own 1 to 50 units, 10 points for 51 to 500, and 14 points for 501 or more.
 
 ### points-no-cases
-Source: the owner's words of 2026-11-28 (T13v): she chose the coordinator's wording, "in this section" in place of "on this page" (her line of 2026-11-26, the coordinator's line she accepted then), so it cannot be read to cover the complaint, building and citation counts higher up; under the points table.
+Source: the owner's words of 2026-11-28 (T13v): she chose the coordinator's wording, "in this section" in place of "on this page" (her line of 2026-11-26, the coordinator's line she accepted then), so it cannot be read to cover the complaint, building and citation counts higher up; under the points table. Reworded, word for word, in the owner's words of 2026-12-06 (her third follow-up, docs/coordination/2026-12-05-council-scope-answers.md in the main checkout): it now names the points it leaves out, those for unfixed violations.
 Kind: owner
 
-> The counts in this section do not include points from housing court cases.
+> The counts in this section do not include points for unfixed violations, which public data shows only through housing court cases.
 
 ### points-district
 Source: the owner's words of 2026-11-26 (the brief's district sentence, shortened). Fill-ins: the district and its count of owners with at least one point.
@@ -381,10 +381,10 @@ Kind: owner
 > This part is the same for both counts.
 
 ### points-unseen
-Source: the owner's words of 2026-11-26, in place of the brief's slider text. Fill-in: the small-count mark for the owners within two points of the threshold across Boston. Its first sentence, "What we can't see.", is shown bold as a lead-in, like the other parts' lead-ins: her words of 2026-11-28 (T13y). The words are unchanged.
+Source: the owner's words of 2026-11-26, in place of the brief's slider text. Fill-in: the small-count mark for the owners within two points of the threshold across Boston. Its first sentence, "What we can't see.", is shown bold as a lead-in, like the other parts' lead-ins: her words of 2026-11-28 (T13y). The words were unchanged until the owner's words of 2026-12-06 (her third follow-up, same file), which add, word for word, a second sentence on the points for unfixed violations; the rest is unchanged.
 Kind: owner
 
-> What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, and unregistered rental units. Across Boston, {count} owners are within two points of the threshold, so a single unseen violation could put them on the list.
+> What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, and unregistered rental units. Points for unfixed violations are left out too: public data shows them only partly, through housing court cases. Across Boston, {count} owners are within two points of the threshold, so a single unseen violation could put them on the list.
 
 ## How to use this page
 

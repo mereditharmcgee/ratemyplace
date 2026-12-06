@@ -899,7 +899,9 @@ POINTS_TABLE = [
 ]
 POINTS_UNDER = ["Owners make the list at 6 points if they own 1 to 50 units, 10 points for 51 to 500, and 14 points "
                 "for 501 or more.",
-                "The counts in this section do not include points from housing court cases."]
+                # the owner's words of 2026-12-06 (her third follow-up)
+                "The counts in this section do not include points for unfixed violations, which public data shows "
+                "only through housing court cases."]
 POINTS_CAPTION = "An owner with buildings that earn points in more than one district is counted in each of them."
 # T13w: her sentence of 2026-11-28, shown after the caption in the same line
 POINTS_FINES = "Fines are added up across all of an owner's rental buildings in Boston."  # T13x B (was: "... owner's buildings ...", T13w)
@@ -910,8 +912,9 @@ MAIN_ONLY_LINE = '<p class="main-only" data-view="wider" hidden>This part is sho
 SAME_BOTH_LINE = '<p class="main-only" data-view="wider" hidden>%s</p>' % SAME_BOTH
 POINTS_UNSEEN = (
     "What we can't see. Two kinds of points can't be checked with public data: emergency violations that reach court, "
-    "and unregistered rental units. Across Boston, fewer than 5 owners are within two points of the threshold, so a "
-    "single unseen violation could put them on the list.")
+    "and unregistered rental units. Points for unfixed violations are left out too: public data shows them only "
+    "partly, through housing court cases. Across Boston, fewer than 5 owners are within two points of the "
+    "threshold, so a single unseen violation could put them on the list.")
 POINTS_COUNTS = {1: 22, 2: 24, 3: 38, 4: 52, 5: 30, 6: 17, 7: 34, 8: 51, 9: 37}
 
 
