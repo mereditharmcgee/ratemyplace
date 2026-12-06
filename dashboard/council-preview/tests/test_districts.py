@@ -885,10 +885,9 @@ POINTS_LABEL = "This analysis is an estimate built from partial public data. It 
 POINTS_INTRO = (
     "How Docket #1958 would work, using public data. The proposed ordinance gives owners points for certain problems, "
     "and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public "
-    "data. The answer depends on something the ordinance leaves open: whether fines add up per owner or per building. "
-    "Public data can't show exactly who the list would catch, because ISD works from fuller records. What it can "
-    "show is what the points would be made of. Two of the six kinds of points can't be checked with public data at "
-    "all.")
+    "data. The ordinance leaves one thing open: whether fines add up per owner or per building. Public data can't "
+    "show exactly who the list would catch, because ISD works from fuller records. What it can show is what the "
+    "points we can check would be made of.")
 POINTS_TABLE = [
     ("Property is on the city's Problem Properties list", "4 per property", "Yes"),
     ("Owner doesn't fix a violation an inspector cited, and the city takes enforcement action", "2 per violation",

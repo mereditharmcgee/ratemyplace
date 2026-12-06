@@ -327,10 +327,10 @@ Kind: approved
 > How Docket #1958 would work, using public data.
 
 ### points-intro-rest
-Source: the brief, the ordinance section's intro, sentences 2 to 7, with sentence 6 changed in the owner's words of 2026-11-26. Sentences 5 and 6 replaced by the owner's words of 2026-12-06, word for word (her follow-up, docs/coordination/2026-12-05-council-scope-answers.md in the main checkout); every other sentence unchanged. The build no longer checks the data for a statement here.
+Source: the brief, the ordinance section's intro, sentences 2 to 7, with sentence 6 changed in the owner's words of 2026-11-26. Sentences 5 and 6 replaced by the owner's words of 2026-12-06, word for word (her follow-up, docs/coordination/2026-12-05-council-scope-answers.md in the main checkout); every other sentence unchanged. Three further edits in the owner's words of 2026-12-06 (her second follow-up, same file): sentence 4 reworded to "The ordinance leaves one thing open: ...", sentence 6 tightened to "the points we can check", and the last sentence ("Two of the six kinds of points ...") deleted. The build no longer checks the data for a statement here.
 Kind: owner
 
-> The proposed ordinance gives owners points for certain problems, and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public data. The answer depends on something the ordinance leaves open: whether fines add up per owner or per building. Public data can't show exactly who the list would catch, because ISD works from fuller records. What it can show is what the points would be made of. Two of the six kinds of points can't be checked with public data at all.
+> The proposed ordinance gives owners points for certain problems, and owners who pass a threshold go on a public list. We scored every Boston owner we could, using only public data. The ordinance leaves one thing open: whether fines add up per owner or per building. Public data can't show exactly who the list would catch, because ISD works from fuller records. What it can show is what the points we can check would be made of.
 
 ### points-table-caption
 Source: Own, written for this page (2026-11-26): names the points table. The table's cells are the brief's "Points table", listed under Labels.
