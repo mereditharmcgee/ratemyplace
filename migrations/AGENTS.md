@@ -1,6 +1,6 @@
 # `migrations/` — D1 Schema Changes
 
-Cloudflare D1 (SQLite). 36 migrations, `0001` through `0036`.
+Cloudflare D1 (SQLite). Migrations `0001` through `0036`, then `0040` (`0037` to `0039` belong to other branches; see the `0040` note below).
 
 ---
 
@@ -191,6 +191,19 @@ a pending row's key is a leftover. It was rejected before August 26, 2026, when 
 began deleting the file. Or its review was deleted before review deletes removed files, its
 delete failed at the decision, or its upload never got a row. Remove those by hand.
 
+**`0040` (parcel privacy) is NOT applied anywhere yet.** `0037` and `0038` live on
+`feat/tenant-protections` (already on production) and `0039` is reserved, so this branch skips to
+`0040`. It is one `CREATE TABLE IF NOT EXISTS parcel_privacy`: additive and idempotent, and no
+live code reads it, so it can be applied before the code that uses it deploys. It holds the data
+dashboard's owner-occupant flag and small-building flag per parcel, with no names. Until the
+table is loaded, the site treats every parcel as unknown: a person's owner of record name is
+hidden and every reviewed building is displayed as small. Fill it in three steps, none of which
+touch production on their own: run `dashboard/pipeline/export_parcel_privacy.py` (writes a
+private CSV outside the repo), then `npx tsx scripts/parcel-privacy-sql.ts --in <csv> --out <sql>`
+(writes the SQL, never runs it), then apply the migration and the SQL by hand with
+`wrangler d1 execute ratemyplace-db --remote --file`. The load ends with a `DELETE` of rows from
+older snapshots, so re-running it with a newer export replaces the table.
+
 **`app_settings` keys in use.** The table is a key/value store for operator switches; the
 records pipeline owns four, defined once in `SETTING_KEYS` in `src/lib/records/settings.ts`:
 
@@ -282,6 +295,7 @@ Dropping a column that deployed code still reads takes the site down.
 | `record_pulls`, `building_records` | Public building records from city open data. `record_pulls` is insert-only provenance, one row per source run; `building_records` holds the typed JSON payloads, unique on `(building_id, kind, source_key)` |
 | `record_corrections` | Public "report a record error" claims and their resolutions. Stores the claim and an optional email, nothing else about the filer |
 | `building_owners` | The assessor's owner of record, one row per building (newest fiscal year), with its normalized key and entity/residential flags; read by the owner of record list and landlord search (0034) |
+| `parcel_privacy` | The data dashboard's per-parcel `owner_hidden` and `small_building` flags, loaded from its export; decides whether an owner of record name shows and how reviews on small buildings display (0040) |
 | `records_queue` | Pending record pulls, one pending row per building, with reason and priority; drained by the records-scheduler Worker (sub-project C) |
 | `app_settings` | Operator switches, e.g. `records_fill_paused` |
 | `rate_limits` | Fail-closed rate limiting, keyed and windowed |
