@@ -60,15 +60,24 @@ class Flags(unittest.TestCase):
 
 
 class ParcelExport(unittest.TestCase):
-    def test_one_row_per_parcel_with_both_flags_and_no_name(self):
+    def test_one_row_per_parcel_with_both_flags(self):
         frame = epp.parcel_privacy_frame(with_display(lots()), "ordinance", "2026-12-08")
-        self.assertEqual(list(frame.columns), ["parcel_id", "owner_hidden", "small_building", "snapshot"])
+        self.assertEqual(list(frame.columns), ["parcel_id", "owner_hidden", "small_building", "snapshot", "owner"])
         rows = {row.parcel_id: (row.owner_hidden, row.small_building) for row in frame.itertuples()}
         self.assertEqual(rows, {
             "0100000001": (1, 1), "0100000002": (1, 1), "0100000003": (0, 0), "0100000004": (1, 1),
             "0100000005": (0, 1), "0100000006": (0, 1), "0100000007": (0, 1), "0100000008": (0, 1),
         })
         self.assertTrue((frame.snapshot == "2026-12-08").all())
+
+    def test_names_only_flagged_owners(self):
+        frame = epp.parcel_privacy_frame(with_display(lots()), "ordinance", "2026-12-08")
+        owners = dict(zip(frame.parcel_id, frame.owner))
+        self.assertEqual(owners["0100000001"], "DOE JANE")
+        self.assertEqual(owners["0100000002"], "DOE FAMILY TRUST")
+        self.assertEqual(owners["0100000004"], "ROE MARY")
+        for pid in ("0100000003", "0100000005", "0100000006", "0100000007", "0100000008"):
+            self.assertEqual(owners[pid], "", pid)
 
     def test_a_repeated_parcel_keeps_the_more_private_value(self):
         r = with_display(lots())
@@ -78,6 +87,8 @@ class ParcelExport(unittest.TestCase):
         frame = epp.parcel_privacy_frame(pd.concat([r, twin]), "ordinance", "2026-12-08")
         row = frame[frame.parcel_id == "0100000003"].iloc[0]
         self.assertEqual((row.owner_hidden, row.small_building), (1, 1))
+        # The flagged twin carries the name; the unflagged row never contributes one.
+        self.assertEqual(row.owner, "ROE JOHN")
         self.assertEqual(int((frame.parcel_id == "0100000003").sum()), 1)
 
     def test_writes_a_csv_outside_the_repo_and_refuses_one_inside(self):
@@ -90,10 +101,11 @@ class ParcelExport(unittest.TestCase):
             with open(path, newline="", encoding="utf-8") as f:
                 rows = list(csv.DictReader(f))
             self.assertEqual(len(rows), 8)
-            self.assertEqual(rows[0], {"parcel_id": "0100000001", "owner_hidden": "1", "small_building": "1", "snapshot": "2026-12-08"})
+            self.assertEqual(rows[0], {"parcel_id": "0100000001", "owner_hidden": "1", "small_building": "1", "snapshot": "2026-12-08", "owner": "DOE JANE"})
             with open(path, encoding="utf-8") as f:
                 text = f.read()
-            for name in lots().OWNER:
+            # Only flagged owners are named in the file.
+            for name in ("ROE JOHN", "ROE PAT", "EXAMPLE HOLDINGS LLC", "EXAMPLE CONDOMINIUM TRUST", "ROE SAM"):
                 self.assertNotIn(name, text)
         with self.assertRaises(SystemExit):
             epp.write_csv(frame, os.path.join(epp.REPO, "parcel-privacy.csv"))

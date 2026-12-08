@@ -4,7 +4,7 @@
   python export_parcel_privacy.py --out PATH.csv   write somewhere else (never inside the repo)
 
 Run after build.py. It reads work/build.pkl and writes one CSV. It changes no rule, no dashboard
-page and no file export.py writes. The CSV holds no owner name, one row per residential lot:
+page and no file export.py writes. One row per residential lot:
 
   parcel_id       the lot's main assessing record PID, 10 digits with the leading zero. That is
                   the form the main site keeps in buildings.parcel_id and building_owners.parcel_id
@@ -14,6 +14,13 @@ page and no file export.py writes. The CSV holds no owner name, one row per resi
   small_building  1 when the lot has 6 or fewer units or no reliable count: the unit half of the
                   same flag (privacy_flags.small_building).
   snapshot        the date of the pull the build came from (America/New_York).
+  owner           the assessor's OWNER as recorded (whitespace collapsed), ONLY on rows with
+                  owner_hidden = 1, and blank on every other row. The site's loader turns it into
+                  the site's own owner key, so a flagged owner is hidden on the site even where the
+                  site holds no owner row for that parcel. No unflagged parcel's owner is written.
+
+The file holds names of flagged owners: keep it private and outside the repo (write_csv refuses
+a path inside it).
 
 A lot whose main record is not a PID the site holds (a condo lot keyed on its condo main record,
 another record on a multi-record lot) simply has no row the site can match; the site then falls
@@ -34,7 +41,7 @@ DEFAULT_OUT = os.environ.get(
     "PARCEL_PRIVACY_OUT",
     os.path.join(os.path.expanduser("~"), "rmp-private", "2026-12-08-round1", "parcel-privacy.csv"),
 )
-COLUMNS = ["parcel_id", "owner_hidden", "small_building", "snapshot"]
+COLUMNS = ["parcel_id", "owner_hidden", "small_building", "snapshot", "owner"]
 
 
 def snapshot_date(pull_log):
@@ -47,13 +54,20 @@ def parcel_privacy_frame(buildings, policy, snapshot):
     r = buildings.copy()
     r["owner_raw"], r["own_key"], r["own_class"] = owner_columns(r)
     pid = r.PID.astype("string").str.replace(r"\.0$", "", regex=True).str.zfill(10)
+    hidden = owner_hidden(r, policy).astype(bool)
     out = pd.DataFrame({
         "parcel_id": pid,
-        "owner_hidden": owner_hidden(r, policy).astype(bool).astype(int),
+        "owner_hidden": hidden.astype(int),
         "small_building": small_building(r).astype(bool).astype(int),
+        # The name travels only on a flagged row; every other row carries a blank.
+        "owner": r.owner_raw.where(hidden, "").fillna("").astype(str),
     })
     out = out[pid.str.fullmatch(r"\d{10}").fillna(False).astype(bool)]
-    out = out.groupby("parcel_id", as_index=False)[["owner_hidden", "small_building"]].max()
+    flags = out.groupby("parcel_id", as_index=False)[["owner_hidden", "small_building"]].max()
+    # A flagged parcel's owner: the first non-blank owner among its flagged rows.
+    names = out[out.owner_hidden.eq(1) & out.owner.ne("")].groupby("parcel_id", as_index=False)["owner"].first()
+    out = flags.merge(names, on="parcel_id", how="left")
+    out["owner"] = out.owner.where(out.owner_hidden.eq(1), "").fillna("")
     out["snapshot"] = snapshot
     return out.sort_values("parcel_id").reset_index(drop=True)[COLUMNS]
 
@@ -81,6 +95,7 @@ def main(argv):
     frame = parcel_privacy_frame(bd["buildings"], OWNER_NAME_POLICY, snapshot_date(bd["pull_log"]))
     write_csv(frame, out)
     # Counts only: never a name, never a parcel id.
+    assert not (frame.owner.ne("") & frame.owner_hidden.ne(1)).any(), "an unflagged parcel carries a name"
     print("policy", OWNER_NAME_POLICY, "| parcels", len(frame), "| owner_hidden", int(frame.owner_hidden.sum()),
           "| small_building", int(frame.small_building.sum()), "| snapshot", frame.snapshot.iloc[0] if len(frame) else "-")
     print("written", os.path.abspath(out))
