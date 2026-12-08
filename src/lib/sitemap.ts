@@ -1,12 +1,13 @@
 // Sitemap data and rendering, design spec Section 6. Included: an allowlist of static
-// pages; every Boston building with a parcel; any other building, and any landlord, with an
-// approved review. Excluded by construction: auth, profile, admin, review forms, property
+// pages; every Boston building with a parcel; any other building, and any landlord whose name
+// reads as a business (businessWords.ts), with an approved review. Excluded by construction: auth, profile, admin, review forms, property
 // managers (their pages carry the named-party threshold and are reachable from buildings).
 //
 // No date in these files comes from a review. A lastmod that moved when a review was approved
 // would tell anyone watching the sitemap the day a tenant posted, so a building's lastmod
 // reads only its own row and its record pulls, and a landlord entry carries none.
 import type { RecordsDb } from './records/types';
+import { isBusinessName } from './businessWords';
 
 // The council district pages: plain files under public/districts/, built by dashboard/council-preview
 // and served as they are (no Astro page, so no canonical, og or JSON-LD head; smoke does not index-probe
@@ -87,13 +88,18 @@ export interface LandlordSitemapEntry {
   slug: string;
 }
 
+/**
+ * Only landlords whose name reads as a business (`isBusinessName`): a page named for what may be
+ * a private person is served noindex and stays out of the sitemap (privacy round 1). The name is
+ * read to decide and never returned.
+ */
 export async function landlordSitemapEntries(db: RecordsDb): Promise<LandlordSitemapEntry[]> {
   const { results } = await db
     .prepare(
-      "SELECT l.slug FROM landlords l WHERE EXISTS (SELECT 1 FROM buildings b JOIN reviews r ON r.building_id = b.id AND r.status = 'approved' WHERE b.landlord_id = l.id) ORDER BY l.id",
+      "SELECT l.slug, l.name FROM landlords l WHERE EXISTS (SELECT 1 FROM buildings b JOIN reviews r ON r.building_id = b.id AND r.status = 'approved' WHERE b.landlord_id = l.id) ORDER BY l.id",
     )
-    .all<LandlordSitemapEntry>();
-  return results;
+    .all<{ slug: string; name: string | null }>();
+  return results.filter((row) => isBusinessName(row.name)).map((row) => ({ slug: row.slug }));
 }
 
 export function toLastmod(unixSeconds: number): string {

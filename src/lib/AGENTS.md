@@ -616,6 +616,16 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
 
 ### Search, page metadata, and the sitemap
 
+- **`businessWords.ts` decides whether a landlord or property manager page is indexed.** A
+  name with none of its words (whole-word, case-insensitive, "L.L.C." and "Inc." match) may
+  be a private person a reviewer named, so the page sets `noindex` in the meta and the
+  `X-Robots-Tag` header, and `landlordSitemapEntries` leaves it out. Edit the two word lists
+  there and nowhere else. Neither page renders a stored profile field (description, website,
+  phone, email, company name) and neither reads them; admin editing keeps them.
+  `landlordProfilePrivacy.test.ts` renders both pages with every field filled.
+  `scripts/sql/landlord-profile-fields.sql` lists which profiles still hold one, by slug and
+  field name only.
+
 - **`searchSql.ts` is the only spelling of the query-mode buildings query.**
   `buildingSearchWhere`, `buildingSearchSelect` and `buildingSearchOrder` are shared by
   `src/pages/search.astro` and `src/pages/api/search/results.ts`, so the page and the

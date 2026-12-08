@@ -113,7 +113,7 @@ suite('sitemap', () => {
     // No lastmod: the only landlord timestamps are review dates and the profile's own
     // created/updated time, which is usually set while an admin moderates a review.
     const db = createRecordsTestDb();
-    await db.prepare("INSERT INTO landlords (id, name, slug) VALUES ('l1', 'A', 'a'), ('l2', 'B', 'b'), ('l3', 'C', 'c')").run();
+    await db.prepare("INSERT INTO landlords (id, name, slug) VALUES ('l1', 'A Realty', 'a'), ('l2', 'B Realty', 'b'), ('l3', 'C Realty', 'c')").run();
     await insertBuilding(db, { id: 'x', slug: 'x' });
     await insertBuilding(db, { id: 'y', slug: 'y', parcel_id: '2' });
     await insertBuilding(db, { id: 'z', slug: 'z', parcel_id: '3' });
@@ -124,6 +124,20 @@ suite('sitemap', () => {
     await review(db, 'y', 1_710_000_000);
     await review(db, 'z', 1_720_000_000, 'pending');
     expect(await landlordSitemapEntries(db)).toEqual([{ slug: 'a' }]);
+  });
+
+  it('leaves out a reviewed landlord whose name carries no business word', async () => {
+    // Privacy round 1: such a page may name a private person, so it is noindex and unlisted.
+    const db = createRecordsTestDb();
+    await db
+      .prepare("INSERT INTO landlords (id, name, slug) VALUES ('l1', 'Quillfeather Properties', 'qp'), ('l2', 'Margo Quillfeather', 'mq'), ('l3', 'Hollowmere L.L.C.', 'hm')")
+      .run();
+    for (const [id, landlord] of [['x', 'l1'], ['y', 'l2'], ['z', 'l3']]) {
+      await insertBuilding(db, { id, slug: id, parcel_id: id });
+      await db.prepare('UPDATE buildings SET landlord_id = ? WHERE id = ?').bind(landlord, id).run();
+      await review(db, id, 1_700_000_000);
+    }
+    expect(await landlordSitemapEntries(db)).toEqual([{ slug: 'qp' }, { slug: 'hm' }]);
   });
 
   it('renders valid XML with escaped locations and ISO dates', () => {
@@ -165,7 +179,7 @@ function createContext(db: unknown, url: string, params: Record<string, string> 
 suite('sitemap routes', () => {
   async function seeded(): Promise<TestD1Database> {
     const db = createRecordsTestDb();
-    await db.prepare("INSERT INTO landlords (id, name, slug) VALUES ('l1', 'A', 'acme-realty')").run();
+    await db.prepare("INSERT INTO landlords (id, name, slug) VALUES ('l1', 'Acme Realty', 'acme-realty')").run();
     await insertBuilding(db, { id: 'a', slug: 'a', parcel_id: '1' });
     await db.prepare("UPDATE buildings SET landlord_id = 'l1' WHERE id = 'a'").run();
     await review(db, 'a', 1_700_000_000);
