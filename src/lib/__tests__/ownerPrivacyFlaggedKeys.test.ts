@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  BO_OWNER_FLAGGED_SQL,
   INDIVIDUAL_OWNER_LABEL,
   OWNER_FLAGGED_SQL,
   initialOwnerKey,
@@ -14,7 +15,7 @@ import {
   ownerPrivacyFacts,
 } from '../records/ownerPrivacy';
 import { loadOwnerList, ownerOfRecordDisplay, searchOwnerNames } from '../records/ownerList';
-import { ownerKey } from '../records/ownerOfRecord';
+import { isEntityOwner, ownerKey } from '../records/ownerOfRecord';
 import { allSitemaps, publicJson, publicSiteDb, renderBuilding, renderOwnerList, renderSearch, seedBuilding, seedParcelPrivacy, seedReview, visibleText } from './helpers/publicSite';
 import { sqliteAvailable, type TestD1Database } from './helpers/sqliteD1';
 
@@ -104,7 +105,7 @@ suite('looseOwnerKeySql', () => {
     expect(migration).toContain(`ON parcel_privacy(${initialOwnerKeySql('owner_key')}) WHERE owner_hidden = 1;`);
     expect(migration).toContain(`ON building_owners(${initialOwnerKeySql('owner_key')});`);
     const db = await publicSiteDb();
-    const plan = (await db.prepare(`EXPLAIN QUERY PLAN ${OWNER_FLAGGED_SQL}`).bind('A', 'A', 'A').all<{ detail: string }>()).results
+    const plan = (await db.prepare(`EXPLAIN QUERY PLAN ${OWNER_FLAGGED_SQL}`).bind('A', 'A', 'A', 0).all<{ detail: string }>()).results
       .map((r) => r.detail)
       .join('\n');
     expect(plan).toMatch(/idx_parcel_privacy_owner_key/);
@@ -213,5 +214,49 @@ suite('spelling variants of a flagged owner', () => {
     const db = await twoShownBuildings('J Q');
     await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: 'K L' });
     expect((await ownerPrivacyFacts(db, 'J Q', '0900000001')).flaggedKey).toBe(false);
+  });
+});
+
+suite('a business near a flagged person', () => {
+  async function storedFlag(db: TestD1Database, buildingId: string): Promise<number> {
+    const row = await db
+      .prepare(`SELECT ${BO_OWNER_FLAGGED_SQL} AS flagged FROM building_owners bo WHERE bo.building_id = ?`)
+      .bind(buildingId)
+      .first<{ flagged: number }>();
+    return Number(row!.flagged);
+  }
+
+  it.each([
+    ['shares the surname and first initial', 'QUILLFEATHER MANAGEMENT LLC', PERSON],
+    ['equals the flagged key once initials drop', 'HOLLOWMERE REALTY', 'HOLLOWMERE J REALTY'],
+  ])('is never hidden by the flag of a person when it %s', async (_label, business, flaggedKey) => {
+    expect(isEntityOwner(business)).toBe(true);
+    const db = await twoShownBuildings(business);
+    await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: flaggedKey });
+    expect((await ownerPrivacyFacts(db, business, '0900000001')).flaggedKey).toBe(false);
+    expect(await ownerOfRecordDisplay(db, 'b-2', { owner: business, condominium: false, parcelId: '0900000002' })).toMatchObject({ hidden: false });
+    expect(await storedFlag(db, 'b-1')).toBe(0);
+    expect((await renderBuilding(db, 'b-1')).html.toUpperCase()).toContain(business);
+  });
+
+  it('is still hidden by its own exact key on a flagged parcel', async () => {
+    const business = 'QUILLFEATHER MANAGEMENT LLC';
+    const db = await twoShownBuildings(business);
+    await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: ownerKey(business) });
+    expect((await ownerPrivacyFacts(db, business, '0900000001')).flaggedKey).toBe(true);
+    expect(await storedFlag(db, 'b-1')).toBe(1);
+    await expectHiddenEverywhere(db, business);
+  });
+});
+
+suite('a stored is_entity the classifier no longer agrees with', () => {
+  it('lets search ask again with the classifier as it stands now', async () => {
+    const db = await twoShownBuildings('QUILLFEATHER MARGOT');
+    await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: PERSON });
+    // Written as an entity under an older classifier; the current one reads a person.
+    await db.prepare("UPDATE building_owners SET is_entity = 1 WHERE owner_key = 'QUILLFEATHER MARGOT'").run();
+    expect(isEntityOwner('QUILLFEATHER MARGOT')).toBe(false);
+    expect(await searchOwnerNames(db, 'quillfeather')).toEqual({ matches: [], total: 0 });
+    expect(await loadOwnerList(db, 'QUILLFEATHER MARGOT', 1, NOW)).toEqual({ found: false });
   });
 });

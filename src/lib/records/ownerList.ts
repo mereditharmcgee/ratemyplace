@@ -25,6 +25,7 @@ import { ledgerModel } from './ledger';
 import { getRecordsViews, type BuildingRecordsView } from './query';
 import { MIN_PARCELS_FOR_PERSON, isEntityOwner, linkableOwnerKey, ownerKey } from './ownerOfRecord';
 import {
+  BO_GROUP_OWNER_FLAGGED_SQL,
   BO_OWNER_FLAGGED_SQL,
   HIDDEN_PARCELS_SQL,
   OWNER_SHOWN_HAVING_SQL,
@@ -122,7 +123,7 @@ export function ownerSearchSql(like: boolean): string {
     'SELECT bo.owner_key, MIN(bo.owner) AS owner, COUNT(*) AS buildings, ' +
     'COUNT(DISTINCT CASE WHEN bo.residential = 1 THEN bo.parcel_id END) AS residential_parcels, ' +
     `${HIDDEN_PARCELS_SQL} AS hidden_parcels, ${UNKNOWN_PARCELS_SQL} AS unknown_parcels, ` +
-    `${BO_OWNER_FLAGGED_SQL} AS flagged_key, ` +
+    `${BO_GROUP_OWNER_FLAGGED_SQL} AS flagged_key, MIN(bo.is_entity) AS stored_entity, ` +
     'COUNT(*) OVER () AS total ' +
     `FROM building_owners bo ${PARCEL_PRIVACY_JOIN_SQL} ` +
     (like ? "WHERE bo.owner_key LIKE ? ESCAPE '\\' " : 'WHERE bo.owner_key = ? ') +
@@ -356,6 +357,8 @@ interface OwnerSearchRow {
   hidden_parcels: number;
   unknown_parcels: number;
   flagged_key: number;
+  /** MIN of the stored is_entity: 0 when any row was written as a person. */
+  stored_entity: number;
   total: number;
 }
 
@@ -384,11 +387,21 @@ export async function searchOwnerNames(
     // The stored is_entity is the rule as it stood when the row was written. The rule as it
     // stands now decides, so a row the current rule would not link is dropped here too.
     // The owner-occupant rule has the last word over the SQL's spelling of it.
-    const allowed = rows.results.filter(
-      (row) =>
-        !ownerNameHidden(row.owner_key, factsFromRow(row)) &&
-        linkableOwnerKey({ owner: row.owner_key, condominium: false }, Number(row.residential_parcels) || 0) !== null,
-    );
+    const allowed: OwnerSearchRow[] = [];
+    for (const row of rows.results) {
+      const facts = factsFromRow(row);
+      // The SQL applied the loose matches by the stored is_entity. When the classifier as it
+      // stands now reads the key the other way, ask again with the current reading (a failed
+      // read drops the row).
+      if ((Number(row.stored_entity) === 1) !== isEntityOwner(row.owner_key)) {
+        const flagged = await readOwnerFlagged(db, row.owner_key);
+        if (flagged !== false) continue;
+        facts.flaggedKey = false;
+      }
+      if (ownerNameHidden(row.owner_key, facts)) continue;
+      if (linkableOwnerKey({ owner: row.owner_key, condominium: false }, Number(row.residential_parcels) || 0) === null) continue;
+      allowed.push(row);
+    }
     const total = Number(rows.results[0]?.total ?? 0) - (rows.results.length - allowed.length);
     return {
       matches: allowed.map((row) => ({ key: row.owner_key, owner: row.owner, buildings: Number(row.buildings) })),

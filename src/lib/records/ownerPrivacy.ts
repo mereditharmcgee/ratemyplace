@@ -14,8 +14,10 @@
 // their key is a flagged key, or equals one once hyphens, generational suffixes and
 // single-letter tokens are dropped from both (`looseOwnerKey`: "DOE JANE M", "DOE-JANE" and
 // "DOE JANE JR" are "DOE JANE"), or shares a flagged key's surname and first initial
-// (`initialOwnerKey`: "DOE JANE" and "DOE JOHN" are both "DOE J"). Hiding too much is the
-// accepted direction. Then the name is hidden everywhere: the records panel, the owner
+// (`initialOwnerKey`: "DOE JANE" and "DOE JOHN" are both "DOE J"). The two loose matches apply
+// only to owners `isEntityOwner` reads as persons, so a business ("DOE REALTY TRUST") is never
+// hidden by a person's flag; an exact key on a flagged parcel hides anyone, since the export
+// decided that parcel. Hiding too much is the accepted direction. Then the name is hidden everywhere: the records panel, the owner
 // of record list, landlord search, titles.
 // A parcel with owner rows but no `parcel_privacy` row (not in the export, or the table not
 // loaded yet) falls back to the site's own classifier: the name is hidden unless
@@ -155,36 +157,60 @@ export function initialOwnerKeySql(expr: string): string {
 }
 
 /**
- * True when `keyExpr` is a flagged key, or `looseExpr` (its loose form) is the loose form of
- * one, or `initialExpr` (its surname and first initial) is the initial key of one. Each branch
- * reads an index from migration 0040 or 0034: the partial owner_key, loose and initial indexes
- * on parcel_privacy, idx_building_owners_key, and the loose and initial indexes on
- * building_owners.
+ * True when `keyExpr` is a flagged key, or, for an owner `entityExpr` says is not an entity
+ * (0), when `looseExpr` (its loose form) is the loose form of one or `initialExpr` (its surname
+ * and first initial) is the initial key of one. Each branch reads an index from migration 0040
+ * or 0034: the partial owner_key, loose and initial indexes on parcel_privacy,
+ * idx_building_owners_key, and the loose and initial indexes on building_owners.
  */
-export function ownerFlaggedSql(keyExpr: string, looseExpr: string, initialExpr: string): string {
+export function ownerFlaggedSql(keyExpr: string, looseExpr: string, initialExpr: string, entityExpr: string): string {
   return (
     `(EXISTS (SELECT 1 FROM parcel_privacy pk WHERE pk.owner_hidden = 1 AND pk.owner_key = ${keyExpr}) ` +
     `OR EXISTS (SELECT 1 FROM building_owners fk JOIN parcel_privacy pkf ON pkf.parcel_id = fk.parcel_id ` +
     `WHERE fk.owner_key = ${keyExpr} AND pkf.owner_hidden = 1) ` +
-    `OR (${looseExpr} <> '' AND (` +
+    `OR (${entityExpr} = 0 AND ${looseExpr} <> '' AND (` +
     `EXISTS (SELECT 1 FROM parcel_privacy pl WHERE pl.owner_hidden = 1 AND ${looseOwnerKeySql('pl.owner_key')} = ${looseExpr}) ` +
     `OR EXISTS (SELECT 1 FROM building_owners fl JOIN parcel_privacy plf ON plf.parcel_id = fl.parcel_id ` +
     `WHERE ${looseOwnerKeySql('fl.owner_key')} = ${looseExpr} AND plf.owner_hidden = 1))) ` +
-    `OR (${initialExpr} <> '' AND (` +
+    `OR (${entityExpr} = 0 AND ${initialExpr} <> '' AND (` +
     `EXISTS (SELECT 1 FROM parcel_privacy pi WHERE pi.owner_hidden = 1 AND ${initialOwnerKeySql('pi.owner_key')} = ${initialExpr}) ` +
     `OR EXISTS (SELECT 1 FROM building_owners fi JOIN parcel_privacy pif ON pif.parcel_id = fi.parcel_id ` +
     `WHERE ${initialOwnerKeySql('fi.owner_key')} = ${initialExpr} AND pif.owner_hidden = 1))))`
   );
 }
 
-/** Whether one key is flagged. Binds: key, `looseOwnerKey(key)`, `initialOwnerKey(key)`. */
-export const OWNER_FLAGGED_SQL = `WITH q(k, l, i) AS (SELECT ?, ?, ?) SELECT ${ownerFlaggedSql('q.k', 'q.l', 'q.i')} AS flagged_key FROM q`;
+/**
+ * Whether one key is flagged. Binds: key, `looseOwnerKey(key)`, `initialOwnerKey(key)`, and 1
+ * when `isEntityOwner(key)` else 0 (`ownerFlaggedBinds`).
+ */
+export const OWNER_FLAGGED_SQL = `WITH q(k, l, i, e) AS (SELECT ?, ?, ?, ?) SELECT ${ownerFlaggedSql('q.k', 'q.l', 'q.i', 'q.e')} AS flagged_key FROM q`;
 
-/** `ownerFlaggedSql` for the key of a `building_owners bo` row or group. */
+/** The binds `OWNER_FLAGGED_SQL` takes for one key, with the classifier as it stands now. */
+export function ownerFlaggedBinds(key: string): [string, string, string, number] {
+  return [key, looseOwnerKey(key), initialOwnerKey(key), isEntityOwner(key) ? 1 : 0];
+}
+
+/**
+ * `ownerFlaggedSql` for the key of one `building_owners bo` row. It reads the stored
+ * `is_entity` (the classifier as it stood when the row was written); callers that gate on the
+ * current classifier (`readOwnerFlagged`) decide.
+ */
 export const BO_OWNER_FLAGGED_SQL = ownerFlaggedSql(
   'bo.owner_key',
   looseOwnerKeySql('bo.owner_key'),
   initialOwnerKeySql('bo.owner_key'),
+  'bo.is_entity',
+);
+
+/**
+ * `ownerFlaggedSql` for a `building_owners bo` group by owner_key: the loose matches apply when
+ * any row of the group was stored as a person (MIN), the hiding direction.
+ */
+export const BO_GROUP_OWNER_FLAGGED_SQL = ownerFlaggedSql(
+  'bo.owner_key',
+  looseOwnerKeySql('bo.owner_key'),
+  initialOwnerKeySql('bo.owner_key'),
+  'MIN(bo.is_entity)',
 );
 
 /** One parcel's row. Binds: canonical parcel id. */
@@ -207,7 +233,7 @@ export function factsFromRow(
  */
 export async function readOwnerFlagged(db: RecordsDb, key: string): Promise<boolean | null> {
   try {
-    const row = await db.prepare(OWNER_FLAGGED_SQL).bind(key, looseOwnerKey(key), initialOwnerKey(key)).first<{ flagged_key: number }>();
+    const row = await db.prepare(OWNER_FLAGGED_SQL).bind(...ownerFlaggedBinds(key)).first<{ flagged_key: number }>();
     return Number(row?.flagged_key ?? 0) === 1;
   } catch (error) {
     logFactsFailure('owner_privacy_flagged_read_failed', error);
