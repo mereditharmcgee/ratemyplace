@@ -90,7 +90,8 @@ suite('looseOwnerKeySql', () => {
     for (const raw of raws) {
       const key = ownerKey(raw)!;
       const row = await db
-        .prepare(`SELECT ${looseOwnerKeySql('?1')} AS loose, ${initialOwnerKeySql('?1')} AS initial`)
+        // Bind once through a one-row CTE: Node 22's sqlite rejects a ?1 repeated this many times.
+        .prepare(`WITH t(k) AS (VALUES (?)) SELECT ${looseOwnerKeySql('t.k')} AS loose, ${initialOwnerKeySql('t.k')} AS initial FROM t`)
         .bind(key)
         .first<{ loose: string; initial: string }>();
       expect(row!.loose, raw).toBe(looseOwnerKey(key));
