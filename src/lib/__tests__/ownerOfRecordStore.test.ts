@@ -322,7 +322,7 @@ suite('the pull writes the owner row with the assessor rows', () => {
 });
 
 suite('the owner link on the records panel', () => {
-  const entity = { owner: 'EXAMPLE HOLDINGS LLC', condominium: false };
+  const entity = { owner: 'EXAMPLE HOLDINGS LLC', condominium: false, parcelId: null };
   // The panel always passes the assessor row it shows, parcel included: the owner-occupant rule
   // reads that parcel's own parcel_privacy row (ownerPrivacy.ts).
   const person = { owner: 'DOE JANE', condominium: false, parcelId: '0100000001' };
@@ -378,11 +378,11 @@ suite('the owner link on the records panel', () => {
     await addOwnedBuilding(db, 'b-1', '12 Example Rd');
     await insertBuilding(db, { id: 'b-none', address: '16 Example Rd' });
     expect(await ownerOfRecordHref(db, 'b-1', { ...entity, condominium: true })).toBeNull();
-    expect(await ownerOfRecordHref(db, 'b-1', { owner: null, condominium: false })).toBeNull();
+    expect(await ownerOfRecordHref(db, 'b-1', { owner: null, condominium: false, parcelId: null })).toBeNull();
     expect(await ownerOfRecordHref(db, 'b-1', null)).toBeNull();
     expect(await ownerOfRecordHref(db, 'b-none', entity)).toBeNull();
     // A stored row under a different name than the panel shows is not this owner's list.
-    expect(await ownerOfRecordHref(db, 'b-1', { owner: 'OTHER HOLDINGS LLC', condominium: false })).toBeNull();
+    expect(await ownerOfRecordHref(db, 'b-1', { owner: 'OTHER HOLDINGS LLC', condominium: false, parcelId: null })).toBeNull();
   });
 
   it('stays plain text, without throwing, before the migration and while the table is empty', async () => {
@@ -585,7 +585,7 @@ suite('owner names in landlord search', () => {
     await insertOwnerRow(db, { ...row, isEntity: 1 });
     expect(await searchOwnerNames(db, 'doe')).toEqual({ matches: [], total: 0 });
     expect(await loadOwnerList(db, 'DOE FAMILY TRUST', 1, NOW)).toEqual({ found: false });
-    expect(await ownerOfRecordHref(db, 'b-home', { owner: 'DOE FAMILY TRUST', condominium: false })).toBeNull();
+    expect(await ownerOfRecordHref(db, 'b-home', { owner: 'DOE FAMILY TRUST', condominium: false, parcelId: '0100000001' })).toBeNull();
   });
 
   it('reads LIKE wildcards in the typed name literally', async () => {
