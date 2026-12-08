@@ -227,6 +227,27 @@ that forgets it gets the private display. The dispute route matches the label th
 so `disputeTarget.ts` reads the same flag. `smallBuildingReviewDisplay.test.ts` covers the
 three pages, the other public surfaces and unit numbers.
 
+### `redaction.ts`, `moderation.ts`: moderator tools (privacy round 1)
+
+A redaction (`review_redactions`, migration 0043) hides a span of a text field, a whole text
+field, or one answer, from the public version of a review. The review row is never changed:
+public pages read the active redactions and apply them at render time (`redactReviews`), text
+becomes `REDACTION_MARKER` and a redacted answer's columns become null. `ReviewCard` calls
+`ensureRedacted`, so a review that did not pass through `redactReviews` (or `redactReview` in
+a test) shows every redactable field withheld; a failed read of the table withholds too. A new
+page that renders reviews must call `redactReviews` first. Scores, issue flags and the
+recommend answer are not redactable. Each redaction keeps the hidden words and a hash of the
+whole field, so after an author edit it re-finds the words (`refound`), keeps hiding a changed
+whole field (`changed`) or shows the admin it has nothing left to hide (`stale`).
+
+Send-back is status `'rejected'` with `sent_back_at` set (`isSentBack`, migration 0044). Anything
+that treats rejected specially must check `isSentBack` first. It never sends the rejection
+notice or email; any admin status change and any author edit clears the `sent_back_*` columns
+(`CLEAR_SENT_BACK_SQL`). An author edit first saves the previous review to `review_revisions` in
+the same batch (`revisionSnapshotStatement`), and `REVISION_COLUMNS` must list every column the
+edit route writes (`moderationTools.test.ts` checks it). Reviewer-facing words are SLOT constants
+in `ownerSlots.ts`.
+
 ### `reviewEdit.ts` and `tenure.ts`: a review edit changes only what it sends
 
 The reviewer's edit page starts every select at the stored answer, so an untouched save

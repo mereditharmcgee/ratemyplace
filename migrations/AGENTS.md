@@ -1,6 +1,6 @@
 # `migrations/` — D1 Schema Changes
 
-Cloudflare D1 (SQLite). Migrations `0001` through `0036`, then `0040` (`0037` to `0039` belong to other branches; see the `0040` note below).
+Cloudflare D1 (SQLite). Migrations `0001` through `0036`, then `0040` to `0044` (`0037` to `0039` belong to other branches; see the `0040` and `0041` to `0044` notes below).
 
 ---
 
@@ -204,6 +204,28 @@ private CSV outside the repo), then `npx tsx scripts/parcel-privacy-sql.ts --in 
 `wrangler d1 execute ratemyplace-db --remote --file`. The load ends with a `DELETE` of rows from
 older snapshots, so re-running it with a newer export replaces the table.
 
+**`0041` to `0044` (moderator tools, privacy round 1) are NOT applied anywhere yet.** Apply all
+four with `wrangler d1 execute ratemyplace-db --remote --file`, in order, BEFORE the code that
+uses them is pushed or previewed (previews share the production D1 binding). The live code reads
+and writes none of the new values, so each is safe to apply first. Back up `audit_logs` and
+`notifications` first and compare row counts after.
+
+- `0041` rebuilds `audit_logs` (create `audit_logs_v6`, copy every row with its id, drop, rename,
+  recreate the four indexes). Its CHECK list is `0038`'s (from `feat/tenant-protections`,
+  `verification_viewed` included) plus `review_redacted`, `review_redaction_undone`,
+  `review_sent_back` and `review_landlord_updated`. It runs on `0030`'s table or `0038`'s.
+- `0042` rebuilds `notifications` the same way (`notifications_v3`, two indexes). Its CHECK list
+  is `0037`'s plus `review_sent_back`. It runs on `0021`'s table or `0037`'s.
+- `0043` adds `review_redactions` and `review_revisions`: `CREATE ... IF NOT EXISTS` only,
+  idempotent.
+- `0044` adds four nullable columns to `reviews` (`sent_back_at`, `sent_back_reason` with a
+  CHECK of the five reasons, `sent_back_by`, `sent_back_note`). ALTER TABLE ADD COLUMN, so NOT
+  re-runnable: check `PRAGMA table_info(reviews)` first.
+
+A later rebuild of either table starts from `0041`'s or `0042`'s list.
+`src/lib/__tests__/moderationMigrations.test.ts` holds `0037`'s and `0038`'s lists as fixtures
+and fails if a rebuilt list stops being a superset of them.
+
 **`app_settings` keys in use.** The table is a key/value store for operator switches; the
 records pipeline owns four, defined once in `SETTING_KEYS` in `src/lib/records/settings.ts`:
 
@@ -291,6 +313,8 @@ Dropping a column that deployed code still reads takes the site down.
 | `disputes` | Landlord dispute submissions and resolutions |
 | `audit_logs` | Destructive admin actions, old value → new value |
 | `notifications` | In-app tenant notifications |
+| `review_redactions` | Moderator redactions of a review: the hidden text kept privately, its position and hash, who, when, a note, and the undo. Applied at render time; the review row is never changed (0043) |
+| `review_revisions` | The previous version of a review, as JSON, saved before each author edit (0043) |
 | `saved_buildings` | Bookmarks |
 | `record_pulls`, `building_records` | Public building records from city open data. `record_pulls` is insert-only provenance, one row per source run; `building_records` holds the typed JSON payloads, unique on `(building_id, kind, source_key)` |
 | `record_corrections` | Public "report a record error" claims and their resolutions. Stores the claim and an optional email, nothing else about the filer |
