@@ -9,14 +9,16 @@ import {
   type RedactionTextField,
 } from '../../lib/redactionFields';
 import { SEND_BACK_REASONS, SEND_BACK_REASON_ADMIN_LABELS, isSendBackReason, type SendBackReason } from '../../lib/sendBackReasons';
+import { redactionHits, spanSelectionProblem, type RedactionHit } from '../../lib/redactionMatch';
 
 // The moderator tools on one review in the admin reviews panel (privacy round 1, piece 5).
 // They replace the old "Edit review" link, which only opened the author's own edit page and
 // so sent an admin away. Everything here is admin-only wording; nothing renders publicly.
 //
 // Redact: select words in a text field and press "Redact selection", or remove a whole field
-// or answer. A selection hides those words everywhere in the title, text and comments, in any
-// letter case. The review row never changes; public pages hide the redacted parts at render
+// or answer. A selection hides those words, as whole words in any letter case, everywhere in
+// the title, text and comments; before it is saved the panel shows how many places that is,
+// with a short preview of each (redactionMatch.ts counts them the same way the server does). The review row never changes; public pages hide the redacted parts at render
 // time. Undo keeps the row and marks it undone. Every action writes an audit row server-side.
 
 interface Props {
@@ -96,6 +98,8 @@ export default function ReviewModerationTools({ reviewId, onSentBack }: Props) {
   const [landlordName, setLandlordName] = useState('');
   const [managerName, setManagerName] = useState('');
   const blocks = useRef<Partial<Record<RedactionTextField, HTMLElement | null>>>({});
+  /** A selection waiting for the admin to confirm, with every place it would hide. */
+  const [pending, setPending] = useState<{ field: RedactionTextField; start: number; end: number; hits: Array<RedactionHit<RedactionTextField>> } | null>(null);
 
   const load = async () => {
     try {
@@ -142,15 +146,30 @@ export default function ReviewModerationTools({ reviewId, onSentBack }: Props) {
     }
   };
 
-  const redactSelection = async (field: RedactionTextField) => {
+  // Step one: check the selection and show every place it would hide. Nothing is saved yet.
+  const previewSelection = (field: RedactionTextField) => {
     const block = blocks.current[field];
     const offsets = block ? selectionOffsets(block) : null;
-    if (!offsets) {
+    const text = view?.review.fields[field] ?? null;
+    if (!offsets || text === null) {
       alert(`Select the words to hide inside "${REDACTION_FIELD_LABELS[field]}" first.`);
       return;
     }
-    if (await send(`/api/admin/reviews/${reviewId}/redactions`, 'POST', { field, kind: 'span', start: offsets[0], end: offsets[1], note })) {
+    const problem = spanSelectionProblem(text, offsets[0], offsets[1]);
+    if (problem) {
+      alert(problem);
+      return;
+    }
+    const fields = REDACTION_TEXT_FIELDS.map((f) => [f, view?.review.fields[f] ?? null] as const);
+    setPending({ field, start: offsets[0], end: offsets[1], hits: redactionHits(fields, text.slice(offsets[0], offsets[1])) });
+  };
+
+  // Step two: save it.
+  const confirmSelection = async () => {
+    if (!pending) return;
+    if (await send(`/api/admin/reviews/${reviewId}/redactions`, 'POST', { field: pending.field, kind: 'span', start: pending.start, end: pending.end, note })) {
       setNote('');
+      setPending(null);
       window.getSelection()?.removeAllRanges();
     }
   };
@@ -226,7 +245,7 @@ export default function ReviewModerationTools({ reviewId, onSentBack }: Props) {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => redactSelection(field)}
+                  onClick={() => previewSelection(field)}
                   className="px-3 py-1 text-xs font-semibold bg-red-700 text-white rounded-[4px] hover:bg-red-800 disabled:opacity-50"
                 >
                   Redact selection
@@ -243,6 +262,48 @@ export default function ReviewModerationTools({ reviewId, onSentBack }: Props) {
             </div>
           );
         })}
+
+        {pending && (
+          <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-[6px]" data-redact-preview>
+            <p className="text-sm font-semibold text-amber-900" data-redact-preview-count>
+              Hides {pending.hits.length} {pending.hits.length === 1 ? 'place' : 'places'}
+            </p>
+            <ul className="mt-1 space-y-1 text-xs text-gray-700">
+              {pending.hits.slice(0, 5).map((hit, i) => (
+                <li key={i} data-redact-preview-hit>
+                  <span className="font-medium text-gray-500">{REDACTION_FIELD_LABELS[hit.field]}: </span>
+                  {hit.before.length > 0 && '...'}
+                  {hit.before}
+                  <mark className="bg-red-100 text-red-900">{hit.match}</mark>
+                  {hit.after}
+                  {hit.after.length > 0 && '...'}
+                </li>
+              ))}
+              {pending.hits.length > 5 && <li>and {pending.hits.length - 5} more</li>}
+            </ul>
+            <p className="mt-2 text-xs text-amber-900" data-redact-preview-hint>
+              Only these exact words are hidden. Other forms of a name, such as a first name alone or a hyphenated name, need their own redaction.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={confirmSelection}
+                className="px-3 py-1 text-xs font-semibold bg-red-700 text-white rounded-[4px] hover:bg-red-800 disabled:opacity-50"
+              >
+                Confirm redaction
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPending(null)}
+                className="px-3 py-1 text-xs font-semibold bg-white text-gray-700 border border-gray-300 rounded-[4px] hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         {answersWithValues.length > 0 && (
           <div className="mt-2">

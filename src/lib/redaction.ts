@@ -10,7 +10,7 @@
 // redactable field is withheld (text replaced by the marker, answers left out), never shown.
 //
 // A span redaction hides its words wherever they appear in the review's free text: every
-// occurrence, in any letter case and with any run of whitespace between words, in the title,
+// whole-word occurrence, in any letter case and with any run of whitespace between words, in the title,
 // the text and the comments alike, not only the place the admin selected. The words are found
 // afresh on every render, so an author edit that moves or repeats them is still covered. If an
 // edit takes the words out of every field the redaction is stale: it hides nothing, the
@@ -29,6 +29,7 @@ import {
   type RedactionKind,
 } from './redactionFields';
 import { logError } from './logger';
+import { spansFor } from './redactionMatch';
 import type { RecordsDb } from './records/types';
 
 export interface RedactionRow {
@@ -64,32 +65,9 @@ export async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/**
- * A pattern for the removed words: case-insensitive, and any whitespace run between words
- * matches any other. `u` keeps case folding from changing a match's length, so the indices
- * are the text's own. Null for words that are only whitespace.
- */
-function wordsPattern(words: string): RegExp | null {
-  const parts = words.trim().split(/\s+/).filter((part) => part !== '');
-  if (parts.length === 0) return null;
-  const escaped = parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp(escaped.join('\\s+'), 'giu');
-}
-
-/**
- * Every place a span redaction's words appear in `current`, as [start, end) pairs, any letter
- * case. Null when they appear nowhere in it.
- */
-export function spansFor(current: string, redaction: Pick<RedactionRow, 'original_text'>): Array<[number, number]> | null {
-  const pattern = wordsPattern(redaction.original_text);
-  if (!pattern) return null;
-  const found: Array<[number, number]> = [];
-  for (const match of current.matchAll(pattern)) {
-    if (match[0] === '') continue;
-    found.push([match.index!, match.index! + match[0].length]);
-  }
-  return found.length === 0 ? null : found;
-}
+// Where a span's words appear: whole words, any case and spacing (redactionMatch.ts, shared
+// with the admin preview so both count the same places).
+export { spansFor };
 
 /**
  * The redactions that bear on one text field: every span redaction of the review, whichever

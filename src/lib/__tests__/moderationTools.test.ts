@@ -642,3 +642,50 @@ describe.skipIf(!sqliteAvailable)('a hidden answer shows the marker in place of 
     expect(html).not.toContain('data-redacted-answer');
   });
 });
+
+describe.skipIf(!sqliteAvailable)('span redactions match whole words', () => {
+  const WORDS = 'It was fine, mostly. We lived in the back unit and Quillfeather Zephyrine lived in the front.';
+
+  async function site(): Promise<TestD1Database> {
+    const db = await publicSiteDb();
+    await seedBuilding(db, { id: 'bldg-1', slug: 'bldg-1', address: '12 Fictional Way' });
+    await seedReview(db, { id: 'rev-1', buildingId: 'bldg-1', review_title: 'Fine overall', review_text: WORDS });
+    return db;
+  }
+
+  it('refuses a selection under 3 characters or inside a word, and stores nothing', async () => {
+    const db = await site();
+    const at = WORDS.indexOf(' in ') + 1;
+    const short = await redact(db, { field: 'review_text', kind: 'span', start: at, end: at + 2 });
+    expect(short.status).toBe(400);
+    expect(((await short.json()) as { error: string }).error).toMatch(/at least 3 characters/);
+    const fine = WORDS.indexOf('fine');
+    const inside = await redact(db, { field: 'review_text', kind: 'span', start: fine + 1, end: fine + 4 });
+    expect(inside.status).toBe(400);
+    expect(((await inside.json()) as { error: string }).error).toMatch(/whole words/);
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM review_redactions').first<{ n: number }>();
+    expect(count?.n).toBe(0);
+    expect(await auditRows(db, 'review_redacted')).toEqual([]);
+  });
+
+  it('leaves "fine" whole even for a stored "in" redaction', async () => {
+    const db = await site();
+    await db
+      .prepare("INSERT INTO review_redactions (review_id, field, kind, original_text, span_start, span_end, field_hash, created_by) VALUES ('rev-1', 'review_text', 'span', 'in', 29, 31, 'h', 'admin')")
+      .run();
+    const html = (await renderBuilding(db, 'bldg-1')).html;
+    expect(html).toContain('It was fine, mostly.');
+    expect(html).toContain('Fine overall');
+    expect(html).toContain(`We lived ${REDACTION_MARKER} the back unit`);
+  });
+
+  it('still hides a whole-word name everywhere', async () => {
+    const db = await site();
+    const at = WORDS.indexOf(SECRET);
+    expect((await redact(db, { field: 'review_text', kind: 'span', start: at, end: at + SECRET.length })).status).toBe(200);
+    const html = (await renderBuilding(db, 'bldg-1')).html;
+    expect(html).not.toContain('Quillfeather');
+    expect(html).toContain(`and ${REDACTION_MARKER} lived in the front.`);
+    expect(html).toContain('It was fine, mostly.');
+  });
+});

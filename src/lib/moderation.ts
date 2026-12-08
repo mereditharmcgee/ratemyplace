@@ -18,6 +18,7 @@ import {
 } from './redactionFields';
 import { redactedSegments, redactionsForTextField, redactionStatus, sha256Hex, type RedactionRow, type RedactionStatus, type TextSegment } from './redaction';
 import { loadRevisions, type ReviewRevision } from './reviewRevisions';
+import { spanSelectionProblem } from './redactionMatch';
 import { isSentBack, type SendBackReason } from './sendBackReasons';
 import type { RecordsDb } from './records/types';
 
@@ -72,7 +73,10 @@ export async function createRedaction(db: RecordsDb, reviewId: string, request: 
     start = s as number;
     end = e as number;
     original = current.slice(start, end);
-    if (original.trim() === '') return fail(400, 'The selection is only spaces');
+    // At least REDACTION_SPAN_MIN characters, starting and ending on word boundaries: a span
+    // hides every whole-word match of its words, so a fragment would hide too much or nothing.
+    const problem = spanSelectionProblem(current, start, end);
+    if (problem) return fail(400, problem);
   }
 
   const note = request.note?.trim() || null;
