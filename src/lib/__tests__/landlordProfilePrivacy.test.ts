@@ -22,7 +22,6 @@ describe('isBusinessName', () => {
   it.each([
     ['Hollowmere LLC', true],
     ['Hollowmere L.L.C.', true],
-    ['Hollowmere L L C', true],
     ['hollowmere llc', true],
     ['Hollowmere, Inc.', true],
     ['Hollowmere Inc', true],
@@ -59,15 +58,29 @@ describe('isBusinessName', () => {
     ['Co. Quillfeather', false],
     ['Quillfeather & Co', true],
     ['Quillfeather Co.', true],
-    // Spelled-out entity abbreviations at the end of the name.
-    ['Quillfeather L P', true],
+    // Entity abbreviations at the end of the name, written as one word.
     ['Quillfeather L.P.', true],
+    ['Quillfeather L.P', true],
     ['Quillfeather LP', true],
     ['Nguyen P.C.', true],
     ['Nguyen PC', true],
     ['Hollowmere L.L.P.', true],
-    ['Hollowmere L. L. L. P.', true],
+    ['Hollowmere L.L.C.,', true],
     ['Hollowmere P.L.L.C.', true],
+    ['Hollowmere, LLC', true],
+    ['Hollowmere Realty, P.C.', true],
+    // Surname first with spaced initials is a person, with or without periods.
+    ['SMITH L P', false],
+    ['Smith P C', false],
+    ['Nguyen P. C.', false],
+    ['Quillfeather L L C', false],
+    ['Hollowmere L. L. L. P.', false],
+    // So is a comma name whose given names read like an abbreviation.
+    ['Nguyen, P. C.', false],
+    ['Nguyen, P.C.', false],
+    ['Nguyen, PC', false],
+    ['Smith, L.P.', false],
+    ['Quillfeather, Co', false],
     // A trailing run that spells nothing is still initials.
     ['Hollowmere J. Q.', false],
     ['', false],
@@ -80,11 +93,15 @@ describe('isBusinessName', () => {
     expect(isBusinessName(undefined)).toBe(false);
   });
 
-  it('splits on punctuation and joins spelled-out letters only into a final entity abbreviation', () => {
+  it('splits on punctuation and joins dotted letters only into a final entity abbreviation written as one word', () => {
     expect(nameWords('Hollowmere, L.L.C.')).toEqual(['HOLLOWMERE', 'LLC']);
     expect(nameWords('A B C Holdings')).toEqual(['A', 'B', 'C', 'HOLDINGS']);
     expect(nameWords('L. P. Smith')).toEqual(['L', 'P', 'SMITH']);
-    expect(nameWords('Smith L L C')).toEqual(['SMITH', 'LLC']);
+    expect(nameWords('Smith L L C')).toEqual(['SMITH', 'L', 'L', 'C']);
+    expect(nameWords('Smith L. L. C.')).toEqual(['SMITH', 'L', 'L', 'C']);
+    expect(nameWords('Smith L.L.C')).toEqual(['SMITH', 'LLC']);
+    expect(nameWords('L.L.C. Smith')).toEqual(['L', 'L', 'C', 'SMITH']);
+    expect(nameWords('Smith J.Q.')).toEqual(['SMITH', 'J', 'Q']);
     expect(nameWords('Smith J. Q.')).toEqual(['SMITH', 'J', 'Q']);
     expect(nameWords("O'Coastal Ventures")).toEqual(['OCOASTAL', 'VENTURES']);
   });
