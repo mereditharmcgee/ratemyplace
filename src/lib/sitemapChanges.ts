@@ -4,7 +4,8 @@
 //
 // Every test here is the site's own: a building's owner of record name is hidden when
 // `ownerNameHidden` says so for `ownerPrivacyFacts` (which carries the name-level spillover and
-// the spelling variants), a building's review display changed when it has an approved review
+// the spelling variants); a building on a flagged parcel, and one with a records panel but no
+// owner row to test, are bumped too (over-bumping only costs a crawl); a building's review display changed when it has an approved review
 // and `smallBuildingFlags` calls it small, and a landlord page changed (its profile fields went)
 // when it is one the sitemap lists. scripts/sitemap-lastmod-sql.ts runs this against a local
 // copy of the production rows and writes the SQL; nothing here writes to a database.
@@ -20,6 +21,13 @@ import { LANDLORD_SITEMAP_FROM } from './sitemap';
 export const CHANGE_REASONS = {
   /** A building whose owner of record name the panel now hides. */
   ownerNameHidden: 'owner_name_hidden',
+  /** A building on a parcel the export flags (owner_hidden = 1), owner row or not. */
+  flaggedParcel: 'flagged_parcel',
+  /**
+   * A building with a records panel (an assessment record) but no owner row: its name cannot be
+   * tested here, and a person's name there is hidden unless the parcel is cleared, so it is bumped.
+   */
+  recordsWithoutOwnerRow: 'records_without_owner_row',
   /** A small building with an approved review: its review cards now show less. */
   smallBuildingReviews: 'small_building_reviews',
   /** A building named on the command line (its reviews were pulled). */
@@ -71,6 +79,30 @@ export async function buildingsWithHiddenOwner(db: RecordsDb): Promise<string[]>
   return out;
 }
 
+/** The building ids whose parcel (in the canonical form `parcel_privacy` keys on) is flagged. */
+export async function buildingsOnFlaggedParcels(db: RecordsDb): Promise<string[]> {
+  const { results: flagged } = await db
+    .prepare('SELECT parcel_id FROM parcel_privacy WHERE owner_hidden = 1')
+    .all<{ parcel_id: string }>();
+  const parcels = new Set(flagged.map((r) => r.parcel_id));
+  if (parcels.size === 0) return [];
+  const { results } = await db
+    .prepare('SELECT id, parcel_id FROM buildings WHERE parcel_id IS NOT NULL ORDER BY id')
+    .all<{ id: string; parcel_id: string }>();
+  return results.filter((r) => parcels.has(toCanonicalParcel(r.parcel_id) ?? '')).map((r) => r.id);
+}
+
+/** The building ids with an assessment record (so a records panel) and no `building_owners` row. */
+export async function buildingsWithRecordsButNoOwnerRow(db: RecordsDb): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT DISTINCT r.building_id FROM building_records r WHERE r.kind = 'assessment' " +
+        'AND NOT EXISTS (SELECT 1 FROM building_owners bo WHERE bo.building_id = r.building_id) ORDER BY r.building_id',
+    )
+    .all<{ building_id: string }>();
+  return results.map((r) => r.building_id);
+}
+
 /** The building ids with an approved review that `smallBuildingFlags` calls small. */
 export async function smallReviewedBuildings(db: RecordsDb): Promise<string[]> {
   const { results } = await db
@@ -85,6 +117,8 @@ export async function selectChangedPages(db: RecordsDb, options: { explicitSlugs
   const buildings = new Map<string, ChangeReason[]>();
   const landlords = new Map<string, ChangeReason[]>();
   for (const id of await buildingsWithHiddenOwner(db)) add(buildings, id, CHANGE_REASONS.ownerNameHidden);
+  for (const id of await buildingsOnFlaggedParcels(db)) add(buildings, id, CHANGE_REASONS.flaggedParcel);
+  for (const id of await buildingsWithRecordsButNoOwnerRow(db)) add(buildings, id, CHANGE_REASONS.recordsWithoutOwnerRow);
   for (const id of await smallReviewedBuildings(db)) add(buildings, id, CHANGE_REASONS.smallBuildingReviews);
 
   const slugs = [...new Set((options.explicitSlugs ?? []).map((s) => s.trim()).filter(Boolean))];

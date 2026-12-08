@@ -17,15 +17,35 @@ export const EXPORT_COLUMNS = {
   parcel_privacy: ['parcel_id', 'owner_hidden', 'small_building', 'owner_key', 'snapshot'],
   reviews: ['building_id', 'status'],
   landlords: ['id', 'slug', 'name'],
+  building_records: ['building_id', 'kind'],
 } as const;
 export type ExportTable = keyof typeof EXPORT_COLUMNS;
 export const EXPORT_TABLES = Object.keys(EXPORT_COLUMNS) as ExportTable[];
 
+/**
+ * Each export's key: its rows are unique on it and ordered by it, so a result saved in
+ * LIMIT/OFFSET parts can neither skip nor repeat a row.
+ */
+export const EXPORT_ORDER: Record<ExportTable, string> = {
+  buildings: 'id',
+  building_owners: 'building_id',
+  parcel_privacy: 'parcel_id',
+  reviews: 'building_id',
+  landlords: 'id',
+  building_records: 'building_id',
+};
+
+/** The filters: approved reviews, and assessment records (the records panel's owner line). */
+const EXPORT_WHERE: Partial<Record<ExportTable, string>> = {
+  reviews: "status = 'approved'",
+  building_records: "kind = 'assessment'",
+};
+
 /** The read-only SELECT for one export (what scripts/sql/sitemap-lastmod/<table>.sql holds). */
 export function exportSelect(table: ExportTable): string {
-  const where = table === 'reviews' ? " WHERE status = 'approved'" : '';
-  const distinct = table === 'reviews' ? 'DISTINCT ' : '';
-  return `SELECT ${distinct}${EXPORT_COLUMNS[table].join(', ')} FROM ${table}${where};`;
+  const where = EXPORT_WHERE[table] ? ` WHERE ${EXPORT_WHERE[table]}` : '';
+  const distinct = EXPORT_WHERE[table] ? 'DISTINCT ' : '';
+  return `SELECT ${distinct}${EXPORT_COLUMNS[table].join(', ')} FROM ${table}${where} ORDER BY ${EXPORT_ORDER[table]};`;
 }
 
 export type ExportRows = Partial<Record<ExportTable, Array<Record<string, unknown>>>>;
@@ -142,6 +162,8 @@ export function localDbFromExports(rows: ExportRows, repoRoot: string): RecordsD
     CREATE INDEX idx_reviews_building_status ON reviews(building_id, status);
     CREATE TABLE landlords (id TEXT PRIMARY KEY, slug TEXT, name TEXT);
     CREATE INDEX idx_buildings_landlord ON buildings(landlord_id);
+    CREATE TABLE building_records (building_id TEXT NOT NULL, kind TEXT NOT NULL);
+    CREATE INDEX idx_building_records_building_kind ON building_records(building_id, kind);
   `);
   for (const file of ['0034_building_owners.sql', '0040_parcel_privacy.sql']) {
     database.exec(readFileSync(join(repoRoot, 'migrations', file), 'utf8'));
