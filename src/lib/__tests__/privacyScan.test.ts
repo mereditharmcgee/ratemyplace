@@ -90,6 +90,9 @@ describe('name matching', () => {
     );
     expect(parseNamesFile(`\n${wrangler}\n`)).toEqual([FLAGGED, OTHER]);
     expect(parseNamesFile(`﻿${wrangler}`)).toEqual([FLAGGED, OTHER]);
+    // Wrangler can print a banner or warning lines before the payload; they are skipped.
+    expect(parseNamesFile(` wrangler 4.0.0\n▲ [WARNING] something about the config\n${wrangler}\n`)).toEqual([FLAGGED, OTHER]);
+    expect(parseNamesFile(`[WARNING] a line that starts with a bracket\n${wrangler}\n`)).toEqual([FLAGGED, OTHER]);
   });
 
   it.each([

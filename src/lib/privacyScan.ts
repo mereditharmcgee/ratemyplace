@@ -2,6 +2,7 @@
 // any flagged owner name appears. scripts/privacy-scan.ts is the command; this module is the
 // logic, with fetch injected so the unit test runs offline. It never prints or returns a name:
 // results carry URLs, statuses and counts only.
+import { wranglerJsonRows, wranglerJsonStart } from './wranglerJson';
 import { ownerKey } from './records/ownerOfRecord';
 
 export interface PrivacyScanOptions {
@@ -88,50 +89,21 @@ function namesFromRow(row: unknown): string[] {
   return Object.values(record).filter((v): v is string => typeof v === 'string');
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-/**
- * The names out of a JSON names file: `wrangler d1 execute --json` output (an array of statement
- * results, each `{ results: [{ owner }], success }`), one such result object, an array of rows,
- * or an array of strings. Errors never quote the file.
- */
-function namesFromJson(text: string): string[] {
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error('the names file looks like JSON but does not parse');
-  }
-  const items = Array.isArray(data) ? data : [data];
-  const names: string[] = [];
-  for (const item of items) {
-    if (isObject(item) && 'results' in item) {
-      if (item.success === false) throw new Error('the names file records a failed query');
-      if (!Array.isArray(item.results)) throw new Error('the names file has results that are not a list');
-      for (const row of item.results) names.push(...namesFromRow(row));
-    } else if (isObject(item) && 'error' in item) {
-      throw new Error('the names file records a failed query');
-    } else {
-      names.push(...namesFromRow(item));
-    }
-  }
-  return names;
-}
-
 /**
  * Read a names file: the JSON `wrangler d1 execute --json` writes for
- * scripts/sql/flagged-owner-names.sql, taken as it is, or a plain list with one name per line,
- * blank lines and `#` comments ignored. Repeats and blanks are dropped.
+ * scripts/sql/flagged-owner-names.sql, taken as it is (any banner or warning lines wrangler
+ * printed before the payload are skipped), or a plain list with one name per line, blank lines
+ * and `#` comments ignored. A file with any line that starts with `[` or `{` is read as JSON,
+ * since no name starts that way. Repeats and blanks are dropped. Errors never quote the file.
  */
 export function parseNamesFile(text: string): string[] {
-  const trimmed = text.replace(/^﻿/, '').trim();
-  if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) return parseLinesFile(text);
+  if (wranglerJsonStart(text) < 0) return parseLinesFile(text);
   const out = new Set<string>();
-  for (const name of namesFromJson(trimmed)) {
-    const clean = name.trim();
-    if (clean !== '') out.add(clean);
+  for (const row of wranglerJsonRows(text, 'the names file')) {
+    for (const name of namesFromRow(row)) {
+      const clean = name.trim();
+      if (clean !== '') out.add(clean);
+    }
   }
   return [...out];
 }
