@@ -16,7 +16,7 @@ import {
   type RedactionKind,
   type RedactionTextField,
 } from './redactionFields';
-import { redactedSegments, redactionStatus, sha256Hex, type RedactionRow, type RedactionStatus, type TextSegment } from './redaction';
+import { redactedSegments, redactionsForTextField, redactionStatus, sha256Hex, type RedactionRow, type RedactionStatus, type TextSegment } from './redaction';
 import { loadRevisions, type ReviewRevision } from './reviewRevisions';
 import { isSentBack, type SendBackReason } from './sendBackReasons';
 import type { RecordsDb } from './records/types';
@@ -121,6 +121,35 @@ export async function undoRedaction(db: RecordsDb, reviewId: string, redactionId
   });
   return { ok: true, value: null };
 }
+
+/**
+ * The ids of the review's active redactions that are stale: span redactions whose words the
+ * author has since taken out of every text field, so they hide nothing. An admin must undo each
+ * one (or redact again) before the review can be approved, so a redaction the admin relied on
+ * never silently stops covering a review that goes live. Throws when the table cannot be read;
+ * the approve route then refuses rather than guess.
+ */
+export async function staleRedactionIds(db: RecordsDb, reviewId: string): Promise<number[]> {
+  const review = await readReview(db, reviewId);
+  if (!review) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT id, review_id, field, kind, original_text, span_start, span_end, field_hash, note,
+              created_by, created_at, undone_at, undone_by, undo_note
+       FROM review_redactions WHERE review_id = ? AND undone_at IS NULL ORDER BY id`,
+    )
+    .bind(reviewId)
+    .all<RedactionRow>();
+  const stale: number[] = [];
+  for (const row of results ?? []) if ((await redactionStatus(review, row)) === 'stale') stale.push(row.id);
+  return stale;
+}
+
+/** Admin-only: the approve route's answer while a stale redaction is unresolved. */
+export const STALE_REDACTION_ERROR =
+  'This review has a redaction whose words are no longer in its text, so it hides nothing. Undo it or redact again in the moderator tools, then approve.';
+/** Admin-only: the approve route's answer when it cannot read the redactions. */
+export const REDACTION_CHECK_FAILED_ERROR = "Could not check this review's redactions, so it was not approved. Try again.";
 
 // ---------------------------------------------------------------------------------------
 // Send back
@@ -287,7 +316,7 @@ export async function loadModeration(db: RecordsDb, reviewId: string): Promise<M
   const segments = {} as Record<RedactionTextField, TextSegment[] | null>;
   for (const field of REDACTION_TEXT_FIELDS) {
     const value = fields[field];
-    segments[field] = value === null ? null : redactedSegments(value, redactions.filter((r) => r.field === field));
+    segments[field] = value === null ? null : redactedSegments(value, redactionsForTextField(redactions, field));
   }
 
   return {

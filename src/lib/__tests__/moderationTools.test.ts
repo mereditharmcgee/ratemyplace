@@ -29,8 +29,11 @@ import { GET as adminReviewsList } from '../../pages/api/admin/reviews/index';
 import { PATCH as adminBuildingPatch } from '../../pages/api/admin/buildings/[id]';
 import { GET as authorReviewGet, PATCH as authorPatch } from '../../pages/api/reviews/[id]';
 import { GET as userReviewsGet } from '../../pages/api/reviews/user';
+import { GET as notificationsGet } from '../../pages/api/notifications/index';
 import ReviewListItem from '../../components/profile/ReviewListItem';
-import { REDACTION_MARKER, SEND_BACK_PROFILE_LABEL } from '../ownerSlots';
+import { REDACTION_MARKER, SEND_BACK_NOTIFICATION, SEND_BACK_PROFILE_LABEL } from '../ownerSlots';
+import { STALE_REDACTION_ERROR } from '../moderation';
+import { redactReview, type RedactionRow } from '../redaction';
 import { REVISION_COLUMNS } from '../reviewRevisions';
 import type { ModerationView } from '../moderation';
 import type { UserReview } from '../api-types';
@@ -484,5 +487,158 @@ describe.skipIf(!sqliteAvailable)('admin-only routes', () => {
     const db = await publicSiteDb();
     await seedSite(db);
     expect((await call(db, ADMIN, undefined, 'field=review_text')).status).toBe(415);
+  });
+});
+
+describe.skipIf(!sqliteAvailable)('a span redaction hides every occurrence of its words', () => {
+  let db: TestD1Database;
+  const TWICE = `${SECRET} fixed the boiler. Later ${SECRET} fixed it again, and QUILLFEATHER   zephyrine said it was fine.`;
+
+  beforeEach(async () => {
+    db = await publicSiteDb();
+    await seedLandlord(db, { id: 'll-1', name: 'Fictional Holdings LLC', slug: 'fictional-holdings' });
+    await seedManager(db, { id: 'pm-1', name: 'Imaginary Property Management', slug: 'imaginary-pm' });
+    await seedBuilding(db, { id: 'bldg-1', slug: 'bldg-1', address: '12 Fictional Way', landlordId: 'll-1', managerId: 'pm-1' });
+    await seedReview(db, { id: 'rev-1', buildingId: 'bldg-1', review_title: `Ask for ${SECRET.toLowerCase()}`, review_text: TWICE });
+  });
+
+  async function redactSecondOccurrence(): Promise<void> {
+    const start = TWICE.indexOf(SECRET, 1);
+    expect((await redact(db, { field: 'review_text', kind: 'span', start, end: start + SECRET.length })).status).toBe(200);
+  }
+
+  it('hides the repeated name, any letter case or spacing, in the title and the text, on every surface', async () => {
+    await redactSecondOccurrence();
+    for (const surface of await publicSurfaces(db)) {
+      expect(surface.toLowerCase()).not.toContain('quillfeather');
+    }
+    const html = (await renderBuilding(db, 'bldg-1')).html;
+    expect(html).toContain('fixed the boiler');
+    expect(html).toContain(`Ask for ${REDACTION_MARKER}`);
+  });
+
+  it('shows the admin every occurrence as hidden, in every text field', async () => {
+    await redactSecondOccurrence();
+    const view = await moderation(db);
+    const hiddenText = (field: 'review_title' | 'review_text') =>
+      (view.review.segments[field] ?? []).filter((s) => s.redacted).map((s) => s.text.toLowerCase().replace(/\s+/g, ' '));
+    expect(hiddenText('review_text')).toEqual(['quillfeather zephyrine', 'quillfeather zephyrine', 'quillfeather zephyrine']);
+    expect(hiddenText('review_title')).toEqual(['quillfeather zephyrine']);
+    expect(view.redactions[0].status).toBe('active');
+  });
+
+  it('keeps hiding the name wherever an author edit puts it, comments included', async () => {
+    await redactSecondOccurrence();
+    expect((await authorEdit(db, { review_title: 'Quiet street', review_text: `New text. ${SECRET.toUpperCase()} moved out.`, comments: `Thanks to ${SECRET}.` })).status).toBe(200);
+    expect((await moderation(db)).redactions[0].status).toBe('refound');
+    await db.prepare("UPDATE reviews SET status = 'approved' WHERE id = 'rev-1'").run();
+    for (const surface of await publicSurfaces(db)) expect(surface.toLowerCase()).not.toContain('quillfeather');
+
+    // Comments show only when a review has no text; check the copy the card is handed.
+    const stored = await db.prepare("SELECT * FROM reviews WHERE id = 'rev-1'").first<Record<string, unknown>>();
+    const rows = await db.prepare("SELECT * FROM review_redactions WHERE review_id = 'rev-1'").all<RedactionRow>();
+    const shown = redactReview(stored!, rows.results);
+    expect(shown.comments).toBe(`Thanks to ${REDACTION_MARKER}.`);
+    expect(shown.review_text).toBe(`New text. ${REDACTION_MARKER} moved out.`);
+  });
+});
+
+describe.skipIf(!sqliteAvailable)('a stale redaction blocks approval', () => {
+  it('refuses to approve until the stale redaction is undone, with an admin-only message', async () => {
+    const db = await publicSiteDb();
+    await seedSite(db);
+    const start = TEXT.indexOf(SECRET);
+    const created = (await (await redact(db, { field: 'review_text', kind: 'span', start, end: start + SECRET.length })).json()) as { data: { id: number } };
+    expect((await authorEdit(db, { review_text: 'The radiators clanked all winter. Repairs took weeks, and the hallway was clean.' })).status).toBe(200);
+    expect((await moderation(db)).redactions[0].status).toBe('stale');
+
+    const approve = () => adminReviewPatch(ctx(db, '/api/admin/reviews/rev-1', { method: 'PATCH', body: { status: 'approved' }, params: { id: 'rev-1' } }));
+    const refused = await approve();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: STALE_REDACTION_ERROR, staleRedactionIds: [created.data.id] });
+    const row = await db.prepare("SELECT status FROM reviews WHERE id = 'rev-1'").first<{ status: string }>();
+    expect(row?.status).toBe('pending');
+    expect(await auditRows(db, 'review_approved')).toEqual([]);
+
+    // Other moves are not blocked.
+    const flag = await adminReviewPatch(ctx(db, '/api/admin/reviews/rev-1', { method: 'PATCH', body: { status: 'flagged' }, params: { id: 'rev-1' } }));
+    expect(flag.status).toBe(200);
+
+    const id = String(created.data.id);
+    await undoDelete(ctx(db, `/api/admin/reviews/rev-1/redactions/${id}`, { method: 'DELETE', params: { id: 'rev-1', redactionId: id } }));
+    expect((await approve()).status).toBe(200);
+  });
+
+  it('approves a review whose redaction still finds its words', async () => {
+    const db = await publicSiteDb();
+    await seedSite(db);
+    const start = TEXT.indexOf(SECRET);
+    await redact(db, { field: 'review_text', kind: 'span', start, end: start + SECRET.length });
+    await authorEdit(db, { review_text: `Edited. ${TEXT}` });
+    const res = await adminReviewPatch(ctx(db, '/api/admin/reviews/rev-1', { method: 'PATCH', body: { status: 'approved' }, params: { id: 'rev-1' } }));
+    expect(res.status).toBe(200);
+  });
+
+  it('refuses approval when the redactions cannot be read', async () => {
+    const db = await publicSiteDb();
+    await seedSite(db);
+    await db.prepare("UPDATE reviews SET status = 'pending' WHERE id = 'rev-1'").run();
+    db.exec('DROP TABLE review_redactions');
+    const res = await adminReviewPatch(ctx(db, '/api/admin/reviews/rev-1', { method: 'PATCH', body: { status: 'approved' }, params: { id: 'rev-1' } }));
+    expect(res.status).toBe(503);
+    const row = await db.prepare("SELECT status FROM reviews WHERE id = 'rev-1'").first<{ status: string }>();
+    expect(row?.status).toBe('pending');
+  });
+});
+
+describe.skipIf(!sqliteAvailable)('the send-back notification is built when read', () => {
+  it('stores only the reason and note, and reads back as the current slot', async () => {
+    const db = await publicSiteDb();
+    await seedSite(db);
+    const res = await sendBackPost(ctx(db, '/api/admin/reviews/rev-1/send-back', { method: 'POST', body: { reason: 'slurs', note: 'One word to change.' }, params: { id: 'rev-1' } }));
+    expect(res.status).toBe(200);
+
+    const stored = await db.prepare('SELECT message FROM notifications WHERE user_id = ?').bind(AUTHOR).first<{ message: string }>();
+    expect(JSON.parse(stored!.message)).toEqual({ reason: 'slurs', note: 'One word to change.' });
+    expect(stored!.message).not.toContain('[SLOT');
+
+    const read = await notificationsGet(ctx(db, '/api/notifications', { user: { id: AUTHOR, emailVerified: true } }));
+    const { notifications } = (await read.json()) as { notifications: Array<{ event_type: string; message: string }> };
+    expect(notifications).toHaveLength(1);
+    // The slot is still a placeholder here; moderationSendBackEmail.test.ts reads it filled.
+    expect(notifications[0]).toMatchObject({ event_type: 'review_sent_back', message: SEND_BACK_NOTIFICATION });
+  });
+});
+
+describe.skipIf(!sqliteAvailable)('a hidden answer shows the marker in place of its value', () => {
+  it('rent, square footage, pets, parking and dates each show the marker', async () => {
+    const db = await publicSiteDb();
+    await seedBuilding(db, { id: 'bldg-1', slug: 'bldg-1', address: '12 Fictional Way' });
+    await seedReview(db, { id: 'rev-1', buildingId: 'bldg-1', rent_amount: 2345, square_footage: '850', pet_types: '["cat"]', parking_type: 'street' });
+
+    const before = (await renderBuilding(db, 'bldg-1')).html;
+    for (const value of ['$2,250 to $2,499/mo', '850 sq ft', 'Cat', 'Street only', '2023']) expect(before).toContain(value);
+
+    for (const field of ['rent_amount', 'square_footage', 'pet_types', 'parking_type', 'tenancy_dates']) {
+      expect((await redact(db, { field, kind: 'field' })).status).toBe(200);
+    }
+    const html = (await renderBuilding(db, 'bldg-1')).html;
+    for (const value of ['$2,250', '850 sq ft', '>Cat<', 'Street only']) expect(html).not.toContain(value);
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    const shownFor = (field: string) => root.querySelector(`[data-redacted-answer="${field}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(shownFor('rent_amount')).toBe(`${REDACTION_MARKER}/mo`);
+    expect(shownFor('square_footage')).toBe(REDACTION_MARKER);
+    expect(shownFor('pet_types')).toBe(REDACTION_MARKER);
+    expect(shownFor('parking_type')).toBe(`Parking: ${REDACTION_MARKER}`);
+    expect(shownFor('tenancy_dates')).toBe(REDACTION_MARKER);
+  });
+
+  it('shows no marker for an answer the reviewer left blank', async () => {
+    const db = await publicSiteDb();
+    await seedBuilding(db, { id: 'bldg-1', slug: 'bldg-1', address: '12 Fictional Way' });
+    await seedReview(db, { id: 'rev-1', buildingId: 'bldg-1' });
+    const html = (await renderBuilding(db, 'bldg-1')).html;
+    expect(html).not.toContain('data-redacted-answer');
   });
 });

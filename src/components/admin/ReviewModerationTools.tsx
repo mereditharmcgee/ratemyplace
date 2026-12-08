@@ -15,7 +15,8 @@ import { SEND_BACK_REASONS, SEND_BACK_REASON_ADMIN_LABELS, isSendBackReason, typ
 // so sent an admin away. Everything here is admin-only wording; nothing renders publicly.
 //
 // Redact: select words in a text field and press "Redact selection", or remove a whole field
-// or answer. The review row never changes; public pages hide the redacted parts at render
+// or answer. A selection hides those words everywhere in the title, text and comments, in any
+// letter case. The review row never changes; public pages hide the redacted parts at render
 // time. Undo keeps the row and marks it undone. Every action writes an audit row server-side.
 
 interface Props {
@@ -28,7 +29,7 @@ const STATUS_LABELS: Record<RedactionStatus, string> = {
   active: 'Hiding it',
   refound: 'Hiding it (author edited the field; found again)',
   changed: 'Hiding the field (author has edited it since)',
-  stale: 'Stale: the author edited the field and the words are gone',
+  stale: 'Stale: the author edited the field and the words are gone. Undo it or redact again before approving',
   undone: 'Undone',
 };
 

@@ -5,6 +5,8 @@ import SeasonChip from '../ui/SeasonChip.astro';
 import { formatRecency, reviewSeasonChipProps } from '../../lib/privacy';
 import { rentBandLabel } from '../../lib/reviewPrivacy';
 import { ensureRedacted, isFieldRedacted } from '../../lib/redaction';
+import { REDACTION_MARKER } from '../../lib/ownerSlots';
+import type { RedactionField } from '../../lib/redactionFields';
 import { RECOMMEND_LABELS, bedroomsLabel, recommendAnswer, resolveUnitType, unitTypeLabel, type RecommendAnswer } from '../../lib/reviewDisplay';
 import { calculateDomainScores, ITEM_WEIGHTS } from '../../lib/scoring';
 import { getScoreTextColor, getScoreColor, getScoreBgTint } from '../../lib/scoring-colors';
@@ -23,10 +25,13 @@ interface Props {
 const { showBuilding = false, compact = false, smallBuilding = true } = Astro.props;
 
 // Moderator redactions (lib/redaction.ts): the page hands in the copy `redactReviews` made, with
-// removed text replaced by the marker and redacted answers left out. A row that has not been
-// through it is withheld whole here, so a page that forgets shows the marker, never the text.
+// removed text replaced by the marker and a redacted answer's columns emptied. A row that has
+// not been through it is withheld whole here, so a page that forgets shows the marker, never
+// the text. A hidden answer shows the same marker where its value would be.
 const review = ensureRedacted(Astro.props.review);
-const datesRedacted = isFieldRedacted(review, 'tenancy_dates');
+const hidden = (field: RedactionField) => isFieldRedacted(review, field);
+const datesRedacted = hidden('tenancy_dates');
+const marker = REDACTION_MARKER;
 
 // Calculate domain sub-scores using the weighted algorithm
 const domainScores = calculateDomainScores(review);
@@ -45,6 +50,7 @@ const rentLabel = review.rent_amount
     : `$${review.rent_amount.toLocaleString()}`
   : null;
 const voucherAnswer = smallBuilding ? null : review.accepts_housing_vouchers;
+const voucherHidden = !smallBuilding && hidden('accepts_housing_vouchers');
 
 // The recommend question is optional. A skipped or unknown answer shows no badge, never
 // "Would not recommend".
@@ -236,12 +242,15 @@ const pestLabels: Record<string, string> = {
       )}
     </div>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500 sm:block sm:text-right sm:min-w-0 sm:max-w-[45%]">
-      <p class="font-medium text-gray-700">{unitDisplay}</p>
+      <p class="font-medium text-gray-700">{hidden('unit_type') ? marker : unitDisplay}</p>
       {/* The dispute form matches a review by this range; reviewTenancyLabel reads the same props. */}
-      {!datesRedacted && <SeasonChip {...reviewSeasonChipProps(review, { smallBuilding })} class="sm:my-1" />}
+      {datesRedacted ? <p class="sm:my-1" data-redacted-answer="tenancy_dates">{marker}</p> : <SeasonChip {...reviewSeasonChipProps(review, { smallBuilding })} class="sm:my-1" />}
       {recencyLabel && <p>{recencyLabel}</p>}
       {rentLabel && (
         <p class="text-teal-700 font-medium">{rentLabel}/mo</p>
+      )}
+      {hidden('rent_amount') && (
+        <p class="text-teal-700 font-medium" data-redacted-answer="rent_amount">{marker}/mo</p>
       )}
     </div>
   </div>
@@ -252,7 +261,7 @@ const pestLabels: Record<string, string> = {
   )}
 
   <!-- Unit Details -->
-  {(bedroomsDisplay || review.bathrooms || review.square_footage) && (
+  {(bedroomsDisplay || review.bathrooms || review.square_footage || hidden('bathrooms') || hidden('square_footage')) && (
     <div class="flex flex-wrap gap-3 mb-4 text-sm">
       {bedroomsDisplay && (
         <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded">
@@ -264,10 +273,16 @@ const pestLabels: Record<string, string> = {
           {review.bathrooms} bath{review.bathrooms !== '1' ? 's' : ''}
         </span>
       )}
+      {hidden('bathrooms') && (
+        <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded" data-redacted-answer="bathrooms">{marker}</span>
+      )}
       {review.square_footage && (
         <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded">
           {review.square_footage} sq ft
         </span>
+      )}
+      {hidden('square_footage') && (
+        <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded" data-redacted-answer="square_footage">{marker}</span>
       )}
     </div>
   )}
@@ -415,14 +430,16 @@ const pestLabels: Record<string, string> = {
   )}
 
   <!-- Amenities & Utilities -->
-  {(amenities.length > 0 || utilitiesIncluded.length > 0 || review.laundry_type || review.parking_type) && (
+  {(amenities.length > 0 || utilitiesIncluded.length > 0 || review.laundry_type || review.parking_type ||
+    hidden('amenities') || hidden('utilities_included') || hidden('laundry') || hidden('parking_type')) && (
     <div class="bg-blue-50 rounded-[6px] p-4 mb-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <!-- Utilities Included -->
-        {utilitiesIncluded.length > 0 && (
+        {(utilitiesIncluded.length > 0 || hidden('utilities_included')) && (
           <div>
             <h4 class="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2">Utilities Included</h4>
             <div class="flex flex-wrap gap-1">
+              {hidden('utilities_included') && <span class="text-xs text-blue-800" data-redacted-answer="utilities_included">{marker}</span>}
               {utilitiesIncluded.map(util => (
                 <span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-xs rounded-full">
                   {utilityLabels[util] || humanize(util)}
@@ -433,10 +450,11 @@ const pestLabels: Record<string, string> = {
         )}
 
         <!-- Amenities -->
-        {amenities.length > 0 && (
+        {(amenities.length > 0 || hidden('amenities')) && (
           <div>
             <h4 class="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2">Amenities</h4>
             <div class="flex flex-wrap gap-1">
+              {hidden('amenities') && <span class="text-xs text-blue-800" data-redacted-answer="amenities">{marker}</span>}
               {amenities.map(amenity => (
                 <span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-xs rounded-full">
                   {amenityLabels[amenity] || humanize(amenity)}
@@ -447,8 +465,11 @@ const pestLabels: Record<string, string> = {
         )}
 
         <!-- Laundry & Parking -->
-        {(review.laundry_type || review.parking_type) && (
+        {(review.laundry_type || review.parking_type || hidden('laundry') || hidden('parking_type')) && (
           <div class="sm:col-span-2 flex flex-wrap gap-4 text-sm">
+            {hidden('laundry') && (
+              <span class="text-gray-600" data-redacted-answer="laundry"><strong>Laundry:</strong> {marker}</span>
+            )}
             {review.laundry_type && (
               <span class="text-gray-600">
                 <strong>Laundry:</strong> {laundryLabels[review.laundry_type] || humanize(review.laundry_type)}
@@ -462,6 +483,9 @@ const pestLabels: Record<string, string> = {
                 <strong>Parking:</strong> {parkingLabels[review.parking_type] || humanize(review.parking_type)}
               </span>
             )}
+            {hidden('parking_type') && (
+              <span class="text-gray-600" data-redacted-answer="parking_type"><strong>Parking:</strong> {marker}</span>
+            )}
           </div>
         )}
       </div>
@@ -469,9 +493,10 @@ const pestLabels: Record<string, string> = {
   )}
 
   <!-- Pets -->
-  {petTypes.length > 0 && (
+  {(petTypes.length > 0 || hidden('pet_types')) && (
     <div class="flex flex-wrap gap-2 mb-4">
       <span class="text-sm text-gray-600 font-medium">Pets allowed:</span>
+      {hidden('pet_types') && <span class="text-xs text-green-800" data-redacted-answer="pet_types">{marker}</span>}
       {petTypes.map(pet => (
         <span class="px-2 py-0.5 bg-green-100 text-green-800 text-xs rounded-full">
           {humanize(pet)}
@@ -486,7 +511,7 @@ const pestLabels: Record<string, string> = {
       <span class="text-sm text-gray-600 font-medium">Issues reported:</span>
       {(review.had_pest_issues === 1) && (
         <span class="px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full break-words">
-          Pest issues{pestTypes.length > 0 && `: ${pestTypes.map(p => pestLabels[p] || humanize(p)).join(', ')}`}
+          Pest issues{hidden('pest_types_experienced') ? `: ${marker}` : pestTypes.length > 0 && `: ${pestTypes.map(p => pestLabels[p] || humanize(p)).join(', ')}`}
         </span>
       )}
       {review.had_heat_issues === 1 && (
@@ -502,8 +527,11 @@ const pestLabels: Record<string, string> = {
   )}
 
   <!-- Housing Vouchers & Lighting -->
-  {(voucherAnswer != null || review.safely_lit_at_night != null) && (
+  {(voucherAnswer != null || voucherHidden || review.safely_lit_at_night != null) && (
     <div class="flex flex-wrap gap-2 mb-4">
+      {voucherHidden && (
+        <span class="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full" data-redacted-answer="accepts_housing_vouchers">Section 8: {marker}</span>
+      )}
       {voucherAnswer === 'yes' && (
         <span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Section 8: Accepted</span>
       )}

@@ -236,9 +236,14 @@ becomes `REDACTION_MARKER` and a redacted answer's columns become null. `ReviewC
 `ensureRedacted`, so a review that did not pass through `redactReviews` (or `redactReview` in
 a test) shows every redactable field withheld; a failed read of the table withholds too. A new
 page that renders reviews must call `redactReviews` first. Scores, issue flags and the
-recommend answer are not redactable. Each redaction keeps the hidden words and a hash of the
-whole field, so after an author edit it re-finds the words (`refound`), keeps hiding a changed
-whole field (`changed`) or shows the admin it has nothing left to hide (`stale`).
+recommend answer are not redactable; a redacted answer shows the marker where its value was.
+A span redaction hides its words everywhere in the title, text and comments, in any letter
+case and spacing (`spansFor`), found afresh on each render, so an author edit cannot bring
+them back. Each redaction keeps the hidden words and a hash of the whole field, so after an
+author edit the admin sees it as `refound`, `changed` (whole field) or `stale` (the words are
+in no text field). The admin approve route refuses a review with a stale redaction
+(`staleRedactionIds`) until it is undone or redone. A send-back notification stores only the
+reason and note; `notificationMessage` builds its sentence from the slot when it is read.
 
 Send-back is status `'rejected'` with `sent_back_at` set (`isSentBack`, migration 0044). Anything
 that treats rejected specially must check `isSentBack` first. It never sends the rejection

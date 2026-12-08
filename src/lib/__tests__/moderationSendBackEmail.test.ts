@@ -13,13 +13,20 @@ vi.mock('resend', () => ({
   },
 }));
 
-vi.mock('../ownerSlots', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../ownerSlots')>()),
-  SEND_BACK_EMAIL_SUBJECT: 'Test subject for {address}',
-  SEND_BACK_EMAIL_BODY: 'Test body about {address}.\n\nSecond test paragraph.',
-}));
+vi.mock('../ownerSlots', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../ownerSlots')>();
+  return {
+    ...original,
+    SEND_BACK_EMAIL_SUBJECT: 'Test subject for {address}',
+    SEND_BACK_EMAIL_BODY: 'Test body about {address}.\n\nSecond test paragraph.',
+    // One reason written, the rest still placeholders.
+    SEND_BACK_REASON_DESCRIPTIONS: { ...original.SEND_BACK_REASON_DESCRIPTIONS, identifies_you: 'Test reason text.' },
+    SEND_BACK_NOTIFICATION: 'Test notice for {address}. {reason} {note}',
+  };
+});
 
 import { POST as sendBackPost } from '../../pages/api/admin/reviews/[id]/send-back';
+import { GET as notificationsGet } from '../../pages/api/notifications/index';
 import { flushBackground } from './helpers/flush';
 import { ORIGIN, publicSiteDb, seedBuilding, seedReview } from './helpers/publicSite';
 import { sqliteAvailable, type TestD1Database } from './helpers/sqliteD1';
@@ -56,7 +63,7 @@ describe.skipIf(!sqliteAvailable)('send-back email with the slots written', () =
     expect(message.to).toBe(`${AUTHOR}@example.com`);
     expect(message.subject).toBe('Test subject for 12 Fictional Way');
     expect(message.html).toContain('Test body about <strong>12 Fictional Way</strong>.');
-    // The reason descriptions are still placeholders here, so the email leaves the reason out.
+    expect(message.html).toContain('Test reason text.');
     expect(message.html).not.toContain('[SLOT');
     expect(message.html).toContain('Second test paragraph.');
     expect(message.html).toContain('&lt;b&gt;the unit&lt;/b&gt;');
@@ -74,5 +81,31 @@ describe.skipIf(!sqliteAvailable)('send-back email with the slots written', () =
     await flushBackground();
     expect(res.status).toBe(200);
     expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('leaves a placeholder reason out of the email', async () => {
+    await sendBackPost(ctx(db, { reason: 'slurs' }));
+    await vi.waitFor(() => expect(mockSend).toHaveBeenCalledOnce());
+    expect((mockSend.mock.calls[0][0] as { html: string }).html).not.toContain('[SLOT');
+  });
+
+  it('reads a notification sent before the slot was written with the slot as it is now', async () => {
+    // A row as a send-back stores it: the reason and note only, no wording.
+    await db
+      .prepare("INSERT INTO notifications (user_id, event_type, review_id, message) VALUES (?, 'review_sent_back', 'rev-1', ?)")
+      .bind(AUTHOR, JSON.stringify({ reason: 'identifies_you', note: 'Fictional note.' }))
+      .run();
+    await sendBackPost(ctx(db, { reason: 'slurs' }));
+
+    const read = await notificationsGet({
+      request: new Request(`${ORIGIN}/api/notifications`),
+      locals: { user: { id: AUTHOR }, runtime: { env: { DB: db } } },
+    } as unknown as APIContext);
+    const { notifications } = (await read.json()) as { notifications: Array<{ message: string }> };
+    expect(notifications.map((n) => n.message).sort()).toEqual([
+      // The unwritten reason and the missing note read as blank.
+      'Test notice for 12 Fictional Way.',
+      'Test notice for 12 Fictional Way. Test reason text. Fictional note.',
+    ]);
   });
 });

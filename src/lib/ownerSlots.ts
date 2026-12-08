@@ -32,8 +32,10 @@ export const SEND_BACK_REASON_DESCRIPTIONS: Record<SendBackReason, string> = {
 export const SEND_BACK_PROFILE_LABEL = '[SLOT]';
 
 // SLOT(owner): the in-app notification a send-back writes (header badge and the profile's
-// Notifications tab). `{address}` is replaced with the building's address. Placeholder until
-// she writes it; the notification is always written, with whatever this holds.
+// Notifications tab). `{address}` becomes the building's address, `{reason}` the reason's
+// description above (blank while unwritten) and `{note}` the admin's note (blank when none).
+// Built each time the notification is read, so writing this later also fixes notifications
+// sent before. Placeholder until she writes it.
 export const SEND_BACK_NOTIFICATION = '[SLOT]';
 
 // SLOT(owner): the send-back email's subject line (piece 5). While this or the body below is

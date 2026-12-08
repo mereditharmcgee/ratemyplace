@@ -19,7 +19,8 @@ import { actorOf, adminRefusal, json, jsonBodyRefusal, readJsonObject } from '..
  *
  * Notifying the author, never the rejection notice or email:
  * - always an in-app notification (`review_sent_back`): the header badge and the profile's
- *   Notifications tab;
+ *   Notifications tab. It stores only the reason and note; its sentence is the owner's slot,
+ *   built when it is read (`notificationMessage`);
  * - an email when the author has not turned off status emails (the rejection email's rule)
  *   and the owner has written the email's slots. Until she has, the email is skipped and the
  *   skip is logged as `review_sent_back_email_skipped`.
@@ -50,6 +51,7 @@ export async function POST(context: APIContext): Promise<Response> {
       eventType: 'review_sent_back',
       reviewId,
       buildingAddress: author.buildingAddress,
+      sentBack: { reason, note: noteText },
     });
 
     if (author.email && wantsReviewStatusEmail(author.notificationOptIn)) {

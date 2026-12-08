@@ -9,10 +9,13 @@
 // or a review reaches `ReviewCard` without having been through `redactReview`, every
 // redactable field is withheld (text replaced by the marker, answers left out), never shown.
 //
-// After the author edits a redacted field (their edit also sends the review back to pending),
-// a span is found again by its text: at its old place when the text there is unchanged, else
-// at every place the same words now appear. If the words are gone the redaction is stale: it
-// hides nothing, and the admin's list says so. A whole-field redaction keeps hiding the field
+// A span redaction hides its words wherever they appear in the review's free text: every
+// occurrence, in any letter case and with any run of whitespace between words, in the title,
+// the text and the comments alike, not only the place the admin selected. The words are found
+// afresh on every render, so an author edit that moves or repeats them is still covered. If an
+// edit takes the words out of every field the redaction is stale: it hides nothing, the
+// admin's list says so, and the review cannot be approved until an admin undoes it or redacts
+// again (`staleRedactions` in moderation.ts). A whole-field redaction keeps hiding the field
 // whatever it now holds.
 import { REDACTION_MARKER } from './ownerSlots';
 import {
@@ -20,7 +23,9 @@ import {
   REDACTION_FIELD_COLUMNS,
   REDACTION_TEXT_FIELDS,
   fieldValueText,
+  isRedactionTextField,
   type RedactionField,
+  type RedactionTextField,
   type RedactionKind,
 } from './redactionFields';
 import { logError } from './logger';
@@ -59,32 +64,40 @@ export async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** Every start index of `needle` in `haystack`, non-overlapping, left to right. */
-function occurrences(haystack: string, needle: string): number[] {
-  const found: number[] = [];
-  if (needle === '') return found;
-  let from = 0;
-  for (;;) {
-    const at = haystack.indexOf(needle, from);
-    if (at === -1) return found;
-    found.push(at);
-    from = at + needle.length;
-  }
+/**
+ * A pattern for the removed words: case-insensitive, and any whitespace run between words
+ * matches any other. `u` keeps case folding from changing a match's length, so the indices
+ * are the text's own. Null for words that are only whitespace.
+ */
+function wordsPattern(words: string): RegExp | null {
+  const parts = words.trim().split(/\s+/).filter((part) => part !== '');
+  if (parts.length === 0) return null;
+  const escaped = parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(escaped.join('\\s+'), 'giu');
 }
 
 /**
- * Where a span redaction applies in the field's current text, as [start, end) pairs: its old
- * place when the same words are still there, else every place they now appear. Null when the
- * words are gone (stale).
+ * Every place a span redaction's words appear in `current`, as [start, end) pairs, any letter
+ * case. Null when they appear nowhere in it.
  */
-export function spansFor(current: string, redaction: Pick<RedactionRow, 'original_text' | 'span_start' | 'span_end'>): Array<[number, number]> | null {
-  const { original_text: words, span_start: start, span_end: end } = redaction;
-  if (words === '') return null;
-  if (start !== null && end !== null && start >= 0 && end <= current.length && current.slice(start, end) === words) {
-    return [[start, end]];
+export function spansFor(current: string, redaction: Pick<RedactionRow, 'original_text'>): Array<[number, number]> | null {
+  const pattern = wordsPattern(redaction.original_text);
+  if (!pattern) return null;
+  const found: Array<[number, number]> = [];
+  for (const match of current.matchAll(pattern)) {
+    if (match[0] === '') continue;
+    found.push([match.index!, match.index! + match[0].length]);
   }
-  const at = occurrences(current, words);
-  return at.length === 0 ? null : at.map((i) => [i, i + words.length] as [number, number]);
+  return found.length === 0 ? null : found;
+}
+
+/**
+ * The redactions that bear on one text field: every span redaction of the review, whichever
+ * field it was made in (the words are hidden in all three), plus whole-field redactions of
+ * this field.
+ */
+export function redactionsForTextField<R extends Pick<RedactionRow, 'field' | 'kind'>>(redactions: readonly R[], field: RedactionTextField): R[] {
+  return redactions.filter((r) => (r.kind === 'span' && isRedactionTextField(r.field)) || (r.kind === 'field' && r.field === field));
 }
 
 /** Overlapping or touching ranges joined, sorted by start. */
@@ -170,7 +183,7 @@ export function redactReview<T extends object>(input: T, redactions: RedactionsO
       hidden.push(field);
       continue;
     }
-    const mine = active.filter((r) => r.field === field);
+    const mine = redactionsForTextField(active, field);
     if (mine.length === 0) continue;
     const text = redactText(value, mine);
     if (text !== value) {
@@ -255,10 +268,11 @@ export async function redactReviews<T extends object>(db: RecordsDb, reviews: re
 /**
  * How a redaction stands against the review as it is now, for the admin's list:
  * - `active`: the field is as it was when redacted;
- * - `refound`: the author has since edited the field and the removed words were found again;
+ * - `refound`: the author has since edited the field and the removed words were found again
+ *   (in any of the three text fields);
  * - `changed`: a whole-field redaction on a field the author has since edited (still hidden);
- * - `stale`: the author has since edited the field and the removed words are gone, so it hides
- *   nothing now;
+ * - `stale`: the author has since edited the field and the removed words are in none of the
+ *   text fields, so it hides nothing now (the review cannot be approved until it is resolved);
  * - `undone`: an admin undid it.
  */
 export type RedactionStatus = 'active' | 'refound' | 'changed' | 'stale' | 'undone';
@@ -269,5 +283,9 @@ export async function redactionStatus(review: Record<string, unknown>, redaction
   const unchanged = current !== null && (await sha256Hex(current)) === redaction.field_hash;
   if (unchanged) return 'active';
   if (redaction.kind === 'field') return 'changed';
-  return current !== null && spansFor(current, redaction) !== null ? 'refound' : 'stale';
+  const found = REDACTION_TEXT_FIELDS.some((field) => {
+    const text = review[field];
+    return typeof text === 'string' && spansFor(text, redaction) !== null;
+  });
+  return found ? 'refound' : 'stale';
 }
