@@ -8,6 +8,7 @@ import { initialOwnerKeySql, looseOwnerKeySql } from '../records/ownerPrivacy';
 import { parseNamesFile } from '../privacyScan';
 import { publicSiteDb, seedBuilding, seedParcelPrivacy } from './helpers/publicSite';
 import { sqliteAvailable } from './helpers/sqliteD1';
+import { exportRowsFromTexts, exportSelect, localDbFromExports } from '../../../scripts/lib/sitemapExports';
 
 const suite = sqliteAvailable ? describe : describe.skip;
 const SQL = readFileSync(join(process.cwd(), 'scripts', 'sql', 'flagged-owner-names.sql'), 'utf8');
@@ -67,5 +68,16 @@ suite('flagged-owner-names.sql against a database', () => {
     // The scan reads the wrangler --json shape of this output as it is.
     const wrangler = JSON.stringify([{ results: rows, success: true, meta: {} }]);
     expect(parseNamesFile(wrangler).sort()).toEqual([...new Set(owners.map((o) => o.trim()))].sort());
+
+    // scripts/flagged-owner-names.ts: the same SQL on a local copy of the two exports gives the
+    // same names, so the long query never has to run on production.
+    const texts: Record<string, string[]> = {};
+    for (const table of ['building_owners', 'parcel_privacy'] as const) {
+      const exported = (await db.prepare(exportSelect(table)).all()).results;
+      texts[table] = [JSON.stringify([{ results: exported, success: true }])];
+    }
+    const local = localDbFromExports(exportRowsFromTexts(texts), process.cwd());
+    const localOwners = (await local.prepare(BODY).all<{ owner: string }>()).results.map((r) => r.owner);
+    expect(localOwners).toEqual(owners);
   });
 });
