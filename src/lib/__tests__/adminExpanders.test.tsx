@@ -117,8 +117,9 @@ describe('ReviewsTable', () => {
 
   function stub() {
     return stubFetch([
+      ['/api/admin/reviews/review-x1/moderation', { data: { review: { id: 'review-x1', status: 'approved', sent_back_at: null, sent_back_reason: null, sent_back_note: null, landlord_name: null, property_manager_name: null, fields: {}, segments: {} }, redactions: [], revisions: [] } }],
       ['/api/admin/reviews/', { review }],
-      ['/api/admin/reviews', { reviews: [review], statusCounts: { all: 1, pending: 0, approved: 1, rejected: 0, flagged: 0 }, total: 1 }],
+      ['/api/admin/reviews', { reviews: [review], statusCounts: { all: 1, pending: 0, approved: 1, rejected: 0, sent_back: 0, flagged: 0 }, total: 1 }],
       ['/api/admin/landlords', { landlords: [] }],
     ]);
   }
@@ -128,7 +129,9 @@ describe('ReviewsTable', () => {
     render(<ReviewsTable />);
     await expectRowDisclosure('12 Example Rd');
     const detailCalls = fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/admin/reviews/'));
-    expect(detailCalls).toEqual(['/api/admin/reviews/review-x1']);
+    // The details are fetched once; the moderation tools fetch their own data each time the row opens.
+    expect(detailCalls.filter((url) => !url.endsWith('/moderation'))).toEqual(['/api/admin/reviews/review-x1']);
+    expect(detailCalls).toContain('/api/admin/reviews/review-x1/moderation');
   });
 
   it('shows the expanded controls once open', async () => {

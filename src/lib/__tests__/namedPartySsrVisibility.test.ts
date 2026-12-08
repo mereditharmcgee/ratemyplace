@@ -64,14 +64,15 @@ function makeDatabase(): SQLiteDatabase {
       created_at INTEGER NOT NULL
     );
 
+    -- Business names, so the pages are indexable (privacy round 1, businessWords.ts).
     INSERT INTO landlords VALUES
-      ('landlord-thin', 'Thin Data Landlord', 'thin-data-landlord', NULL, NULL, NULL, NULL),
-      ('landlord-established', 'Established Landlord', 'established-landlord', NULL, NULL, NULL, NULL),
-      ('landlord-unavailable', 'Unavailable Overall Landlord', 'unavailable-overall-landlord', NULL, NULL, NULL, NULL);
+      ('landlord-thin', 'Thin Data Landlord LLC', 'thin-data-landlord', NULL, NULL, NULL, NULL),
+      ('landlord-established', 'Established Landlord LLC', 'established-landlord', NULL, NULL, NULL, NULL),
+      ('landlord-unavailable', 'Unavailable Overall Landlord LLC', 'unavailable-overall-landlord', NULL, NULL, NULL, NULL);
     INSERT INTO property_managers VALUES
-      ('manager-thin', 'Thin Data Manager', 'thin-data-manager', NULL, NULL, NULL, NULL, NULL),
-      ('manager-established', 'Established Manager', 'established-manager', NULL, NULL, NULL, NULL, NULL),
-      ('manager-unavailable', 'Unavailable Overall Manager', 'unavailable-overall-manager', NULL, NULL, NULL, NULL, NULL);
+      ('manager-thin', 'Thin Data Management', 'thin-data-manager', NULL, NULL, NULL, NULL, NULL),
+      ('manager-established', 'Established Management', 'established-manager', NULL, NULL, NULL, NULL, NULL),
+      ('manager-unavailable', 'Unavailable Overall Management', 'unavailable-overall-manager', NULL, NULL, NULL, NULL, NULL);
     INSERT INTO buildings (id, address, neighborhood, city, state, slug, landlord_id, property_manager_id) VALUES
       ('landlord-thin-1', '10 Oak Street', 'Back Bay', 'Boston', 'MA', '10-oak-street', 'landlord-thin', NULL),
       ('landlord-thin-2', '12 Oak Street', 'Back Bay', 'Boston', 'MA', '12-oak-street', 'landlord-thin', NULL),
@@ -259,7 +260,7 @@ suite('named-party score visibility in rendered SSR pages', () => {
       const html = await renderSearch(database, 'Thin Data');
       const text = visibleText(html);
 
-      expect(text).toContain('Thin Data Landlord');
+      expect(text).toContain('Thin Data Landlord LLC');
       expect(text).toContain('Score after 3 reviews');
       expect(text).toContain('2 reviews');
       expect(html).not.toContain('4.8');
@@ -275,7 +276,7 @@ suite('named-party score visibility in rendered SSR pages', () => {
       const html = await renderSearch(database, 'Established');
       const text = visibleText(html);
 
-      expect(text).toContain('Established Landlord');
+      expect(text).toContain('Established Landlord LLC');
       expect(text).toContain('4.2');
       expect(text).toContain('3 reviews');
       expect(text).not.toContain('Score after 3 reviews');

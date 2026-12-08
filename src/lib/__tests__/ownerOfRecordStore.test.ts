@@ -26,7 +26,7 @@ import { ENFORCEMENT_RESOURCE_ID } from '../records/sources/boston/enforcement';
 import { NEW_311_RESOURCE_ID } from '../records/sources/boston/serviceRequests';
 import type { AssessmentPayload, RecordsDb, RecordsPreparedStatement } from '../records/types';
 import { sqliteAvailable, type TestD1Database } from './helpers/sqliteD1';
-import { createRecordsTestDb, insertBuilding, insertPull } from './helpers/recordsDb';
+import { createRecordsTestDb, insertBuilding, insertParcelPrivacy, insertPull } from './helpers/recordsDb';
 import { fixtureFetch } from './helpers/records/fixtureFetch';
 
 const suite = sqliteAvailable ? describe : describe.skip;
@@ -95,17 +95,24 @@ async function insertOwnerRow(db: TestD1Database, row: OwnerRow, updatedAt = 1_0
     .run();
 }
 
-/** A building and its owner row, as a pull would leave them. Returns the building id. */
+/**
+ * A building and its owner row, as a pull would leave them. Returns the building id. By default
+ * the parcel also has a `parcel_privacy` row saying its owner is not hidden (`'shown'`), so the
+ * linking rules below are tested on their own; `'hidden'` flags the owner and `'none'` leaves the
+ * parcel out of the export, which hands the decision to the fallback (`ownerPrivacy.ts`).
+ */
 async function addOwnedBuilding(
   db: TestD1Database,
   id: string,
   address: string,
   assessment: Partial<AssessmentPayload> = {},
+  privacy: 'shown' | 'hidden' | 'none' = 'shown',
 ): Promise<string> {
   const p = payload(assessment);
   await insertBuilding(db, { id, address, parcel_id: p.parcelId, zip_code: '02134' });
   const row = ownerRowFromAssessment(id, p);
   if (row) await insertOwnerRow(db, row);
+  if (privacy !== 'none' && p.parcelId) await insertParcelPrivacy(db, p.parcelId, { ownerHidden: privacy === 'hidden' ? 1 : 0 });
   return id;
 }
 
@@ -133,6 +140,9 @@ suite('migration 0034', () => {
       .all<{ type: string; name: string }>();
     expect(objects.results).toEqual([
       { type: 'index', name: 'idx_building_owners_key' },
+      // Added by 0040 (the loose and initial owner keys the owner-occupant rule matches on), not by 0034.
+      { type: 'index', name: 'idx_building_owners_owner_initial' },
+      { type: 'index', name: 'idx_building_owners_owner_loose' },
       { type: 'table', name: 'building_owners' },
     ]);
     const columns = await db.prepare("SELECT name FROM pragma_index_info('idx_building_owners_key') ORDER BY seqno").all<{ name: string }>();
@@ -315,8 +325,10 @@ suite('the pull writes the owner row with the assessor rows', () => {
 });
 
 suite('the owner link on the records panel', () => {
-  const entity = { owner: 'EXAMPLE HOLDINGS LLC', condominium: false };
-  const person = { owner: 'DOE JANE', condominium: false };
+  const entity = { owner: 'EXAMPLE HOLDINGS LLC', condominium: false, parcelId: null };
+  // The panel always passes the assessor row it shows, parcel included: the owner-occupant rule
+  // reads that parcel's own parcel_privacy row (ownerPrivacy.ts).
+  const person = { owner: 'DOE JANE', condominium: false, parcelId: '0100000001' };
 
   it('links an entity owner to its list only when it has another building here', async () => {
     const db = await createDb();
@@ -347,9 +359,9 @@ suite('the owner link on the records panel', () => {
 
   it('holds a family or nominee trust to the person rule, and links a business trust', async () => {
     const db = await createDb();
-    const familyTrust = { owner: 'DOE FAMILY TRUST', condominium: false };
-    const nomineeTrust = { owner: '16 EXAMPLE RD NOMINEE TRUST', condominium: false };
-    const realtyTrust = { owner: 'EXAMPLE REALTY TRUST', condominium: false };
+    const familyTrust = { owner: 'DOE FAMILY TRUST', condominium: false, parcelId: '0100000001' };
+    const nomineeTrust = { owner: '16 EXAMPLE RD NOMINEE TRUST', condominium: false, parcelId: '0100000002' };
+    const realtyTrust = { owner: 'EXAMPLE REALTY TRUST', condominium: false, parcelId: '0100000003' };
     await addOwnedBuilding(db, 'b-home', '12 Example Rd', { ...familyTrust, parcelId: '0100000001' });
     await addOwnedBuilding(db, 'b-nominee', '16 Example Rd', { ...nomineeTrust, parcelId: '0100000002' });
     await addOwnedBuilding(db, 'b-realty', '18 Example Rd', { ...realtyTrust, parcelId: '0100000003' });
@@ -369,11 +381,11 @@ suite('the owner link on the records panel', () => {
     await addOwnedBuilding(db, 'b-1', '12 Example Rd');
     await insertBuilding(db, { id: 'b-none', address: '16 Example Rd' });
     expect(await ownerOfRecordHref(db, 'b-1', { ...entity, condominium: true })).toBeNull();
-    expect(await ownerOfRecordHref(db, 'b-1', { owner: null, condominium: false })).toBeNull();
+    expect(await ownerOfRecordHref(db, 'b-1', { owner: null, condominium: false, parcelId: null })).toBeNull();
     expect(await ownerOfRecordHref(db, 'b-1', null)).toBeNull();
     expect(await ownerOfRecordHref(db, 'b-none', entity)).toBeNull();
     // A stored row under a different name than the panel shows is not this owner's list.
-    expect(await ownerOfRecordHref(db, 'b-1', { owner: 'OTHER HOLDINGS LLC', condominium: false })).toBeNull();
+    expect(await ownerOfRecordHref(db, 'b-1', { owner: 'OTHER HOLDINGS LLC', condominium: false, parcelId: null })).toBeNull();
   });
 
   it('stays plain text, without throwing, before the migration and while the table is empty', async () => {
@@ -576,7 +588,7 @@ suite('owner names in landlord search', () => {
     await insertOwnerRow(db, { ...row, isEntity: 1 });
     expect(await searchOwnerNames(db, 'doe')).toEqual({ matches: [], total: 0 });
     expect(await loadOwnerList(db, 'DOE FAMILY TRUST', 1, NOW)).toEqual({ found: false });
-    expect(await ownerOfRecordHref(db, 'b-home', { owner: 'DOE FAMILY TRUST', condominium: false })).toBeNull();
+    expect(await ownerOfRecordHref(db, 'b-home', { owner: 'DOE FAMILY TRUST', condominium: false, parcelId: '0100000001' })).toBeNull();
   });
 
   it('reads LIKE wildcards in the typed name literally', async () => {
@@ -604,7 +616,10 @@ suite('owner lookups use the owner key index', () => {
   it('answers the person rule and the link from the index alone', async () => {
     const db = await createDb();
     const gate = await plan(db, OWNER_GATE_SQL, 'EXAMPLE HOLDINGS LLC');
-    expect(gate).toMatch(/SEARCH building_owners USING COVERING INDEX idx_building_owners_key \(owner_key=\?\)/);
+    expect(gate).toMatch(/SEARCH bo USING COVERING INDEX idx_building_owners_key \(owner_key=\?\)/);
+    // The owner-occupant facts are a primary-key seek per row, never a scan of parcel_privacy.
+    expect(gate).toMatch(/SEARCH p USING INDEX sqlite_autoindex_parcel_privacy_1 \(parcel_id=\?\)/);
+    expect(gate).not.toMatch(/SCAN p\b/);
 
     const link = await plan(db, OWNER_LINK_SQL, 'b-1');
     expect(link).toMatch(/SEARCH bo USING INDEX sqlite_autoindex_building_owners_1 \(building_id=\?\)/);
@@ -617,6 +632,15 @@ suite('owner lookups use the owner key index', () => {
     expect(rows).toMatch(/SEARCH bo USING INDEX idx_building_owners_key \(owner_key=\?\)/);
     expect(rows).toMatch(/SEARCH b USING INDEX sqlite_autoindex_buildings_1 \(id=\?\)/);
     expect(rows).not.toMatch(/SCAN (bo|building_owners)\b(?! USING)/);
+    // The per-row owner-occupant check (ownerFlaggedSql) seeks an index on every branch.
+    expect(rows).toMatch(/SEARCH pk USING COVERING INDEX idx_parcel_privacy_owner_key \(owner_key=\?\)/);
+    expect(rows).toMatch(/SEARCH fk USING COVERING INDEX idx_building_owners_key \(owner_key=\?\)/);
+    expect(rows).toMatch(/SEARCH pl USING INDEX idx_parcel_privacy_owner_loose \(<expr>=\?\)/);
+    expect(rows).toMatch(/SEARCH fl USING INDEX idx_building_owners_owner_loose \(<expr>=\?\)/);
+    expect(rows).toMatch(/SEARCH pi USING INDEX idx_parcel_privacy_owner_initial \(<expr>=\?\)/);
+    expect(rows).toMatch(/SEARCH fi USING INDEX idx_building_owners_owner_initial \(<expr>=\?\)/);
+    expect(rows).toMatch(/SEARCH (pkf|plf|pif) USING INDEX sqlite_autoindex_parcel_privacy_1 \(parcel_id=\?\)/);
+    expect(rows).not.toMatch(/SCAN (pk|fk|pl|fl|pi|fi|pkf|plf|pif)\b/);
 
     const spelling = await plan(db, OWNER_SPELLING_SQL, 'EXAMPLE HOLDINGS LLC');
     expect(spelling).toMatch(/SEARCH building_owners USING INDEX idx_building_owners_key \(owner_key=\?\)/);
@@ -625,10 +649,12 @@ suite('owner lookups use the owner key index', () => {
   it('matches names in landlord search against the index, never the whole table', async () => {
     const db = await createDb();
     const like = await plan(db, ownerSearchSql(true), '%EXAMPLE%', 2, 10);
-    expect(like).toMatch(/SCAN building_owners USING (COVERING )?INDEX idx_building_owners_key/);
+    expect(like).toMatch(/SCAN bo USING (COVERING )?INDEX idx_building_owners_key/);
     expect(like).not.toMatch(/USE TEMP B-TREE FOR GROUP BY/);
+    expect(like).toMatch(/SEARCH p USING INDEX sqlite_autoindex_parcel_privacy_1 \(parcel_id=\?\)/);
 
     const exact = await plan(db, ownerSearchSql(false), 'EXAMPLE HOLDINGS LLC', 2, 10);
-    expect(exact).toMatch(/SEARCH building_owners USING (COVERING )?INDEX idx_building_owners_key \(owner_key=\?\)/);
+    expect(exact).toMatch(/SEARCH bo USING (COVERING )?INDEX idx_building_owners_key \(owner_key=\?\)/);
+    expect(exact).toMatch(/SEARCH p USING INDEX sqlite_autoindex_parcel_privacy_1 \(parcel_id=\?\)/);
   });
 });

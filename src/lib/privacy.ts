@@ -168,28 +168,46 @@ export function moveOutEditChoices(
   return [{ value: stored, label }, ...options];
 }
 
+/** How a card is displayed: `smallBuilding` is `isSmallBuilding` (reviewPrivacy.ts) for its building. */
+export interface ReviewDisplayOptions {
+  smallBuilding?: boolean;
+}
+
 /**
  * What a review card hands its season chip. One spelling, so the dispute route's date match
  * (`reviewTenancyLabel`) reads exactly the range the card shows.
+ *
+ * On a small building (privacy round 1) the chip shows years only and never "Current": no
+ * move-in season, and a current tenant's open end is left off, so "2023" reads the same for a
+ * current tenant and for a past tenant who gave no move-out.
  */
-export function reviewSeasonChipProps(review: ReviewTenancyFields): {
+export function reviewSeasonChipProps(review: ReviewTenancyFields, options: ReviewDisplayOptions = {}): {
   moveInSeason: string | null | undefined;
   moveInYear: number | string | null | undefined;
   moveOutYear: string | null | undefined;
   isCurrentTenant: boolean;
 } {
   const moveIn = givenMoveIn(review);
+  const isCurrentTenant = review.is_current_tenant === 1 || review.move_out_year_new === 'current';
+  if (options.smallBuilding) {
+    return {
+      moveInSeason: null,
+      moveInYear: moveIn.year,
+      moveOutYear: isCurrentTenant ? null : review.move_out_year_new,
+      isCurrentTenant: false,
+    };
+  }
   return {
     moveInSeason: moveIn.season,
     moveInYear: moveIn.year,
     moveOutYear: review.move_out_year_new,
-    isCurrentTenant: review.is_current_tenant === 1 || review.move_out_year_new === 'current',
+    isCurrentTenant,
   };
 }
 
 /** The dates a review card shows in its season chip, or null when it shows none. */
-export function reviewTenancyLabel(review: ReviewTenancyFields): string | null {
-  return formatTenancyRange(reviewSeasonChipProps(review));
+export function reviewTenancyLabel(review: ReviewTenancyFields, options: ReviewDisplayOptions = {}): string | null {
+  return formatTenancyRange(reviewSeasonChipProps(review, options));
 }
 
 export function getCurrentSeason(): string {

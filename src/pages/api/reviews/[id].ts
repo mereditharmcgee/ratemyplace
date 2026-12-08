@@ -9,6 +9,9 @@ import type { StoredEditRow } from '../../../lib/reviewEdit';
 import { parseTenureMonths } from '../../../lib/tenure';
 import type { MoveInGiven } from '../../../lib/types';
 import { emailVerificationRequired, hasVerifiedEmail } from '../../../lib/emailVerification';
+import { revisionSnapshotStatement } from '../../../lib/reviewRevisions';
+import { CLEAR_SENT_BACK_SQL } from '../../../lib/moderation';
+import { withoutAdminColumns } from '../../../lib/reviewAuthorView';
 
 export interface ReviewDetail {
   id: string;
@@ -125,7 +128,7 @@ export async function GET(context: APIContext): Promise<Response> {
 
     // Convert integer booleans to real booleans
     const result: ReviewDetail = {
-      ...review,
+      ...withoutAdminColumns(review),
       is_current_tenant: review.is_current_tenant === 1,
       had_pest_issues: review.had_pest_issues === 1,
       had_heat_issues: review.had_heat_issues === 1,
@@ -286,7 +289,12 @@ export async function PATCH(context: APIContext): Promise<Response> {
     };
 
     // unit_number is stored for moderation only — never displayed on public pages.
-    await db.prepare(`
+    // The edit and a private snapshot of the review as it was (lib/reviewRevisions.ts) go in one
+    // batch, snapshot first: an edit used to overwrite the reviewer's words with no copy kept, and
+    // now it cannot land without one. A resubmit also ends a send-back (CLEAR_SENT_BACK_SQL).
+    await db.batch([
+      revisionSnapshotStatement(db, id as string, context.locals.user.id),
+      db.prepare(`
       UPDATE reviews SET
         unit_type = ?,
         unit_number = ?,
@@ -351,6 +359,7 @@ export async function PATCH(context: APIContext): Promise<Response> {
         accepts_housing_vouchers = ?,
         safely_lit_at_night = ?,
         status = 'pending',
+        ${CLEAR_SENT_BACK_SQL},
         updated_at = unixepoch()
       WHERE id = ?
     `).bind(
@@ -423,7 +432,8 @@ export async function PATCH(context: APIContext): Promise<Response> {
       body.accepts_housing_vouchers || null,
       body.safely_lit_at_night || null,
       id
-    ).run();
+    ),
+    ]);
 
     // Editing sends a moderated review back to pending, which hides an approved one until it
     // is approved again. Tell the owner — but only on the transition, so repeated edits of a

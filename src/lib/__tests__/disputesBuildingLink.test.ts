@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { sqliteAvailable } from './helpers/sqliteD1';
 import type { TestD1Database } from './helpers/sqliteD1';
-import { createRecordsTestDb, insertBuilding } from './helpers/recordsDb';
+import { createRecordsTestDb, insertBuilding, insertParcelPrivacy } from './helpers/recordsDb';
 import { flushBackground } from './helpers/flush';
 
 /**
@@ -48,7 +48,12 @@ type ReviewSeed = {
   comments?: string | null;
 };
 
-async function disputesDb(reviews: ReviewSeed[]): Promise<TestD1Database> {
+/**
+ * Most tests here are about a large building, whose cards show seasons and "Current". A small
+ * building's cards show years only (privacy round 1, reviewPrivacy.ts), and the route matches
+ * what the card shows; the small-building tests at the end pass 'small'.
+ */
+async function disputesDb(reviews: ReviewSeed[], size: 'large' | 'small' = 'large'): Promise<TestD1Database> {
   const db = createRecordsTestDb();
   db.exec(readFileSync(join(process.cwd(), 'migrations', '0012_disputes.sql'), 'utf8'));
   // The shared stub carries only the review columns other tests need; the card's dates need these.
@@ -62,7 +67,8 @@ async function disputesDb(reviews: ReviewSeed[]): Promise<TestD1Database> {
   `);
   db.exec(readFileSync(join(process.cwd(), 'migrations', '0035_review_move_in_given.sql'), 'utf8'));
   await db.prepare("INSERT INTO users (id, email) VALUES ('tenant-1', 'tenant@example.com')").run();
-  await insertBuilding(db, { id: BUILDING_ID, slug: SLUG, address: '12 Example Rd, Boston, MA 02135' });
+  await insertBuilding(db, { id: BUILDING_ID, slug: SLUG, address: '12 Example Rd, Boston, MA 02135', parcel_id: '0900000500' });
+  await insertParcelPrivacy(db, '0900000500', { smallBuilding: size === 'small' ? 1 : 0 });
   for (const r of reviews) {
     await db
       .prepare(
@@ -315,5 +321,36 @@ describe.skipIf(!sqliteAvailable)('POST /api/disputes with a building page link'
     const response = await POST(context(db, { ...base, reviewUrl: 'not a link', turnstileToken: 'bad' }));
     expect(response.status).toBe(400);
     expect((await response.json()).error).toBe('Bot verification failed. Please try again.');
+  });
+  describe('on a small building, where cards show years only', () => {
+    it('matches the years-only label the card shows', async () => {
+      const db = await disputesDb([pastTenant, currentTenant], 'small');
+      // The past tenant's card reads "2019 · 2021"; the current tenant's reads "2023".
+      let response = await POST(context(db, { ...base, reviewUrl: PAGE, reviewDates: '2019 - 2021' }));
+      expect(response.status).toBe(201);
+      response = await POST(context(db, { ...base, reviewUrl: PAGE, reviewDates: '2023' }));
+      expect(response.status).toBe(201);
+      expect(await disputedReviewIds(db)).toEqual(['rev-now', 'rev-past']);
+      await flushBackground();
+    });
+
+    it('does not accept the season or "Current" the card no longer shows', async () => {
+      const db = await disputesDb([pastTenant, currentTenant], 'small');
+      for (const reviewDates of ['Fall 2023 · Current', '2023 · Current', 'Summer 2019 · 2021']) {
+        const response = await POST(context(db, { ...base, reviewUrl: PAGE, reviewDates }));
+        expect(response.status, reviewDates).toBe(400);
+        expect((await response.json()).error).toBe(DISPUTE_TARGET_ERRORS.noMatch);
+      }
+      expect(await disputedReviewIds(db)).toEqual([]);
+    });
+
+    it('treats a building with no parcel_privacy row as small', async () => {
+      const db = await disputesDb([pastTenant, currentTenant], 'small');
+      await db.prepare('DELETE FROM parcel_privacy').run();
+      const response = await POST(context(db, { ...base, reviewUrl: PAGE, reviewDates: '2023' }));
+      expect(response.status).toBe(201);
+      expect(await disputedReviewIds(db)).toEqual(['rev-now']);
+      await flushBackground();
+    });
   });
 });

@@ -1,6 +1,8 @@
 import { Resend } from 'resend';
 import type { CreateEmailOptions } from 'resend';
 import { formatEasternDateTime } from './format';
+import { SEND_BACK_EMAIL_BODY, SEND_BACK_EMAIL_SUBJECT, SEND_BACK_REASON_DESCRIPTIONS, slotIsEmpty } from './ownerSlots';
+import type { SendBackReason } from './sendBackReasons';
 
 /**
  * Why a send did not go out, in a form the email tracker can store and the admin dashboard
@@ -524,6 +526,73 @@ ${reasonBlock}
   });
 }
 
+
+/**
+ * Whether the owner has written the send-back email (privacy round 1, piece 5): both its
+ * subject and body slots in `ownerSlots.ts` hold wording. Until then the send-back route skips
+ * the email and logs that it did; the send-back itself and the in-app notification still happen.
+ */
+export function sendBackEmailWritten(): boolean {
+  return !slotIsEmpty(SEND_BACK_EMAIL_SUBJECT) && !slotIsEmpty(SEND_BACK_EMAIL_BODY);
+}
+
+/**
+ * Send-back email to a review's author. Every sentence in it is the owner's: the subject and
+ * opening text are slots, the reason's description is a slot, and the note is the admin's
+ * own. The address and note are escaped; the profile link is the bare URL. Callers check
+ * `sendBackEmailWritten()` first; called with the slots empty it refuses as `not_configured`
+ * rather than send an empty email.
+ */
+export async function sendReviewSentBackEmail(
+  apiKey: string,
+  siteUrl: string,
+  toEmail: string,
+  buildingAddress: string,
+  reason: SendBackReason,
+  note: string | null
+): Promise<EmailResult> {
+  if (!sendBackEmailWritten()) {
+    return { success: false, error: 'Send-back email not written yet', reason: 'not_configured' };
+  }
+  const profileUrl = `${siteUrl}/profile`;
+  const fill = (text: string) => escapeHtml(text).split('{address}').join(`<strong>${escapeHtml(buildingAddress)}</strong>`);
+  const paragraphs = SEND_BACK_EMAIL_BODY.split(/\r?\n\s*\r?\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph !== '')
+    .map((paragraph) => `  <p>${fill(paragraph)}</p>`)
+    .join('\n');
+  const reasonText = SEND_BACK_REASON_DESCRIPTIONS[reason];
+  const reasonBlock = slotIsEmpty(reasonText) ? '' : `  <p>${fill(reasonText)}</p>
+`;
+  const noteBlock = note && note.trim()
+    ? `
+  <div style="background-color: #f9fafb; border-left: 4px solid #0d9488; padding: 16px; margin: 20px 0;">
+    <p style="margin: 0; color: #666;">${escapeHtml(note)}</p>
+  </div>
+`
+    : '';
+
+  return deliver(apiKey, {
+    // From meredith@, like the rejection email, so a reviewer can reply with a question.
+    from: 'RateMyPlace Boston <meredith@ratemyplace.org>',
+    to: toEmail,
+    subject: SEND_BACK_EMAIL_SUBJECT.split('{address}').join(buildingAddress),
+    html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+${paragraphs}
+${reasonBlock}${noteBlock}
+  <p><a href="${profileUrl}" style="color: #0f766e;">${profileUrl}</a></p>
+</body>
+</html>
+      `,
+  });
+}
 
 /**
  * Outcome of an admin's resolution of a public-record correction report.

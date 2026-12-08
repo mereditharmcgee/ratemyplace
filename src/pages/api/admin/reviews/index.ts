@@ -81,10 +81,12 @@ export async function GET(context: APIContext): Promise<Response> {
         COUNT(*) as all_count,
         SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved,
-        SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected,
+        -- A sent-back review is stored as rejected (migration 0044) but is its own state here.
+        SUM(CASE WHEN status = 'rejected' AND sent_back_at IS NULL THEN 1 ELSE 0 END) as rejected,
+        SUM(CASE WHEN status = 'rejected' AND sent_back_at IS NOT NULL THEN 1 ELSE 0 END) as sent_back,
         SUM(CASE WHEN status = 'flagged' THEN 1 ELSE 0 END) as flagged
       FROM reviews
-    `).first<{ all_count: number; pending: number; approved: number; rejected: number; flagged: number }>();
+    `).first<{ all_count: number; pending: number; approved: number; rejected: number; sent_back: number; flagged: number }>();
 
     const reviews = await db.prepare(`
       SELECT
@@ -113,6 +115,8 @@ export async function GET(context: APIContext): Promise<Response> {
         r.rent_amount,
         r.would_recommend_new,
         r.property_manager_name,
+        r.sent_back_at,
+        r.sent_back_reason,
         -- Signals only (src/lib/reviewFlags.ts), removed before the response: this review's
         -- place among its building's reviews in the window ending at its own time, ties by id,
         -- and the same account's other reviews of the same building.
@@ -140,6 +144,7 @@ export async function GET(context: APIContext): Promise<Response> {
         pending: statusCountsRow?.pending ?? 0,
         approved: statusCountsRow?.approved ?? 0,
         rejected: statusCountsRow?.rejected ?? 0,
+        sent_back: statusCountsRow?.sent_back ?? 0,
         flagged: statusCountsRow?.flagged ?? 0,
       }
     }), {

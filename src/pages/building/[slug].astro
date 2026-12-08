@@ -2,6 +2,8 @@
 import BaseLayout from '../../components/layout/BaseLayout.astro';
 import StarRating from '../../components/ratings/StarRating.astro';
 import ReviewCard from '../../components/reviews/ReviewCard.astro';
+import { loadSmallBuilding, rentBandRangeLabel } from '../../lib/reviewPrivacy';
+import { redactReviews } from '../../lib/redaction';
 import ScoreCard from '../../components/ratings/ScoreCard.astro';
 import UGCDisclaimer from '../../components/reviews/UGCDisclaimer.astro';
 import BookmarkButton from '../../components/ui/BookmarkButton';
@@ -63,6 +65,9 @@ let reviews: any[] = [];
 let landlord: any = null;
 let isSaved = false;
 let reviewAlreadyVerified = false;
+// Privacy round 1: true unless the building's parcel is known to be larger than six units
+// (lib/reviewPrivacy.ts). Starts true, so a failed read keeps the private display.
+let smallBuilding = true;
 
 // Unit type display order and labels
 const unitTypeOrder = ['studio', '1br', '2br', '3br', '4br+', 'house'];
@@ -103,7 +108,11 @@ try {
       LIMIT 500
     `).bind(building.id).all();
 
-    reviews = reviewsResult.results || [];
+    // Moderator redactions applied before anything reads a review (lib/redaction.ts). They
+    // never touch a score, an issue flag or the dates' recency weight, so the averages below
+    // are what they were; only the text, the cards and the unit groups' rent and type change.
+    reviews = await redactReviews(db, reviewsResult.results || []);
+    if (reviews.length > 0) smallBuilding = await loadSmallBuilding(db, building.id);
 
     // Always compute from the fetched approved reviews — no cache table.
     if (reviews.length > 0) {
@@ -144,6 +153,8 @@ interface UnitStats {
   avgScore: number;
   minRent: number | null;
   maxRent: number | null;
+  /** The group's rent as shown: exact, or the $250 band range on a small building. */
+  rentLabel: string | null;
   recommend: RecommendTally;
   reviews: any[];
 }
@@ -165,6 +176,7 @@ reviews.forEach(review => {
       avgScore: 0,
       minRent: null,
       maxRent: null,
+      rentLabel: null,
       recommend: { yes: 0, no: 0, maybe: 0 },
       reviews: []
     });
@@ -194,6 +206,11 @@ reviewsByUnit.forEach((stats) => {
   if (rents.length > 0) {
     stats.minRent = Math.min(...rents);
     stats.maxRent = Math.max(...rents);
+    stats.rentLabel = smallBuilding
+      ? rentBandRangeLabel(rents)
+      : stats.minRent === stats.maxRent
+        ? `$${stats.minRent.toLocaleString()}`
+        : `$${stats.minRent.toLocaleString()} - $${stats.maxRent.toLocaleString()}`;
   }
 
   // Yes, no and maybe answers, classified as calculateAggregatedScores does. The card's line
@@ -477,14 +494,10 @@ const breadcrumbs = entityBreadcrumbs(building.address);
                       </div>
 
                       <div class="flex items-center gap-4">
-                        {(unitStats.minRent || unitStats.maxRent) && (
+                        {unitStats.rentLabel && (
                           <div class="text-right hidden sm:block">
                             <p class="text-xs text-gray-500">Rent</p>
-                            <p class="text-sm font-medium text-gray-900">
-                              {unitStats.minRent === unitStats.maxRent
-                                ? `$${unitStats.minRent?.toLocaleString()}`
-                                : `$${unitStats.minRent?.toLocaleString()} - $${unitStats.maxRent?.toLocaleString()}`}
-                            </p>
+                            <p class="text-sm font-medium text-gray-900">{unitStats.rentLabel}</p>
                           </div>
                         )}
 
@@ -529,7 +542,7 @@ const breadcrumbs = entityBreadcrumbs(building.address);
                     data-reviews-for={unitStats.unitKey}
                   >
                     {unitStats.reviews.map((review) => (
-                      <ReviewCard review={review} />
+                      <ReviewCard review={review} smallBuilding={smallBuilding} />
                     ))}
                   </div>
                 </div>

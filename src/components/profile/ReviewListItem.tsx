@@ -1,5 +1,7 @@
 import type { UserReview } from '../../lib/api-types';
 import { localityLine } from '../../lib/locality';
+import { isSendBackReason, isSentBack } from '../../lib/sendBackReasons';
+import { SEND_BACK_PROFILE_LABEL, SEND_BACK_REASON_DESCRIPTIONS } from '../../lib/ownerSlots';
 
 interface Props {
   review: UserReview;
@@ -15,6 +17,9 @@ export default function ReviewListItem({ review, onVerifyClick }: Props) {
     });
   };
 
+  const sentBack = isSentBack(review);
+  const sentBackReason = isSendBackReason(review.sent_back_reason) ? SEND_BACK_REASON_DESCRIPTIONS[review.sent_back_reason] : null;
+
   const getStatusBadge = (review: UserReview) => {
     // Disputed takes priority over underlying status
     if (review.has_open_dispute) {
@@ -25,6 +30,15 @@ export default function ReviewListItem({ review, onVerifyClick }: Props) {
           </svg>
           <span>Disputed</span>
           <span className="text-violet-600">· Under landlord review</span>
+        </span>
+      );
+    }
+
+    // Sent back by an admin (stored as rejected, migration 0044): its own label, never "Rejected".
+    if (sentBack) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800" data-sent-back-label>
+          {SEND_BACK_PROFILE_LABEL}
         </span>
       );
     }
@@ -118,7 +132,20 @@ export default function ReviewListItem({ review, onVerifyClick }: Props) {
         </div>
       )}
 
-      {review.status === 'rejected' && !review.has_open_dispute && (
+      {sentBack && !review.has_open_dispute && (
+        <div className="mt-2 bg-amber-50 border border-amber-200 rounded-[6px] px-3 py-2" data-sent-back>
+          {sentBackReason && <p className="text-sm text-amber-900">{sentBackReason}</p>}
+          {review.sent_back_note && <p className="mt-1 text-sm text-amber-900 whitespace-pre-line">{review.sent_back_note}</p>}
+          <a
+            href={`/review/edit/${review.id}`}
+            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-amber-900 underline hover:text-amber-950 transition-colors"
+          >
+            Edit &amp; Resubmit
+          </a>
+        </div>
+      )}
+
+      {review.status === 'rejected' && !sentBack && !review.has_open_dispute && (
         <div className="mt-2 bg-red-50 border border-red-200 rounded-[6px] px-3 py-2">
           <p className="text-sm text-red-700">
             <span className="font-medium">Rejected:</span>{' '}

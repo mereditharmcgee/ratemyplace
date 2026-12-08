@@ -4,20 +4,23 @@
 // sitemap (`pageIndexing.test.ts`): it is a view of assessor data, not a page to rank.
 //
 // The rules live in `lib/records/ownerList.ts`. A name the rules do not allow (a person with
-// fewer than two residential parcels here), a name with no buildings, a blank name and a
-// failed read all get the site's ordinary 404, so the URL cannot be used to learn whether a
-// private person owns a property.
+// fewer than two residential parcels here, or an owner the owner-occupant rule flags), a name
+// with no buildings, a blank name and a failed read all get the site's ordinary 404, so the URL
+// cannot be used to learn whether a private person owns a property. Every answer, the 404
+// included, carries `X-Robots-Tag: noindex` as well as the meta tag.
 import BaseLayout from '../components/layout/BaseLayout.astro';
 import OwnerList from '../components/records/OwnerList.astro';
 import { loadOwnerList } from '../lib/records/ownerList';
 import { OWNER_OF_RECORD_LABEL, OWNER_LIST_INTRO } from '../lib/records/display';
+import { NOINDEX_HEADER, ROBOTS_HEADER, withNoindexHeader } from '../lib/seo';
 
 const name = Astro.url.searchParams.get('name');
 const requestedPage = Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10);
 
+Astro.response.headers.set(ROBOTS_HEADER, NOINDEX_HEADER);
 const result = await loadOwnerList(Astro.locals.runtime.env.DB, name, requestedPage, new Date());
 if (!result.found) {
-  return Astro.rewrite('/404');
+  return withNoindexHeader(await Astro.rewrite('/404'));
 }
 const pageTitle = `${result.owner}, ${OWNER_OF_RECORD_LABEL}`;
 ---

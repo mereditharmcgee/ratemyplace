@@ -14,6 +14,7 @@ from shapely.geometry import shape
 
 import quiet
 from config import RAW, WORK, WINDOW_START, NEW_311_BUCKETS
+from privacy_flags import oo_small_display
 from rules import *  # noqa: F401,F403  (the locked rules)
 from rules import BHA_MAIL_KEYS, BHA_NAME_PAT, PUBLIC_PAT, is_living, isd_class, living_bucket, mail_key, nonprofit_name, num_list, owner_class, owner_norm, street_norm, wnorm, zip5
 
@@ -391,7 +392,8 @@ r["oo_le6"] = r.OWN_OCC.eq("Y") & (r.units_num.fillna(99) <= 6)   # the method's
 # The owner-name display rule is stricter where the unit count is missing: a one, two or three family class is
 # 6 or fewer by definition, and an owner-occupied building with no usable count is treated as small.
 # An owner-occupant whose building has no verified count (units_shown) is also treated as small: lean toward privacy.
-r["oo_small_display"] = r.OWN_OCC.eq("Y") & ((r.units_num <= 6) | r.LU.isin(["R1", "R2", "R3"]) | r.units_num.isna() | r.units_shown.isna())
+# The expression lives in privacy_flags.py, so the main site's parcel export reads the same definition.
+r["oo_small_display"] = oo_small_display(r)
 
 res_ids = set(r.GIS_ID)
 m = d[d.GIS_ID.isin(res_ids)]

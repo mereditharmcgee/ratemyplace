@@ -3,6 +3,8 @@ import { getScoreChipColor, getScoreTextColor } from '../../lib/scoring-colors';
 import type { LandlordGeo } from '../../lib/admin/landlordMatch';
 import LandlordLinkPanel from './LandlordLinkPanel';
 import ReviewFlags from './ReviewFlags';
+import ReviewModerationTools from './ReviewModerationTools';
+import { isSentBack } from '../../lib/sendBackReasons';
 import { formatMoveIn, MOVE_IN_NOT_GIVEN } from '../../lib/privacy';
 
 interface Review {
@@ -30,7 +32,27 @@ interface Review {
   unit_number: string | null;
   rent_amount: number | null;
   would_recommend_new: string | null;
+  /** Set while the review is sent back to its author (migration 0044); status is then 'rejected'. */
+  sent_back_at?: number | null;
+  sent_back_reason?: string | null;
   integrity_flags?: string[];
+}
+
+/** The filters: the four statuses plus a sent-back review, which is stored as rejected. */
+type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected' | 'sent_back' | 'flagged';
+const STATUS_FILTERS: StatusFilter[] = ['all', 'pending', 'approved', 'rejected', 'sent_back', 'flagged'];
+const FILTER_LABELS: Record<StatusFilter, string> = {
+  all: 'All',
+  pending: 'Pending',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  sent_back: 'Sent back',
+  flagged: 'Flagged',
+};
+
+/** The row's own state: a sent-back review is not "rejected" here. */
+function stateOf(review: Review): Exclude<StatusFilter, 'all'> {
+  return isSentBack(review) ? 'sent_back' : review.status;
 }
 
 interface Props {
@@ -41,7 +63,7 @@ const PAGE_SIZE = 100;
 
 export default function ReviewsTable({ initialStatus = 'all' }: Props) {
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [statusCountsState, setStatusCountsState] = useState({ all: 0, pending: 0, approved: 0, rejected: 0, flagged: 0 });
+  const [statusCountsState, setStatusCountsState] = useState<Record<StatusFilter, number>>({ all: 0, pending: 0, approved: 0, rejected: 0, sent_back: 0, flagged: 0 });
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -71,7 +93,7 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
 
       if (response.ok) {
         setReviews((prev) => (replace ? data.reviews : [...prev, ...data.reviews]));
-        setStatusCountsState(data.statusCounts);
+        setStatusCountsState({ sent_back: 0, ...data.statusCounts });
         setTotal(data.total);
       } else {
         setError(data.error || 'Failed to load reviews');
@@ -106,8 +128,9 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
 
       if (response.ok) {
         setReviews((prev) =>
+          // Any status an admin sets ends a send-back (the route clears it too).
           prev.map((r) =>
-            r.id === reviewId ? { ...r, status: newStatus as Review['status'] } : r
+            r.id === reviewId ? { ...r, status: newStatus as Review['status'], sent_back_at: null, sent_back_reason: null } : r
           )
         );
       } else {
@@ -119,6 +142,13 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
     } finally {
       setProcessing(null);
     }
+  };
+
+  // The send-back route set status 'rejected' and sent_back_at; mirror it so the pill and filter move.
+  const markSentBack = (reviewId: string) => {
+    setReviews((prev) =>
+      prev.map((r) => (r.id === reviewId ? { ...r, status: 'rejected', sent_back_at: Math.floor(Date.now() / 1000) } : r))
+    );
   };
 
   // Every review row for the building shows the new link.
@@ -150,6 +180,8 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
         return 'bg-red-100 text-red-800';
       case 'flagged':
         return 'bg-orange-100 text-orange-800';
+      case 'sent_back':
+        return 'bg-amber-200 text-amber-900';
       default:
         return 'bg-gray-100 text-gray-800';
     }
@@ -179,7 +211,7 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
       review.user_email.toLowerCase().includes(search.toLowerCase()) ||
       (review.review_title?.toLowerCase().includes(search.toLowerCase()) ?? false) ||
       (review.landlord_name?.toLowerCase().includes(search.toLowerCase()) ?? false);
-    const matchesStatus = statusFilter === 'all' || review.status === statusFilter;
+    const matchesStatus = statusFilter === 'all' || stateOf(review) === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -216,7 +248,7 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
           />
         </div>
         <div className="flex flex-wrap gap-2">
-          {(['all', 'pending', 'approved', 'rejected', 'flagged'] as const).map((status) => (
+          {STATUS_FILTERS.map((status) => (
             <button
               key={status}
               onClick={() => setStatusFilter(status)}
@@ -227,7 +259,7 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
               }`}
             >
-              {status.charAt(0).toUpperCase() + status.slice(1)} ({statusCounts[status]})
+              {FILTER_LABELS[status]} ({statusCounts[status] ?? 0})
             </button>
           ))}
         </div>
@@ -282,10 +314,10 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
                   </div>
                   <span
                     className={`px-3 py-1 text-sm font-medium rounded-full ${getStatusColor(
-                      review.status
+                      stateOf(review)
                     )}`}
                   >
-                    {review.status}
+                    {isSentBack(review) ? 'sent back' : review.status}
                   </span>
                   <svg
                     className={`w-5 h-5 text-gray-500 transition-transform ${
@@ -464,7 +496,7 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
                             {processing === review.id ? '...' : 'Approve'}
                           </button>
                         )}
-                        {review.status !== 'rejected' && (
+                        {stateOf(review) !== 'rejected' && (
                           <button
                             onClick={(e) => { e.stopPropagation(); updateStatus(review.id, 'rejected'); }}
                             disabled={processing === review.id}
@@ -477,6 +509,11 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
                     </>
                   );
                 })()}
+
+                <ReviewModerationTools
+                  reviewId={review.id}
+                  onSentBack={() => markSentBack(review.id)}
+                />
 
                 <LandlordLinkPanel
                   review={review}
@@ -499,7 +536,7 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
                       {processing === review.id ? '...' : 'Approve'}
                     </button>
                   )}
-                  {review.status !== 'rejected' && (
+                  {stateOf(review) !== 'rejected' && (
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -535,13 +572,6 @@ export default function ReviewsTable({ initialStatus = 'all' }: Props) {
                       {processing === review.id ? '...' : 'Reset to Pending'}
                     </button>
                   )}
-                  <a
-                    href={`/review/edit/${review.id}`}
-                    className="px-4 py-2 bg-teal-700 text-white rounded-[4px] hover:bg-teal-800 text-sm font-semibold"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Edit review
-                  </a>
                   <a
                     href={`/building/${review.building_slug}`}
                     className="px-4 py-2 bg-slate-600 text-white rounded-[6px] hover:bg-slate-700 text-sm font-medium"

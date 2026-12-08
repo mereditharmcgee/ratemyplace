@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import BaseLayout from '../../components/layout/BaseLayout.astro';
 import { entityBreadcrumbs, serializeJsonLd, structuredData } from '../jsonLd';
 import { canonicalPath } from '../seo';
-import { STATIC_SITEMAP_PATHS, renderSitemapIndex, renderUrlSet } from '../sitemap';
+import { SITEMAP_DEGRADED_HEADERS, STATIC_SITEMAP_PATHS, renderSitemapIndex, renderUrlSet } from '../sitemap';
 import {
   indexPolicyProblem,
   parseSmokeArgs,
@@ -99,6 +99,11 @@ function htmlPage(head: string): Response {
 
 function xml(body: string): Response {
   return response(body, { status: 200, headers: { 'content-type': 'application/xml; charset=utf-8' } });
+}
+
+/** What a sitemap route serves when its D1 read failed: the same XML with the short-TTL headers. */
+function degradedXml(body: string): Response {
+  return response(body, { status: 200, headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': SITEMAP_DEGRADED_HEADERS['Cache-Control'] } });
 }
 
 const SITEMAP_INDEX = renderSitemapIndex(PROD, ['static.xml', 'buildings-1.xml']);
@@ -619,8 +624,8 @@ describe('SEO probes (SEO-07)', () => {
     ['a static sitemap listing a property manager', 'production', at('/sitemaps/static.xml'), () => xml(withLoc(STATIC_SITEMAP, `${PROD}/property-manager/x`)), 'sitemap-static', 'Private path in sitemap: /property-manager/x'],
     ['a static sitemap listing an unknown page', 'production', at('/sitemaps/static.xml'), () => xml(withLoc(STATIC_SITEMAP, `${PROD}/about/`)), 'sitemap-static', `Unexpected sitemap loc: ${PROD}/about/`],
     ['a static sitemap missing a static page', 'production', at('/sitemaps/static.xml'), () => xml(STATIC_SITEMAP.replace(`  <url><loc>${PROD}/terms</loc></url>\n`, '')), 'sitemap-static', 'Missing static path: /terms'],
-    ['a static sitemap with no landlords in production', 'production', at('/sitemaps/static.xml'), () => xml(staticOnly), 'sitemap-static', 'Sitemap degraded: no landlord URLs'],
-    ['a static sitemap with no landlords on preview', 'preview', at('/sitemaps/static.xml'), () => xml(staticOnly), 'sitemap-static', 'Sitemap degraded: no landlord URLs'],
+    ['a degraded static sitemap with no landlords in production', 'production', at('/sitemaps/static.xml'), () => degradedXml(staticOnly), 'sitemap-static', 'Sitemap degraded: no landlord URLs'],
+    ['a degraded static sitemap with no landlords on preview', 'preview', at('/sitemaps/static.xml'), () => degradedXml(staticOnly), 'sitemap-static', 'Sitemap degraded: no landlord URLs'],
     ['an empty building chunk', 'production', at('/sitemaps/buildings-1.xml'), () => xml(renderUrlSet([])), 'sitemap-buildings', 'Empty building chunk'],
     ['a building chunk listing a landlord', 'production', at('/sitemaps/buildings-1.xml'), () => xml(renderUrlSet([{ loc: `${PROD}${LANDLORD_PATH}`, lastmod: null }])), 'sitemap-buildings', `Unexpected sitemap loc: ${PROD}${LANDLORD_PATH}`],
     ['a building chunk that is gone', 'production', at('/sitemaps/buildings-1.xml'), () => response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain' } }), 'sitemap-buildings', 'Expected XML 200 response'],
@@ -656,10 +661,21 @@ describe('SEO probes (SEO-07)', () => {
     expect(vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input as URL).pathname)).not.toContain('/sitemaps/buildings-1.xml');
   });
 
-  it('reports a landlord-less static sitemap locally without failing it', async () => {
-    const results = await runSmoke(CONFIGS.local, dependencies(overriding(at('/sitemaps/static.xml'), () => xml(staticOnly))));
+  it('reports a degraded landlord-less static sitemap locally without failing it', async () => {
+    const results = await runSmoke(CONFIGS.local, dependencies(overriding(at('/sitemaps/static.xml'), () => degradedXml(staticOnly))));
     expect(probe(results, 'sitemap-static')).toMatchObject({ ok: true, detail: 'Sitemap degraded: no landlord URLs' });
     expect(probe(results, 'sitemap-landlord-page')).toMatchObject({ ok: true, detail: 'No landlord URL listed' });
+  });
+
+  // Privacy round 1: only business-named landlords are listed, so a healthy sitemap may list none.
+  it.each(['production', 'preview', 'local'] as const)('passes a healthy static sitemap with zero landlord URLs (%s)', async (environment) => {
+    const fetch = overriding(at('/sitemaps/static.xml'), () => xml(staticOnly));
+    const results = await runSmoke(CONFIGS[environment], dependencies(fetch));
+    expect(results).toHaveLength(37);
+    expect(results.filter((r) => !r.ok)).toEqual([]);
+    expect(probe(results, 'sitemap-static')).toMatchObject({ ok: true, detail: 'No landlord URLs listed' });
+    expect(probe(results, 'sitemap-landlord-page')).toMatchObject({ ok: true, detail: 'No landlord URL listed' });
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input as URL).pathname)).not.toContain(LANDLORD_PATH);
   });
 });
 

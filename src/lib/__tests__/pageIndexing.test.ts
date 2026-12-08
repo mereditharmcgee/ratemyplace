@@ -47,6 +47,16 @@ describe('page indexing', () => {
       return;
     }
 
+    if (route === '/landlord/[slug]' || route === '/property-manager/[slug]') {
+      // Indexable only when the name reads as a business (privacy round 1, businessWords.ts):
+      // the layout's noindex is that one computed value, set alongside the X-Robots-Tag header.
+      expect(dynamic).toBe(true);
+      expect(layout.tag).toContain('noindex={noindex}');
+      expect(src).toMatch(/const noindex = !isBusinessName\((landlord|propertyManager)\.name\);/);
+      expect(src).toContain('if (noindex) Astro.response.headers.set(ROBOTS_HEADER, NOINDEX_HEADER);');
+      return;
+    }
+
     const noindexed = layout.name === 'AdminLayout' || /\bnoindex\b/.test(layout.tag);
     expect(
       [inSitemap, dynamic, noindexed].filter(Boolean),

@@ -52,7 +52,11 @@ export async function PATCH(context: APIContext): Promise<Response> {
     const db = getDB(context);
 
     // Check if building exists
-    const building = await db.prepare('SELECT id FROM buildings WHERE id = ?').bind(buildingId).first();
+    // The link columns come along for the audit row's old value (privacy round 1, piece 5).
+    const building = await db
+      .prepare('SELECT id, landlord_id, property_manager_id FROM buildings WHERE id = ?')
+      .bind(buildingId)
+      .first<{ id: string; landlord_id: string | null; property_manager_id: string | null }>();
     if (!building) {
       return new Response(JSON.stringify({ error: 'Building not found' }), {
         status: 404,
@@ -138,14 +142,26 @@ export async function PATCH(context: APIContext): Promise<Response> {
     `).bind(...values).run();
 
     // Audit log — records which fields an admin changed (owner data, landlord
-    // link, internal notes) without echoing the full old row.
+    // link, internal notes) without echoing the full old row. A landlord or property-manager
+    // link change also records the old and new id, so the log shows what a correction replaced.
+    const linkOld: Record<string, string | null> = {};
+    const linkNew: Record<string, string | null> = {};
+    if (landlord_id !== undefined && (landlord_id || null) !== building.landlord_id) {
+      linkOld.landlord_id = building.landlord_id;
+      linkNew.landlord_id = landlord_id || null;
+    }
+    if (property_manager_id !== undefined && (property_manager_id || null) !== building.property_manager_id) {
+      linkOld.property_manager_id = building.property_manager_id;
+      linkNew.property_manager_id = property_manager_id || null;
+    }
     await createAuditLog(db, {
       adminUserId: context.locals.user.id,
       adminIp: getClientIP(context),
       actionType: 'building_updated',
       entityType: 'building',
       entityId: buildingId,
-      newValue: { fields: updates.filter((u) => !u.startsWith('updated_at')) },
+      ...(Object.keys(linkOld).length > 0 ? { oldValue: linkOld } : {}),
+      newValue: { fields: updates.filter((u) => !u.startsWith('updated_at')), ...linkNew },
     });
 
     return new Response(JSON.stringify({ success: true }), {
