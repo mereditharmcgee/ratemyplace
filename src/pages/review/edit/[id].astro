@@ -5,6 +5,8 @@ import ReviewEditForm from '../../../components/reviews/ReviewEditForm';
 import { getDB } from '../../../lib/db';
 import { hasVerifiedEmail } from '../../../lib/emailVerification';
 import type { ReviewDetail } from '../../api/reviews/[id]';
+import ReviewFormNote from '../../../components/reviews/ReviewFormNote.astro';
+import { withoutAdminColumns } from '../../../lib/reviewAuthorView';
 
 const { id } = Astro.params;
 const user = Astro.locals.user;
@@ -48,7 +50,7 @@ if (!gated) {
 
   // Convert integer booleans
   reviewData = {
-    ...review,
+    ...withoutAdminColumns(review),
     is_current_tenant: review.is_current_tenant === 1,
     had_pest_issues: review.had_pest_issues === 1,
     had_heat_issues: review.had_heat_issues === 1,
@@ -74,7 +76,11 @@ if (!gated) {
     <h1 class="text-2xl font-bold text-gray-900 mb-6">Edit Review</h1>
 
     {reviewData ? (
-      <ReviewEditForm client:load review={reviewData} />
+      <Fragment>
+        {/* Also here, not only on /review/new: a sent-back review is fixed on this page. */}
+        <ReviewFormNote />
+        <ReviewEditForm client:load review={reviewData} />
+      </Fragment>
     ) : (
       <EmailVerificationGate place={null} />
     )}
