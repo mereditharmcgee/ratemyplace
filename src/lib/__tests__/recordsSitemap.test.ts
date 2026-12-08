@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { APIContext } from 'astro';
 import { sqliteAvailable, type TestD1Database } from './helpers/sqliteD1';
@@ -123,7 +125,7 @@ suite('sitemap', () => {
     await review(db, 'x', 1_700_000_000);
     await review(db, 'y', 1_710_000_000);
     await review(db, 'z', 1_720_000_000, 'pending');
-    expect(await landlordSitemapEntries(db)).toEqual([{ slug: 'a' }]);
+    expect(await landlordSitemapEntries(db)).toEqual([{ slug: 'a', lastmod: null }]);
   });
 
   it('leaves out a reviewed landlord whose name carries no business word', async () => {
@@ -137,7 +139,7 @@ suite('sitemap', () => {
       await db.prepare('UPDATE buildings SET landlord_id = ? WHERE id = ?').bind(landlord, id).run();
       await review(db, id, 1_700_000_000);
     }
-    expect(await landlordSitemapEntries(db)).toEqual([{ slug: 'qp' }, { slug: 'hm' }]);
+    expect(await landlordSitemapEntries(db)).toEqual([{ slug: 'qp', lastmod: null }, { slug: 'hm', lastmod: null }]);
   });
 
   it('renders valid XML with escaped locations and ISO dates', () => {
@@ -164,6 +166,68 @@ suite('sitemap', () => {
       '/guidelines', '/map', '/methodology', '/privacy', '/search', '/terms',
     ]);
     for (const path of STATIC_SITEMAP_PATHS) expect(path).not.toMatch(/admin|auth|profile|review|api/);
+  });
+});
+
+/** Migration 0045, which createRecordsTestDb does not apply (so its other tests are the fallback). */
+function withOverrides(db: TestD1Database): TestD1Database {
+  db.exec(readFileSync(join(process.cwd(), 'migrations', '0045_sitemap_lastmod_overrides.sql'), 'utf8'));
+  return db;
+}
+
+async function override(db: TestD1Database, kind: 'building' | 'landlord', id: string, changedAt: number): Promise<void> {
+  await db
+    .prepare("INSERT OR REPLACE INTO sitemap_lastmod_overrides (path_kind, entity_id, changed_at, reason) VALUES (?, ?, ?, 'explicit')")
+    .bind(kind, id, changedAt)
+    .run();
+}
+
+suite('sitemap lastmod overrides (migration 0045)', () => {
+  it('a newer override is the lastmod; an older one changes nothing', async () => {
+    const db = withOverrides(createRecordsTestDb());
+    for (const id of ['a', 'b', 'c']) await insertBuilding(db, { id, slug: id, parcel_id: id });
+    await db.prepare('UPDATE buildings SET updated_at = 1600000000').run();
+    await pull(db, 'b', 1_700_000_000);
+    await override(db, 'building', 'a', 1_750_000_000);
+    await override(db, 'building', 'b', 1_650_000_000);
+    expect(await buildingSitemapEntries(db, 1)).toEqual([
+      { slug: 'a', lastmod: 1_750_000_000 },
+      { slug: 'b', lastmod: 1_700_000_000 },
+      { slug: 'c', lastmod: 1_600_000_000 },
+    ]);
+  });
+
+  it('falls back to the old dates when the table does not exist', async () => {
+    const db = createRecordsTestDb();
+    const table = await db.prepare("SELECT name FROM sqlite_master WHERE name = 'sitemap_lastmod_overrides'").first();
+    expect(table).toBeNull();
+    await insertBuilding(db, { id: 'a', slug: 'a', parcel_id: '1' });
+    await db.prepare("UPDATE buildings SET updated_at = 1600000000 WHERE id = 'a'").run();
+    expect(await buildingSitemapEntries(db, 1)).toEqual([{ slug: 'a', lastmod: 1_600_000_000 }]);
+    await db.prepare("INSERT INTO landlords (id, name, slug) VALUES ('l1', 'Acme Realty', 'acme-realty')").run();
+    await db.prepare("UPDATE buildings SET landlord_id = 'l1' WHERE id = 'a'").run();
+    await review(db, 'a', 1_700_000_000);
+    expect(await landlordSitemapEntries(db)).toEqual([{ slug: 'acme-realty', lastmod: null }]);
+  });
+
+  it('gives a listed landlord its override date, in the static file too, and never a person-named one', async () => {
+    const db = withOverrides(createRecordsTestDb());
+    await db.prepare("INSERT INTO landlords (id, name, slug) VALUES ('l1', 'Acme Realty', 'acme-realty'), ('l2', 'Margo Quillfeather', 'mq'), ('l3', 'Talloway Holdings', 'th')").run();
+    for (const [id, landlord] of [['x', 'l1'], ['y', 'l2'], ['z', 'l3']]) {
+      await insertBuilding(db, { id, slug: id, parcel_id: id });
+      await db.prepare('UPDATE buildings SET landlord_id = ? WHERE id = ?').bind(landlord, id).run();
+      await review(db, id, 1_700_000_000);
+    }
+    await override(db, 'landlord', 'l1', 1_750_000_000);
+    await override(db, 'landlord', 'l2', 1_750_000_000);
+    expect(await landlordSitemapEntries(db)).toEqual([
+      { slug: 'acme-realty', lastmod: 1_750_000_000 },
+      { slug: 'th', lastmod: null },
+    ]);
+    const body = await (await staticGet(createContext(db, '/sitemaps/static.xml'))).text();
+    expect(body).toContain(`<url><loc>${SITE}/landlord/acme-realty</loc><lastmod>${toLastmod(1_750_000_000)}</lastmod></url>`);
+    expect(body).toContain(`<url><loc>${SITE}/landlord/th</loc></url>`);
+    expect(body).not.toContain('/landlord/mq');
   });
 });
 

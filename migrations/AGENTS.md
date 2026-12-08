@@ -1,6 +1,6 @@
 # `migrations/` — D1 Schema Changes
 
-Cloudflare D1 (SQLite). Migrations `0001` through `0036`, then `0040` to `0044` (`0037` to `0039` belong to other branches; see the `0040` and `0041` to `0044` notes below).
+Cloudflare D1 (SQLite). Migrations `0001` through `0036`, then `0040` to `0045` (`0037` to `0039` belong to other branches; see the `0040`, `0041` to `0044` and `0045` notes below).
 
 ---
 
@@ -226,6 +226,14 @@ and writes none of the new values, so each is safe to apply first. Back up `audi
   re-runnable: check `PRAGMA table_info(reviews)` first.
 
 A later rebuild of either table starts from `0041`'s or `0042`'s list.
+
+**`0045` (sitemap lastmod overrides, privacy round 1 piece 7) is NOT applied anywhere yet.** One
+`CREATE TABLE IF NOT EXISTS sitemap_lastmod_overrides`: additive and idempotent, and
+`src/lib/sitemap.ts` falls back to its old dates while the table is missing, so it can be
+applied before or after the code. Its rows come from `scripts/sitemap-lastmod-sql.ts`, which
+reads private `--json` exports of read-only SELECTs (`scripts/sql/sitemap-lastmod/`) and writes
+an `INSERT OR REPLACE` file outside the repo; it never runs anything. Apply that file by hand
+after `0045`. Never bump `buildings.updated_at` for this: it means "an admin edited this".
 `src/lib/__tests__/moderationMigrations.test.ts` holds `0037`'s and `0038`'s lists as fixtures
 and fails if a rebuilt list stops being a superset of them.
 
