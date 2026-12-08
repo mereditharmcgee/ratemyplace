@@ -11,6 +11,7 @@ import { errorMessage } from '../../../../lib/records/errors';
 import { recordsRequestState } from '../../../../lib/records/coverage';
 import { enqueue } from '../../../../lib/records/queue';
 import { removeVerificationFiles, verificationKeysForReview } from '../../../../lib/verificationFiles';
+import { CLEAR_SENT_BACK_SQL } from '../../../../lib/moderation';
 
 export async function PATCH(context: APIContext): Promise<Response> {
   // Require authentication
@@ -73,6 +74,9 @@ export async function PATCH(context: APIContext): Promise<Response> {
     if (status) {
       updates.push('status = ?');
       values.push(status);
+      // Any status an admin sets ends a send-back (lib/moderation.ts), so a sent-back review
+      // that is approved, rejected, flagged or reset is that status and nothing else.
+      updates.push(CLEAR_SENT_BACK_SQL);
     }
 
     if (moderation_notes !== undefined) {

@@ -86,6 +86,7 @@ describe('review writes', () => {
   it('happen only in the files that wrote reviews before this change', () => {
     const writes = SOURCE.filter((file) => /INSERT INTO reviews|UPDATE reviews|DELETE FROM reviews/.test(read(file))).sort();
     expect(writes).toEqual([
+      'src/lib/moderation.ts', // send-back and the reviewer-typed landlord fields (privacy round 1); a redaction never writes reviews
       'src/pages/api/admin/reviews/[id].ts', // status change and delete
       'src/pages/api/admin/verification/[id].ts', // verification approval
       'src/pages/api/reviews.ts', // the guarded insert

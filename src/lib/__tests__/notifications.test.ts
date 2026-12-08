@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createNotification, EVENT_MESSAGES, type NotificationEventType } from '../notifications';
+import { SEND_BACK_NOTIFICATION } from '../ownerSlots';
 
 function mockDB(shouldError: boolean = false) {
   const runFn = shouldError
@@ -42,6 +43,8 @@ describe('createNotification', () => {
       review_rejected: `Your review of ${address} was not approved. See your dashboard for details.`,
       review_disputed: `Your review of ${address} has been disputed by the landlord.`,
       dispute_resolved: `The dispute on your review of ${address} has been resolved.`,
+      // The owner's slot (ownerSlots.ts), with {address} filled in; a placeholder until she writes it.
+      review_sent_back: SEND_BACK_NOTIFICATION.split('{address}').join(address),
     };
 
     for (const [eventType, expectedMessage] of Object.entries(expectedMessages)) {

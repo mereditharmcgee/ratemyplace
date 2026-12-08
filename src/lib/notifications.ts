@@ -4,12 +4,16 @@
  * Creates notification records for tenant-facing events.
  * Best-effort: swallows errors so callers are never broken.
  */
+import { SEND_BACK_NOTIFICATION } from './ownerSlots';
 
 export type NotificationEventType =
   | 'review_approved'
   | 'review_rejected'
   | 'review_disputed'
-  | 'dispute_resolved';
+  | 'dispute_resolved'
+  // An admin returned the review to its author (privacy round 1). The wording is the owner's
+  // slot; the CHECK list in migration 0042 carries the value.
+  | 'review_sent_back';
 
 export const EVENT_MESSAGES: Record<NotificationEventType, (address: string) => string> = {
   review_approved: (address) =>
@@ -20,6 +24,7 @@ export const EVENT_MESSAGES: Record<NotificationEventType, (address: string) => 
     `Your review of ${address} has been disputed by the landlord.`,
   dispute_resolved: (address) =>
     `The dispute on your review of ${address} has been resolved.`,
+  review_sent_back: (address) => SEND_BACK_NOTIFICATION.split('{address}').join(address),
 };
 
 /**

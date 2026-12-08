@@ -173,7 +173,7 @@ suite('admin reviews list: payload', () => {
     expect(body.total).toBe(3);
     expect(body.offset).toBe(0);
     expect(body.limit).toBe(500);
-    expect(body.statusCounts).toEqual({ all: 3, pending: 1, approved: 1, rejected: 1, flagged: 0 });
+    expect(body.statusCounts).toEqual({ all: 3, pending: 1, approved: 1, rejected: 1, sent_back: 0, flagged: 0 });
   });
 
   it('still refuses a non-admin', async () => {
