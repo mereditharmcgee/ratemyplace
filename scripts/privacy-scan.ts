@@ -6,8 +6,10 @@
  *   npx tsx scripts/privacy-scan.ts --base-url <url> --names-file <path> [--paths-file <path>]
  *                                   [--query-names] [--max-pages <n>] [--concurrency <n>]
  *
- *   --names-file   one flagged name per line (blank lines and # comments ignored). Keep it
- *                  outside the repo; it is read locally and never printed.
+ *   --names-file   the flagged names: either the JSON that `wrangler d1 execute --json --file
+ *                  scripts/sql/flagged-owner-names.sql` writes, as it is, or one name per line
+ *                  (blank lines and # comments ignored). Keep it outside the repo; it is read
+ *                  locally and never printed.
  *   --paths-file   extra site paths to fetch, one per line (e.g. /building/<slug> for buildings
  *                  on flagged parcels), on top of the fixed surfaces and every sitemap URL.
  *   --query-names  also request the owner of record list, landlord search and its JSON for each
@@ -19,7 +21,7 @@
  * when nothing hit but some fetch failed (the scan could not prove the site clean), 0 when clean.
  */
 import { readFileSync } from 'node:fs';
-import { formatScanReport, parseNamesFile, runPrivacyScan, scanExitCode } from '../src/lib/privacyScan';
+import { formatScanReport, parseLinesFile, parseNamesFile, runPrivacyScan, scanExitCode } from '../src/lib/privacyScan';
 
 const KNOWN = new Set(['--base-url', '--names-file', '--paths-file', '--query-names', '--max-pages', '--concurrency']);
 const argv = process.argv.slice(2);
@@ -53,7 +55,7 @@ async function main(): Promise<number> {
   if (baseUrl.protocol !== 'https:' && baseUrl.protocol !== 'http:') throw new Error('--base-url must be http or https');
   const names = parseNamesFile(readFileSync(namesFile, 'utf8'));
   const pathsFile = option('paths-file');
-  const extraPaths = pathsFile ? parseNamesFile(readFileSync(pathsFile, 'utf8')) : [];
+  const extraPaths = pathsFile ? parseLinesFile(readFileSync(pathsFile, 'utf8')) : [];
 
   const result = await runPrivacyScan({
     baseUrl,

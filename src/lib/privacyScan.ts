@@ -65,13 +65,73 @@ export function namePaths(name: string, index: number): { path: string; shown: s
   ];
 }
 
-/** Read a names file: one per line, blank lines and `#` comments ignored. */
-export function parseNamesFile(text: string): string[] {
+/** Read a plain list: one entry per line, blank lines and `#` comments ignored, repeats dropped. */
+export function parseLinesFile(text: string): string[] {
   const out = new Set<string>();
   for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
     const line = raw.trim();
     if (line === '' || line.startsWith('#')) continue;
     out.add(line);
+  }
+  return [...out];
+}
+
+/** The column names a names query may use; scripts/sql/flagged-owner-names.sql uses `owner`. */
+const NAME_COLUMNS = ['owner', 'name', 'owner_key'];
+
+function namesFromRow(row: unknown): string[] {
+  if (typeof row === 'string') return [row];
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) return [];
+  const record = row as Record<string, unknown>;
+  const column = NAME_COLUMNS.find((c) => typeof record[c] === 'string');
+  if (column) return [record[column] as string];
+  return Object.values(record).filter((v): v is string => typeof v === 'string');
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * The names out of a JSON names file: `wrangler d1 execute --json` output (an array of statement
+ * results, each `{ results: [{ owner }], success }`), one such result object, an array of rows,
+ * or an array of strings. Errors never quote the file.
+ */
+function namesFromJson(text: string): string[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('the names file looks like JSON but does not parse');
+  }
+  const items = Array.isArray(data) ? data : [data];
+  const names: string[] = [];
+  for (const item of items) {
+    if (isObject(item) && 'results' in item) {
+      if (item.success === false) throw new Error('the names file records a failed query');
+      if (!Array.isArray(item.results)) throw new Error('the names file has results that are not a list');
+      for (const row of item.results) names.push(...namesFromRow(row));
+    } else if (isObject(item) && 'error' in item) {
+      throw new Error('the names file records a failed query');
+    } else {
+      names.push(...namesFromRow(item));
+    }
+  }
+  return names;
+}
+
+/**
+ * Read a names file: the JSON `wrangler d1 execute --json` writes for
+ * scripts/sql/flagged-owner-names.sql, taken as it is, or a plain list with one name per line,
+ * blank lines and `#` comments ignored. Repeats and blanks are dropped.
+ */
+export function parseNamesFile(text: string): string[] {
+  const trimmed = text.replace(/^﻿/, '').trim();
+  if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) return parseLinesFile(text);
+  const out = new Set<string>();
+  for (const name of namesFromJson(trimmed)) {
+    const clean = name.trim();
+    if (clean !== '') out.add(clean);
   }
   return [...out];
 }

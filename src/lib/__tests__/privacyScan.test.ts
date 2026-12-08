@@ -6,6 +6,7 @@ import {
   countNameHits,
   formatScanReport,
   nameMatchers,
+  parseLinesFile,
   parseNamesFile,
   runPrivacyScan,
   scanExitCode,
@@ -73,6 +74,49 @@ describe('name matching', () => {
 
   it('reads a names file without blanks, comments or repeats', () => {
     expect(parseNamesFile(`﻿# flagged\n${FLAGGED}\r\n\n  ${OTHER}  \n${FLAGGED}\n`)).toEqual([FLAGGED, OTHER]);
+  });
+
+  it('reads the JSON wrangler d1 execute --json writes, as it is', () => {
+    const wrangler = JSON.stringify(
+      [
+        {
+          results: [{ owner: FLAGGED }, { owner: ` ${OTHER} ` }, { owner: FLAGGED }, { owner: '' }, { owner: null }],
+          success: true,
+          meta: { served_by: 'v3-prod', duration: 1.5, changes: 0, rows_read: 12, rows_written: 0 },
+        },
+      ],
+      null,
+      2,
+    );
+    expect(parseNamesFile(`\n${wrangler}\n`)).toEqual([FLAGGED, OTHER]);
+    expect(parseNamesFile(`﻿${wrangler}`)).toEqual([FLAGGED, OTHER]);
+  });
+
+  it.each([
+    ['one result object', JSON.stringify({ results: [{ owner: FLAGGED }, { owner: OTHER }], success: true })],
+    ['an array of rows', JSON.stringify([{ owner: FLAGGED }, { name: OTHER }])],
+    ['an array of strings', JSON.stringify([FLAGGED, OTHER])],
+    ['rows under another column name', JSON.stringify([{ results: [{ x: FLAGGED }, { x: OTHER }], success: true }])],
+  ])('reads a JSON names file given as %s', (_label, text) => {
+    expect(parseNamesFile(text)).toEqual([FLAGGED, OTHER]);
+  });
+
+  it('refuses a failed query or broken JSON without quoting the file', () => {
+    const failed = JSON.stringify([{ results: [{ owner: FLAGGED }], success: false }]);
+    expect(() => parseNamesFile(failed)).toThrow('the names file records a failed query');
+    expect(() => parseNamesFile(JSON.stringify({ error: { text: FLAGGED } }))).toThrow('failed query');
+    expect(() => parseNamesFile(`[{"owner": "${FLAGGED}"`)).toThrow('does not parse');
+    for (const bad of [failed, `[{"owner": "${FLAGGED}"`]) {
+      try {
+        parseNamesFile(bad);
+      } catch (error) {
+        expect(String(error)).not.toContain('QUILLFEATHER');
+      }
+    }
+  });
+
+  it('keeps the paths file line by line', () => {
+    expect(parseLinesFile('# extra\n/building/a\r\n/building/a\n\n/building/b\n')).toEqual(['/building/a', '/building/b']);
   });
 
   it('moves sitemap locations onto the scanned origin', () => {
