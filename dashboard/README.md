@@ -27,6 +27,7 @@ the nine district rates are the same.
 | 2 | `build.py` | Buildings, record matching, units, owners, v3 rules |
 | 3 | `gate.py` | Stops the run if tonight's numbers drift too far from `benchmarks.json` |
 | 4 | `export.py` | Writes `web/public/data/`, then checks that no hidden owner is listed by name |
+| 5 | `export_parcel_privacy.py` | Optional, export only: one private CSV of per-parcel owner-occupant flags for the main site (no names; default path is outside the repo) |
 
 Run locally (Python 3.13 or newer):
 
@@ -38,6 +39,8 @@ cd ../web && npm ci && npm test && npm run build && npm run preview
 ```
 
 ## Owner names: one setting
+
+The flag itself (`oo_small_display`, `small_building` and `owner_hidden`) is defined once in `pipeline/privacy_flags.py`; `build.py`, `export.py` and `export_parcel_privacy.py` all call it.
 
 `OWNER_NAME_POLICY` in `pipeline/config.py`:
 
