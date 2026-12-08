@@ -17,7 +17,8 @@ export const REDACTION_MARKER = '[SLOT]';
 // SLOT(owner): what a reviewer reads about why their review came back, one per reason (piece 5,
 // send-back). Shown in their profile under the review and in the send-back email. The admin
 // picks the reason by its admin label (SEND_BACK_REASON_ADMIN_LABELS); these are the
-// reviewer's words. Placeholders until she writes them.
+// reviewer's words. Placeholders until she writes them; the email leaves out a reason whose
+// description is still a placeholder.
 export const SEND_BACK_REASON_DESCRIPTIONS: Record<SendBackReason, string> = {
   names_person: '[SLOT]',
   health_other: '[SLOT]',
@@ -55,7 +56,8 @@ export const REVIEW_FORM_NOTE = '';
 /** What `?slotPreview=1` shows in the review form note on the dev server only. Not public wording. */
 export const REVIEW_FORM_NOTE_PREVIEW = '[SLOT: review form note]';
 
-/** True when a slot still holds no wording. */
+/** True when a slot still holds no wording: empty, or still a `[SLOT...]` placeholder. */
 export function slotIsEmpty(value: string): boolean {
-  return value.trim() === '';
+  const text = value.trim();
+  return text === '' || text.startsWith('[SLOT');
 }

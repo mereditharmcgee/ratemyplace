@@ -561,6 +561,9 @@ export async function sendReviewSentBackEmail(
     .filter((paragraph) => paragraph !== '')
     .map((paragraph) => `  <p>${fill(paragraph)}</p>`)
     .join('\n');
+  const reasonText = SEND_BACK_REASON_DESCRIPTIONS[reason];
+  const reasonBlock = slotIsEmpty(reasonText) ? '' : `  <p>${fill(reasonText)}</p>
+`;
   const noteBlock = note && note.trim()
     ? `
   <div style="background-color: #f9fafb; border-left: 4px solid #0d9488; padding: 16px; margin: 20px 0;">
@@ -583,8 +586,7 @@ export async function sendReviewSentBackEmail(
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
 ${paragraphs}
-  <p>${fill(SEND_BACK_REASON_DESCRIPTIONS[reason])}</p>
-${noteBlock}
+${reasonBlock}${noteBlock}
   <p><a href="${profileUrl}" style="color: #0f766e;">${profileUrl}</a></p>
 </body>
 </html>
