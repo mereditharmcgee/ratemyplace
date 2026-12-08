@@ -3,7 +3,9 @@
 -- hold a profile field the public pages no longer render. Returns the slug and the NAMES of the
 -- non-empty fields only, never their contents. A blank or whitespace-only value counts as empty.
 -- Not run by anything in the repo. To run it by hand:
---   npx wrangler d1 execute ratemyplace-db --remote --file scripts/sql/landlord-profile-fields.sql
+--   npx wrangler d1 execute ratemyplace-db --remote --command "$(sed '/^--/d' scripts/sql/landlord-profile-fields.sql)"
+-- (--command, not --file: --remote --file goes through D1's import API and returns only a
+-- summary row, never these rows.)
 -- One SELECT; it changes nothing.
 SELECT 'landlord' AS kind, slug,
        rtrim(

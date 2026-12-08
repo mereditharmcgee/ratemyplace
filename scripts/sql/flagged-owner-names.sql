@@ -7,9 +7,11 @@
 -- surname and first initial (ownerPrivacy.ts initialOwnerKey). The loose and initial matches
 -- take only rows stored as persons (is_entity = 0), as the site does.
 --
--- The output NAMES PEOPLE. Write it only to a private file outside the repo, for example:
---   npx wrangler d1 execute ratemyplace-db --remote --json --file scripts/sql/flagged-owner-names.sql > <private path>/flagged-names.json
--- and pass that file to scripts/privacy-scan.ts --names-file as it is. Never paste it anywhere.
+-- The output NAMES PEOPLE. Do not run it with `wrangler d1 execute --remote --file`: that goes
+-- through D1's import API and returns only a summary row, never these rows. Run it locally on
+-- the private exports instead (scripts/flagged-owner-names.ts --exports <private dir> --out
+-- <private names file>) and pass that file to scripts/privacy-scan.ts --names-file. Never
+-- paste it anywhere.
 --
 -- The long expressions are ownerPrivacy.ts looseOwnerKeySql and initialOwnerKeySql, written
 -- out; a test holds them to the code.

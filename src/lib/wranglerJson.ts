@@ -1,13 +1,19 @@
 // Reading a file saved from `wrangler d1 execute --json` (privacy round 1): the privacy scan's
-// names file and the sitemap lastmod script's exports. Wrangler can print a banner or warning
-// lines before the JSON payload (scripts/lib/wranglerD1.ts), so the payload starts at the first
-// line that begins with `[` or `{`. Errors never quote the file: these files name people.
+// names file and the sitemap lastmod script's exports. Run a SELECT with `--remote --command`:
+// `--remote --file` goes through D1's import API, which returns only a summary row ("Total
+// queries executed", ...) and never the query's rows, so that summary is refused here.
+// Wrangler can print a banner or warning lines before the JSON payload (scripts/lib/wranglerD1.ts),
+// so the payload starts at the first line that begins with `[` or `{`. Errors never quote the
+// file: these files name people.
 
 /** Where the JSON payload starts, or -1 when no line begins with `[` or `{`. */
 export function wranglerJsonStart(text: string): number {
   const match = /^[ \t﻿]*[[{]/m.exec(text);
   return match ? match.index : -1;
 }
+
+/** The key of the one summary row `d1 execute --remote --file` returns (wrangler 4). */
+export const IMPORT_SUMMARY_KEY = 'Total queries executed';
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -40,6 +46,9 @@ export function wranglerJsonRows(text: string, what = 'the file'): unknown[] {
     if (isObject(item) && 'results' in item) {
       if (item.success === false) throw new Error(`${what} records a failed query`);
       if (!Array.isArray(item.results)) throw new Error(`${what} has results that are not a list`);
+      if (item.results.some((row) => isObject(row) && IMPORT_SUMMARY_KEY in row)) {
+        throw new Error(`${what} is the summary wrangler prints for --remote --file, not the query's rows; run the SELECT with --command`);
+      }
       rows.push(...item.results);
     } else if (isObject(item) && 'error' in item) {
       throw new Error(`${what} records a failed query`);

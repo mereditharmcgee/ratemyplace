@@ -6,10 +6,11 @@
  *   npx tsx scripts/privacy-scan.ts --base-url <url> --names-file <path> [--paths-file <path>]
  *                                   [--query-names] [--max-pages <n>] [--concurrency <n>]
  *
- *   --names-file   the flagged names: either the JSON that `wrangler d1 execute --json --file
- *                  scripts/sql/flagged-owner-names.sql` writes, as it is, or one name per line
- *                  (blank lines and # comments ignored). Keep it outside the repo; it is read
- *                  locally and never printed.
+ *   --names-file   the flagged names: one per line (blank lines and # comments ignored), as
+ *                  scripts/flagged-owner-names.ts writes them, or the JSON a
+ *                  `wrangler d1 execute --remote --json --command` SELECT writes, as it is.
+ *                  (`--remote --file` returns only a summary row; that file is refused.) Keep
+ *                  it outside the repo; it is read locally and never printed.
  *   --paths-file   extra site paths to fetch, one per line (e.g. /building/<slug> for buildings
  *                  on flagged parcels), on top of the fixed surfaces and every sitemap URL.
  *   --query-names  also request the owner of record list, landlord search and its JSON for each
