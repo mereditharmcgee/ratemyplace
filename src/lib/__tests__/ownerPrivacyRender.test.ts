@@ -151,7 +151,8 @@ suite('a flagged owner on the records panel', () => {
   it('hides a person, and shows a business, when parcel_privacy does not exist yet', async () => {
     const db = await portfolio({ first: 0, second: 0 });
     db.exec('DROP TABLE parcel_privacy');
-    expect(await ownerPrivacyFacts(db, PERSON, '0900000001')).toEqual({ hiddenParcels: 0, unknownParcels: 2 });
+    // Three unknowns: the key's flag read, the key's parcels and the building's own parcel.
+    expect(await ownerPrivacyFacts(db, PERSON, '0900000001')).toEqual({ hiddenParcels: 0, unknownParcels: 3, flaggedKey: false });
     expect(visibleText((await renderBuilding(db, 'b-home')).html)).toContain(INDIVIDUAL_OWNER_LABEL);
     expectAbsent((await renderBuilding(db, 'b-home')).html, PERSON, 'the building page before 0040');
     expect(ownerCell((await renderBuilding(db, 'b-co-1')).html).textContent).toContain(COMPANY);

@@ -6,8 +6,9 @@
  * Usage:
  *   npx tsx scripts/parcel-privacy-sql.ts --in <parcel-privacy.csv> --out <load.sql>
  *
- * The CSV comes from `dashboard/pipeline/export_parcel_privacy.py`. Both paths should be outside
- * the repo (the output is refused inside it), and an existing output file is never overwritten.
+ * The CSV comes from `dashboard/pipeline/export_parcel_privacy.py`. It names the owners of
+ * flagged parcels, and the SQL holds their owner keys, so both stay private: the output is
+ * refused inside the repo, and an existing output file is never overwritten.
  * Apply the result by hand, after 0040, with `wrangler d1 execute <db> --file <load.sql>`. The
  * script prints counts only.
  */
@@ -45,7 +46,8 @@ function main(): void {
   writeFileSync(output, parcelPrivacySql(data), { encoding: 'utf8', flag: 'wx' });
   const hidden = data.rows.filter((r) => r.ownerHidden === 1).length;
   const small = data.rows.filter((r) => r.smallBuilding === 1).length;
-  console.log(`Wrote ${data.rows.length} parcels (owner_hidden ${hidden}, small_building ${small}, snapshot ${data.snapshot}). Not applied.`);
+  const keyed = data.rows.filter((r) => r.ownerKey !== null).length;
+  console.log(`Wrote ${data.rows.length} parcels (owner_hidden ${hidden}, owner keys ${keyed}, small_building ${small}, snapshot ${data.snapshot}). Not applied.`);
 }
 
 try {

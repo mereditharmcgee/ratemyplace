@@ -92,10 +92,14 @@ export async function seedBuilding(db: TestD1Database, seed: BuildingSeed): Prom
 }
 
 /** One `parcel_privacy` row, as the loader writes it from the dashboard export. */
-export async function seedParcelPrivacy(db: TestD1Database, parcel: string, flags: { ownerHidden: 0 | 1; smallBuilding: 0 | 1 }): Promise<void> {
+export async function seedParcelPrivacy(
+  db: TestD1Database,
+  parcel: string,
+  flags: { ownerHidden: 0 | 1; smallBuilding: 0 | 1; ownerKey?: string | null },
+): Promise<void> {
   await db
-    .prepare('INSERT OR REPLACE INTO parcel_privacy (parcel_id, owner_hidden, small_building, snapshot) VALUES (?, ?, ?, ?)')
-    .bind(parcel, flags.ownerHidden, flags.smallBuilding, '2026-12-08')
+    .prepare('INSERT OR REPLACE INTO parcel_privacy (parcel_id, owner_hidden, small_building, owner_key, snapshot) VALUES (?, ?, ?, ?, ?)')
+    .bind(parcel, flags.ownerHidden, flags.smallBuilding, flags.ownerKey ?? null, '2026-12-08')
     .run();
 }
 

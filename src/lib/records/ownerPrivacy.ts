@@ -7,9 +7,14 @@
 // turns the file into SQL, and it lands in `parcel_privacy` (migration 0040). This module only
 // reads it.
 //
-// The rule is about a name, not a building. An owner is flagged when ANY parcel recorded under
-// their owner key (`building_owners.owner_key`) carries owner_hidden = 1, and then the name is
-// hidden everywhere: the records panel, the owner of record list, landlord search, titles.
+// The rule is about a name, not a building. The flagged keys are every `parcel_privacy.owner_key`
+// on a row with owner_hidden = 1 (the loader computes it from the assessor owner the export
+// carries for flagged parcels only, so a flagged parcel the site holds no building for still
+// counts) plus every `building_owners.owner_key` on a flagged parcel. An owner is hidden when
+// their key is a flagged key, or equals one once single-letter tokens are dropped from both
+// (`looseOwnerKey`: "DOE JANE M" and "DOE JANE" are one person to this rule; hiding too much
+// is the accepted direction). Then the name is hidden everywhere: the records panel, the owner
+// of record list, landlord search, titles.
 // A parcel with owner rows but no `parcel_privacy` row (not in the export, or the table not
 // loaded yet) falls back to the site's own classifier: the name is hidden unless
 // `isEntityOwner` reads it as a business. A read that fails counts every parcel as unknown, so
@@ -31,6 +36,8 @@ export interface OwnerPrivacyFacts {
   hiddenParcels: number;
   /** Parcels under this owner (or the building's own parcel) with no `parcel_privacy` row to say. */
   unknownParcels: number;
+  /** The owner's key, or its loose form, is a flagged key (`OWNER_FLAGGED_SQL`). */
+  flaggedKey?: boolean;
 }
 
 /** The facts to assume when they cannot be read: nothing known, so the fallback decides. */
@@ -44,7 +51,7 @@ export const UNREADABLE_OWNER_FACTS: Readonly<OwnerPrivacyFacts> = Object.freeze
 export function ownerNameHidden(owner: string | null | undefined, facts: OwnerPrivacyFacts): boolean {
   const key = ownerKey(owner);
   if (key === null) return false;
-  if (facts.hiddenParcels > 0) return true;
+  if (facts.flaggedKey || facts.hiddenParcels > 0) return true;
   return facts.unknownParcels > 0 && !isEntityOwner(key);
 }
 
@@ -68,12 +75,80 @@ export const OWNER_PRIVACY_FACTS_SQL =
   `SELECT ${HIDDEN_PARCELS_SQL} AS hidden_parcels, ${UNKNOWN_PARCELS_SQL} AS unknown_parcels ` +
   `FROM building_owners bo ${PARCEL_PRIVACY_JOIN_SQL} WHERE bo.owner_key = ?`;
 
+const SINGLE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/**
+ * An owner key with its single-letter tokens dropped: "DOE JANE M" and "DOE M JANE" are both
+ * "DOE JANE". Written as the same replace passes `looseOwnerKeySql` spells in SQL (two per
+ * letter, so a run of up to three of the same letter goes), so code and SQL agree exactly.
+ * Empty when the key is nothing but single letters; an empty loose key never matches.
+ */
+export function looseOwnerKey(key: string): string {
+  let s = ` ${key} `;
+  for (const letter of SINGLE_LETTERS) {
+    for (let pass = 0; pass < 2; pass++) s = s.split(` ${letter} `).join(' ');
+  }
+  return s.replace(/^ +| +$/g, '');
+}
+
+/** `looseOwnerKey` as an SQL expression over `expr`. Migration 0040 indexes it on both tables. */
+export function looseOwnerKeySql(expr: string): string {
+  let s = `' ' || ${expr} || ' '`;
+  for (const letter of SINGLE_LETTERS) {
+    for (let pass = 0; pass < 2; pass++) s = `replace(${s}, ' ${letter} ', ' ')`;
+  }
+  return `trim(${s}, ' ')`;
+}
+
+/**
+ * True when `keyExpr` is a flagged key, or `looseExpr` (its loose form) is the loose form of
+ * one. Each branch reads an index from migration 0040 or 0034: the partial owner_key and loose
+ * indexes on parcel_privacy, idx_building_owners_key, and the loose index on building_owners.
+ */
+export function ownerFlaggedSql(keyExpr: string, looseExpr: string): string {
+  return (
+    `(EXISTS (SELECT 1 FROM parcel_privacy pk WHERE pk.owner_hidden = 1 AND pk.owner_key = ${keyExpr}) ` +
+    `OR EXISTS (SELECT 1 FROM building_owners fk JOIN parcel_privacy pkf ON pkf.parcel_id = fk.parcel_id ` +
+    `WHERE fk.owner_key = ${keyExpr} AND pkf.owner_hidden = 1) ` +
+    `OR (${looseExpr} <> '' AND (` +
+    `EXISTS (SELECT 1 FROM parcel_privacy pl WHERE pl.owner_hidden = 1 AND ${looseOwnerKeySql('pl.owner_key')} = ${looseExpr}) ` +
+    `OR EXISTS (SELECT 1 FROM building_owners fl JOIN parcel_privacy plf ON plf.parcel_id = fl.parcel_id ` +
+    `WHERE ${looseOwnerKeySql('fl.owner_key')} = ${looseExpr} AND plf.owner_hidden = 1))))`
+  );
+}
+
+/** Whether one key is flagged. Binds: key, `looseOwnerKey(key)`. */
+export const OWNER_FLAGGED_SQL = `WITH q(k, l) AS (SELECT ?, ?) SELECT ${ownerFlaggedSql('q.k', 'q.l')} AS flagged_key FROM q`;
+
+/** `ownerFlaggedSql` for the key of a `building_owners bo` row or group. */
+export const BO_OWNER_FLAGGED_SQL = ownerFlaggedSql('bo.owner_key', looseOwnerKeySql('bo.owner_key'));
+
 /** One parcel's row. Binds: canonical parcel id. */
 export const PARCEL_PRIVACY_ROW_SQL = 'SELECT owner_hidden, small_building FROM parcel_privacy WHERE parcel_id = ?';
 
 /** Rows the counts SQL returns, as numbers. */
-export function factsFromRow(row: { hidden_parcels?: unknown; unknown_parcels?: unknown } | null | undefined): OwnerPrivacyFacts {
-  return { hiddenParcels: Number(row?.hidden_parcels ?? 0) || 0, unknownParcels: Number(row?.unknown_parcels ?? 0) || 0 };
+export function factsFromRow(
+  row: { hidden_parcels?: unknown; unknown_parcels?: unknown; flagged_key?: unknown } | null | undefined,
+): OwnerPrivacyFacts {
+  return {
+    hiddenParcels: Number(row?.hidden_parcels ?? 0) || 0,
+    unknownParcels: Number(row?.unknown_parcels ?? 0) || 0,
+    flaggedKey: Number(row?.flagged_key ?? 0) === 1,
+  };
+}
+
+/**
+ * Whether one key is flagged, read on its own. A failed read returns null; callers count it as
+ * an unknown parcel, so the fallback decides.
+ */
+export async function readOwnerFlagged(db: RecordsDb, key: string): Promise<boolean | null> {
+  try {
+    const row = await db.prepare(OWNER_FLAGGED_SQL).bind(key, looseOwnerKey(key)).first<{ flagged_key: number }>();
+    return Number(row?.flagged_key ?? 0) === 1;
+  } catch (error) {
+    logFactsFailure('owner_privacy_flagged_read_failed', error);
+    return null;
+  }
 }
 
 function logFactsFailure(event: string, error: unknown): void {
@@ -96,6 +171,8 @@ export async function ownerPrivacyFacts(
   if (key === null) return { hiddenParcels: 0, unknownParcels: 0 };
   let hiddenParcels = 0;
   let unknownParcels = 0;
+  const flagged = await readOwnerFlagged(db, key);
+  if (flagged === null) unknownParcels += 1;
   try {
     const facts = factsFromRow(await db.prepare(OWNER_PRIVACY_FACTS_SQL).bind(key).first<Record<string, unknown>>());
     hiddenParcels += facts.hiddenParcels;
@@ -117,5 +194,5 @@ export async function ownerPrivacyFacts(
       unknownParcels += 1;
     }
   }
-  return { hiddenParcels, unknownParcels };
+  return { hiddenParcels, unknownParcels, flaggedKey: flagged === true };
 }

@@ -193,9 +193,12 @@ delete failed at the decision, or its upload never got a row. Remove those by ha
 
 **`0040` (parcel privacy) is NOT applied anywhere yet.** `0037` and `0038` live on
 `feat/tenant-protections` (already on production) and `0039` is reserved, so this branch skips to
-`0040`. It is one `CREATE TABLE IF NOT EXISTS parcel_privacy`: additive and idempotent, and no
-live code reads it, so it can be applied before the code that uses it deploys. It holds the data
-dashboard's owner-occupant flag and small-building flag per parcel, with no names. Until the
+`0040`. It is one `CREATE TABLE IF NOT EXISTS parcel_privacy` and three `CREATE INDEX IF NOT
+EXISTS` (one of them an expression index on `building_owners`): additive and idempotent, and no
+live code reads them, so it can be applied before the code that uses it deploys. It holds the
+data dashboard's owner-occupant flag and small-building flag per parcel, and, on flagged parcels
+only, the site's owner key of the flagged owner (a CHECK keeps it NULL everywhere else). The
+export CSV and the generated SQL therefore name flagged owners: keep both private. Until the
 table is loaded, the site treats every parcel as unknown: a person's owner of record name is
 hidden and every reviewed building is displayed as small. Fill it in three steps, none of which
 touch production on their own: run `dashboard/pipeline/export_parcel_privacy.py` (writes a

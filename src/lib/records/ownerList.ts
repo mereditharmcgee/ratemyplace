@@ -25,12 +25,14 @@ import { ledgerModel } from './ledger';
 import { getRecordsViews, type BuildingRecordsView } from './query';
 import { MIN_PARCELS_FOR_PERSON, isEntityOwner, linkableOwnerKey, ownerKey } from './ownerOfRecord';
 import {
+  BO_OWNER_FLAGGED_SQL,
   HIDDEN_PARCELS_SQL,
   OWNER_SHOWN_HAVING_SQL,
   PARCEL_PRIVACY_JOIN_SQL,
   UNKNOWN_PARCELS_SQL,
   factsFromRow,
   ownerNameHidden,
+  readOwnerFlagged,
   ownerPrivacyFacts,
 } from './ownerPrivacy';
 import type { AssessmentPayload, RecordKind, RecordsDb } from './types';
@@ -97,15 +99,14 @@ export const OWNER_SPELLING_SQL =
 /**
  * One page of the list. Grouped by street, then by house number as a number, so a portfolio
  * on one street reads in order; `b.id` last keeps pages from overlapping. The gate has already
- * refused a flagged owner; the NOT EXISTS refuses one again per row, so a list can never print
- * a flagged name even if the gate is bypassed. Binds: key, limit, offset.
+ * refused a flagged owner; `BO_OWNER_FLAGGED_SQL` refuses one again per row, so a list can never
+ * print a flagged name even if the gate is bypassed. Binds: key, limit, offset.
  */
 export const OWNER_LIST_ROWS_SQL =
   'SELECT bo.building_id, bo.fiscal_year, bo.owner, b.slug, b.address, b.neighborhood, b.city, b.state ' +
   'FROM building_owners bo JOIN buildings b ON b.id = bo.building_id ' +
   'WHERE bo.owner_key = ? ' +
-  'AND NOT EXISTS (SELECT 1 FROM building_owners f JOIN parcel_privacy p ON p.parcel_id = f.parcel_id ' +
-  'WHERE f.owner_key = bo.owner_key AND p.owner_hidden = 1) ' +
+  `AND NOT ${BO_OWNER_FLAGGED_SQL} ` +
   "ORDER BY ltrim(b.address, '0123456789- ') COLLATE NOCASE, CAST(b.address AS INTEGER), b.address, b.id " +
   'LIMIT ? OFFSET ?';
 
@@ -121,13 +122,14 @@ export function ownerSearchSql(like: boolean): string {
     'SELECT bo.owner_key, MIN(bo.owner) AS owner, COUNT(*) AS buildings, ' +
     'COUNT(DISTINCT CASE WHEN bo.residential = 1 THEN bo.parcel_id END) AS residential_parcels, ' +
     `${HIDDEN_PARCELS_SQL} AS hidden_parcels, ${UNKNOWN_PARCELS_SQL} AS unknown_parcels, ` +
+    `${BO_OWNER_FLAGGED_SQL} AS flagged_key, ` +
     'COUNT(*) OVER () AS total ' +
     `FROM building_owners bo ${PARCEL_PRIVACY_JOIN_SQL} ` +
     (like ? "WHERE bo.owner_key LIKE ? ESCAPE '\\' " : 'WHERE bo.owner_key = ? ') +
     'GROUP BY bo.owner_key ' +
     `HAVING ((MAX(bo.is_entity) = 1 AND COUNT(*) >= ${MIN_BUILDINGS_FOR_ENTITY_LINK}) ` +
     'OR COUNT(DISTINCT CASE WHEN bo.residential = 1 THEN bo.parcel_id END) >= ?) ' +
-    `AND ${OWNER_SHOWN_HAVING_SQL} ` +
+    `AND ${OWNER_SHOWN_HAVING_SQL} AND flagged_key = 0 ` +
     'ORDER BY buildings DESC, bo.owner_key LIMIT ?'
   );
 }
@@ -287,8 +289,13 @@ export async function loadOwnerList(
     const gate = await db.prepare(OWNER_GATE_SQL).bind(key).first<OwnerGate>();
     const total = Number(gate?.buildings ?? 0);
     if (total === 0) return { found: false };
-    // A flagged owner's list does not exist: the same 404 as a name with no buildings.
-    if (ownerNameHidden(key, factsFromRow(gate))) return { found: false };
+    // A flagged owner's list does not exist: the same 404 as a name with no buildings. A
+    // failed flag read counts as an unknown parcel, so the fallback decides.
+    const flagged = await readOwnerFlagged(db, key);
+    const facts = factsFromRow(gate);
+    if (flagged === null) facts.unknownParcels += 1;
+    facts.flaggedKey = flagged === true;
+    if (ownerNameHidden(key, facts)) return { found: false };
     if (linkableOwnerKey({ owner: key, condominium: false }, Number(gate?.residential_parcels ?? 0)) === null) {
       return { found: false };
     }
@@ -348,6 +355,7 @@ interface OwnerSearchRow {
   residential_parcels: number;
   hidden_parcels: number;
   unknown_parcels: number;
+  flagged_key: number;
   total: number;
 }
 

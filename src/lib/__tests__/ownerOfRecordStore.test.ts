@@ -140,6 +140,8 @@ suite('migration 0034', () => {
       .all<{ type: string; name: string }>();
     expect(objects.results).toEqual([
       { type: 'index', name: 'idx_building_owners_key' },
+      // Added by 0040 (the loose owner key the owner-occupant rule matches on), not by 0034.
+      { type: 'index', name: 'idx_building_owners_owner_loose' },
       { type: 'table', name: 'building_owners' },
     ]);
     const columns = await db.prepare("SELECT name FROM pragma_index_info('idx_building_owners_key') ORDER BY seqno").all<{ name: string }>();
@@ -629,9 +631,13 @@ suite('owner lookups use the owner key index', () => {
     expect(rows).toMatch(/SEARCH bo USING INDEX idx_building_owners_key \(owner_key=\?\)/);
     expect(rows).toMatch(/SEARCH b USING INDEX sqlite_autoindex_buildings_1 \(id=\?\)/);
     expect(rows).not.toMatch(/SCAN (bo|building_owners)\b(?! USING)/);
-    // The per-row owner-occupant check seeks the same index and parcel_privacy by primary key.
-    expect(rows).toMatch(/SEARCH f USING COVERING INDEX idx_building_owners_key \(owner_key=\?\)/);
-    expect(rows).toMatch(/SEARCH p USING INDEX sqlite_autoindex_parcel_privacy_1 \(parcel_id=\?\)/);
+    // The per-row owner-occupant check (ownerFlaggedSql) seeks an index on every branch.
+    expect(rows).toMatch(/SEARCH pk USING COVERING INDEX idx_parcel_privacy_owner_key \(owner_key=\?\)/);
+    expect(rows).toMatch(/SEARCH fk USING COVERING INDEX idx_building_owners_key \(owner_key=\?\)/);
+    expect(rows).toMatch(/SEARCH pl USING INDEX idx_parcel_privacy_owner_loose \(<expr>=\?\)/);
+    expect(rows).toMatch(/SEARCH fl USING INDEX idx_building_owners_owner_loose \(<expr>=\?\)/);
+    expect(rows).toMatch(/SEARCH (pkf|plf) USING INDEX sqlite_autoindex_parcel_privacy_1 \(parcel_id=\?\)/);
+    expect(rows).not.toMatch(/SCAN (pk|fk|pl|fl|pkf|plf)\b/);
 
     const spelling = await plan(db, OWNER_SPELLING_SQL, 'EXAMPLE HOLDINGS LLC');
     expect(spelling).toMatch(/SEARCH building_owners USING INDEX idx_building_owners_key \(owner_key=\?\)/);
