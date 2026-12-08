@@ -50,7 +50,8 @@ export const SEND_BACK_EMAIL_BODY = '';
 // SLOT(owner): the note at the top of the review form, before any input (piece 6). Renders
 // nothing while empty. For a local screenshot without editing this file, run `npm run dev`
 // and add `?slotPreview=1` to /review/new or /review/edit/<id>: the dev server (never a build)
-// then shows REVIEW_FORM_NOTE_PREVIEW in its place.
+// then shows REVIEW_FORM_NOTE_PREVIEW in its place. With no sign-in or data at all, open
+// /dev/review-form-note on the dev server (`?slotPreview=1`, or `?text=` to try wording).
 export const REVIEW_FORM_NOTE = '';
 
 /** What `?slotPreview=1` shows in the review form note on the dev server only. Not public wording. */
