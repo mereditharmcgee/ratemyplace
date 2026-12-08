@@ -41,6 +41,35 @@ describe('isBusinessName', () => {
     ['Incognito Partridge', false],
     ['Trusty Lane', false],
     ['Margo the Landlord', false],
+    // Initials are a person's, not an entity abbreviation, however they are written.
+    ['L P Smith', false],
+    ['L. P. Smith', false],
+    ['L.P. Smith', false],
+    ['LP Smith', false],
+    ['C O Jones', false],
+    ['C. O. Jones', false],
+    ['P C Nguyen', false],
+    ['P.C. Nguyen', false],
+    ['PC Nguyen', false],
+    ['L L C Smith', false],
+    ['Margo L. P. Quillfeather', false],
+    ['Margo C. Quillfeather', false],
+    // A first name Co is a person; Co after a name is a business.
+    ['Co Quillfeather', false],
+    ['Co. Quillfeather', false],
+    ['Quillfeather & Co', true],
+    ['Quillfeather Co.', true],
+    // Spelled-out entity abbreviations at the end of the name.
+    ['Quillfeather L P', true],
+    ['Quillfeather L.P.', true],
+    ['Quillfeather LP', true],
+    ['Nguyen P.C.', true],
+    ['Nguyen PC', true],
+    ['Hollowmere L.L.P.', true],
+    ['Hollowmere L. L. L. P.', true],
+    ['Hollowmere P.L.L.C.', true],
+    // A trailing run that spells nothing is still initials.
+    ['Hollowmere J. Q.', false],
     ['', false],
   ])('%s -> %s', (name, business) => {
     expect(isBusinessName(name)).toBe(business);
@@ -51,9 +80,13 @@ describe('isBusinessName', () => {
     expect(isBusinessName(undefined)).toBe(false);
   });
 
-  it('splits on punctuation and joins spelled-out letters', () => {
+  it('splits on punctuation and joins spelled-out letters only into a final entity abbreviation', () => {
     expect(nameWords('Hollowmere, L.L.C.')).toEqual(['HOLLOWMERE', 'LLC']);
-    expect(nameWords('A B C Holdings')).toEqual(['A', 'B', 'C', 'HOLDINGS', 'ABC']);
+    expect(nameWords('A B C Holdings')).toEqual(['A', 'B', 'C', 'HOLDINGS']);
+    expect(nameWords('L. P. Smith')).toEqual(['L', 'P', 'SMITH']);
+    expect(nameWords('Smith L L C')).toEqual(['SMITH', 'LLC']);
+    expect(nameWords('Smith J. Q.')).toEqual(['SMITH', 'J', 'Q']);
+    expect(nameWords("O'Coastal Ventures")).toEqual(['OCOASTAL', 'VENTURES']);
   });
 });
 

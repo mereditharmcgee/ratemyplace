@@ -4,8 +4,10 @@
 // and left out of every sitemap. The page itself still renders; only indexing changes.
 //
 // Matching is whole-word, case-insensitive and punctuation-tolerant: "Inc." and "inc" match INC,
-// "L.L.C." and "L L C" match LLC, "Smith & Co." matches CO, and "Coastal" does not match CO.
-// To change which names are treated as businesses, edit these two lists and nothing else.
+// "L.L.C." and "L L C" at the end of a name match LLC, "Smith & Co." matches CO, and "Coastal"
+// does not match CO. Initials are not entity words: "L. P. Smith", "C O Jones" and "Co Lee" are
+// persons (see `nameWords` and `NOT_AS_FIRST_WORD`).
+// To change which names are treated as businesses, edit the lists in this file and nothing else.
 
 /** The words the owner's brief requires. */
 export const REQUIRED_BUSINESS_WORDS = [
@@ -55,30 +57,41 @@ export const ADDED_BUSINESS_WORDS = [
 export const BUSINESS_WORDS: ReadonlySet<string> = new Set<string>([...REQUIRED_BUSINESS_WORDS, ...ADDED_BUSINESS_WORDS]);
 
 /**
- * The name's words, upper-cased, with periods and apostrophes dropped inside a word (so "L.L.C."
- * is LLC and "Inc." is INC), and every run of single letters also joined (so "L L C" is LLC).
+ * Entity abbreviations a name may spell out in single letters ("L.L.C.", "L L C"). Only these,
+ * and only as the name's last tokens, are joined back into one word: any other run of single
+ * letters is a person's initials ("L. P. Smith", "C O Jones", "P C Nguyen").
+ */
+export const SPELLED_ENTITY_ABBREVIATIONS: ReadonlySet<string> = new Set(['LLC', 'LLP', 'LP', 'LLLP', 'PC', 'PLLC']);
+
+/**
+ * Business words that are also a first name or a pair of initials ("Co Lee", "LP Smith",
+ * "PC Nguyen"), so they count only when they are not the name's first word ("Smith & Co",
+ * "Smith Co.", "Smith LP").
+ */
+export const NOT_AS_FIRST_WORD: ReadonlySet<string> = new Set(['CO', 'LP', 'PC']);
+
+/**
+ * The name's words, upper-cased and split on anything that is not a letter or digit (so
+ * "Inc." is INC). Apostrophes are dropped inside a word. A run of single letters at the very
+ * end of the name is joined into one word only when it spells an entity abbreviation
+ * (`SPELLED_ENTITY_ABBREVIATIONS`), so "Smith L.L.C." ends in LLC and "L. P. Smith" stays
+ * initials.
  */
 export function nameWords(name: string): string[] {
   const tokens = name
     .toUpperCase()
-    .replace(/[.'’]/g, '')
+    .replace(/['’]/g, '')
     .split(/[^A-Z0-9]+/)
     .filter(Boolean);
-  const words = [...tokens];
-  let run: string[] = [];
-  for (const token of [...tokens, '']) {
-    if (token.length === 1) {
-      run.push(token);
-      continue;
-    }
-    if (run.length > 1) words.push(run.join(''));
-    run = [];
-  }
-  return words;
+  let start = tokens.length;
+  while (start > 0 && tokens[start - 1].length === 1) start--;
+  const tail = tokens.slice(start).join('');
+  if (tokens.length - start > 1 && SPELLED_ENTITY_ABBREVIATIONS.has(tail)) return [...tokens.slice(0, start), tail];
+  return tokens;
 }
 
 /** True when the name carries at least one business word. A blank name is not a business. */
 export function isBusinessName(name: string | null | undefined): boolean {
   if (!name) return false;
-  return nameWords(name).some((w) => BUSINESS_WORDS.has(w));
+  return nameWords(name).some((w, index) => BUSINESS_WORDS.has(w) && !(index === 0 && NOT_AS_FIRST_WORD.has(w)));
 }
