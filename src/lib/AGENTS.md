@@ -634,11 +634,14 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
   `isEntityOwner` reads the name as a person. It is name-level: the flagged keys are
   `parcel_privacy.owner_key` on flagged rows (the loader keys the assessor owner the export
   carries for flagged parcels only, so a flagged parcel with no building on the site counts)
-  plus `building_owners.owner_key` on flagged parcels, and a key also matches when it equals a
-  flagged key with single-letter tokens dropped from both (`looseOwnerKey`; over-hiding is the
-  accepted direction). `ownerFlaggedSql` spells that for SQL, and migration 0040 indexes
-  `looseOwnerKeySql('owner_key')` on both tables, so the expression must not change without the
-  migration (`ownerPrivacyFlaggedKeys.test.ts` holds them together). The SQL mirror
+  plus `building_owners.owner_key` on flagged parcels. A key also matches when it equals a
+  flagged key once hyphens, generational suffixes (JR, SR, II, III, IV) and single-letter tokens
+  are dropped from both (`looseOwnerKey`), or when its surname and first initial equal a flagged
+  key's (`initialOwnerKey`: assessor names are surname first). Over-hiding is the accepted
+  direction. `ownerFlaggedSql` spells that for SQL, and migration 0040 indexes
+  `looseOwnerKeySql('owner_key')` and `initialOwnerKeySql('owner_key')` on both tables, so the
+  expressions must not change without the migration (`ownerPrivacyFlaggedKeys.test.ts` holds
+  them together). The SQL mirror
   (`OWNER_SHOWN_HAVING_SQL`, `BO_OWNER_FLAGGED_SQL`) and the code check must change together. A hidden owner
   shows as `INDIVIDUAL_OWNER_LABEL` in the panel, with no link and no mailing address, and its
   `/owner-of-record` URL answers 404 with `X-Robots-Tag: noindex`. A failed read counts as an

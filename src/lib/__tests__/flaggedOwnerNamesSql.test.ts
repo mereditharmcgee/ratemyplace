@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { looseOwnerKeySql } from '../records/ownerPrivacy';
+import { initialOwnerKeySql, looseOwnerKeySql } from '../records/ownerPrivacy';
 import { parseNamesFile } from '../privacyScan';
 import { publicSiteDb, seedBuilding, seedParcelPrivacy } from './helpers/publicSite';
 import { sqliteAvailable } from './helpers/sqliteD1';
@@ -26,6 +26,8 @@ describe('flagged-owner-names.sql', () => {
   it('uses the loose key exactly as the site does', () => {
     expect(BODY).toContain(looseOwnerKeySql('owner_key'));
     expect(BODY).toContain(looseOwnerKeySql('bo.owner_key'));
+    expect(BODY).toContain(initialOwnerKeySql('owner_key'));
+    expect(BODY).toContain(initialOwnerKeySql('bo.owner_key'));
   });
 });
 
@@ -40,16 +42,26 @@ suite('flagged-owner-names.sql against a database', () => {
     // A building on a flagged parcel whose export row carried no owner.
     await seedBuilding(db, { id: 'b-2', address: '5 Fennimore Ct', parcel: '0900000002', owner: 'HOLLOWMERE TOBIAS' });
     await seedParcelPrivacy(db, '0900000002', { ownerHidden: 1, smallBuilding: 1 });
-    // Not flagged: a near spelling, an unflagged owner, and an owner with no privacy row.
-    await seedBuilding(db, { id: 'b-3', address: '7 Fennimore Ct', parcel: '0900000003', owner: 'QUILLFEATHER MARGOT' });
+    // Same surname and first initial as a flagged key: hidden on the site, so listed.
+    await seedBuilding(db, { id: 'b-5', address: '11 Fennimore Ct', parcel: '0900000005', owner: 'QUILLFEATHER MARGOT' });
+    await seedParcelPrivacy(db, '0900000005', { ownerHidden: 0, smallBuilding: 1 });
+    // A hyphen and a suffix: hidden on the site, so listed.
+    await seedBuilding(db, { id: 'b-6', address: '13 Fennimore Ct', parcel: '0900000006', owner: 'HOLLOWMERE-ASH TOBIAS JR' });
+    await seedParcelPrivacy(db, '0900000006', { ownerHidden: 0, smallBuilding: 1 });
+    await seedParcelPrivacy(db, '0900000011', { ownerHidden: 1, smallBuilding: 1, ownerKey: 'HOLLOWMERE ASH TOBIAS' });
+    // Not flagged: another surname, the same surname with another initial, an unflagged
+    // owner, and an owner with no privacy row.
+    await seedBuilding(db, { id: 'b-3', address: '7 Fennimore Ct', parcel: '0900000003', owner: 'QUILLFEATHERS MARGO' });
     await seedParcelPrivacy(db, '0900000003', { ownerHidden: 0, smallBuilding: 1 });
+    await seedBuilding(db, { id: 'b-7', address: '15 Fennimore Ct', parcel: '0900000007', owner: 'QUILLFEATHER TOBIAS' });
+    await seedParcelPrivacy(db, '0900000007', { ownerHidden: 0, smallBuilding: 1 });
     await seedBuilding(db, { id: 'b-4', address: '9 Fennimore Ct', parcel: '0900000004', owner: 'BRISTLECONE FAMILY TR' });
 
     const rows = (await db.prepare(BODY).all<{ owner: string }>()).results;
     const owners = rows.map((r) => r.owner);
-    expect(owners).toEqual(expect.arrayContaining(['QUILLFEATHER MARGO', 'HOLLOWMERE TOBIAS']));
+    expect(owners).toEqual(expect.arrayContaining(['QUILLFEATHER MARGO', 'HOLLOWMERE TOBIAS', 'QUILLFEATHER MARGOT', 'HOLLOWMERE-ASH TOBIAS JR']));
     expect(owners.some((o) => /MARGO J/i.test(o))).toBe(true);
-    expect(owners.join('|')).not.toMatch(/MARGOT|BRISTLECONE/);
+    expect(owners.join('|')).not.toMatch(/QUILLFEATHERS|QUILLFEATHER TOBIAS|BRISTLECONE/);
     expect(Object.keys(rows[0])).toEqual(['owner']);
 
     // The scan reads the wrangler --json shape of this output as it is.

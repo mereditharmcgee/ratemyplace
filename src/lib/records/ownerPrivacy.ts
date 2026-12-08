@@ -11,9 +11,11 @@
 // on a row with owner_hidden = 1 (the loader computes it from the assessor owner the export
 // carries for flagged parcels only, so a flagged parcel the site holds no building for still
 // counts) plus every `building_owners.owner_key` on a flagged parcel. An owner is hidden when
-// their key is a flagged key, or equals one once single-letter tokens are dropped from both
-// (`looseOwnerKey`: "DOE JANE M" and "DOE JANE" are one person to this rule; hiding too much
-// is the accepted direction). Then the name is hidden everywhere: the records panel, the owner
+// their key is a flagged key, or equals one once hyphens, generational suffixes and
+// single-letter tokens are dropped from both (`looseOwnerKey`: "DOE JANE M", "DOE-JANE" and
+// "DOE JANE JR" are "DOE JANE"), or shares a flagged key's surname and first initial
+// (`initialOwnerKey`: "DOE JANE" and "DOE JOHN" are both "DOE J"). Hiding too much is the
+// accepted direction. Then the name is hidden everywhere: the records panel, the owner
 // of record list, landlord search, titles.
 // A parcel with owner rows but no `parcel_privacy` row (not in the export, or the table not
 // loaded yet) falls back to the site's own classifier: the name is hidden unless
@@ -36,7 +38,7 @@ export interface OwnerPrivacyFacts {
   hiddenParcels: number;
   /** Parcels under this owner (or the building's own parcel) with no `parcel_privacy` row to say. */
   unknownParcels: number;
-  /** The owner's key, or its loose form, is a flagged key (`OWNER_FLAGGED_SQL`). */
+  /** The owner's key, its loose form or its initial key matches a flagged key (`OWNER_FLAGGED_SQL`). */
   flaggedKey?: boolean;
 }
 
@@ -77,35 +79,89 @@ export const OWNER_PRIVACY_FACTS_SQL =
 
 const SINGLE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
+/** Generational suffixes dropped before keys are compared ("DOE JOHN JR" is "DOE JOHN"). */
+export const NAME_SUFFIXES = ['JR', 'SR', 'II', 'III', 'IV'] as const;
+
 /**
- * An owner key with its single-letter tokens dropped: "DOE JANE M" and "DOE M JANE" are both
- * "DOE JANE". Written as the same replace passes `looseOwnerKeySql` spells in SQL (two per
- * letter, so a run of up to three of the same letter goes), so code and SQL agree exactly.
- * Empty when the key is nothing but single letters; an empty loose key never matches.
+ * The replace passes, in order, that turn ` ${key} ` into the form keys are compared in:
+ * hyphens become spaces ("SMITH-JONES" is "SMITH JONES"), the spaces that leaves are
+ * collapsed, and generational suffixes go. Code and SQL apply exactly these, so they agree.
+ */
+const COMPARE_STEPS: ReadonlyArray<readonly [string, string]> = [
+  ['-', ' '],
+  ['  ', ' '],
+  ['  ', ' '],
+  ['  ', ' '],
+  ...NAME_SUFFIXES.map((suffix) => [` ${suffix} `, ' '] as const),
+];
+
+/** The single-letter passes: two per letter, so a run of up to three of the same letter goes. */
+const LETTER_STEPS: ReadonlyArray<readonly [string, string]> = [...SINGLE_LETTERS].flatMap((letter) => [
+  [` ${letter} `, ' '] as const,
+  [` ${letter} `, ' '] as const,
+]);
+
+function applySteps(s: string, steps: ReadonlyArray<readonly [string, string]>): string {
+  for (const [from, to] of steps) s = s.split(from).join(to);
+  return s;
+}
+
+function applyStepsSql(s: string, steps: ReadonlyArray<readonly [string, string]>): string {
+  for (const [from, to] of steps) s = `replace(${s}, '${from}', '${to}')`;
+  return s;
+}
+
+/** `' ' || expr || ' '` through the compare passes: the padded compare form, as SQL. */
+function compareFormSql(expr: string): string {
+  return applyStepsSql(`' ' || ${expr} || ' '`, COMPARE_STEPS);
+}
+
+/**
+ * An owner key in its compare form with its single-letter tokens dropped: "DOE JANE M",
+ * "DOE M JANE" and "DOE-JANE JR" are all "DOE JANE". Empty when the key is nothing but single
+ * letters (and suffixes); an empty loose key never matches.
  */
 export function looseOwnerKey(key: string): string {
-  let s = ` ${key} `;
-  for (const letter of SINGLE_LETTERS) {
-    for (let pass = 0; pass < 2; pass++) s = s.split(` ${letter} `).join(' ');
-  }
-  return s.replace(/^ +| +$/g, '');
+  return applySteps(applySteps(` ${key} `, COMPARE_STEPS), LETTER_STEPS).replace(/^ +| +$/g, '');
 }
 
 /** `looseOwnerKey` as an SQL expression over `expr`. Migration 0040 indexes it on both tables. */
 export function looseOwnerKeySql(expr: string): string {
-  let s = `' ' || ${expr} || ' '`;
-  for (const letter of SINGLE_LETTERS) {
-    for (let pass = 0; pass < 2; pass++) s = `replace(${s}, ' ${letter} ', ' ')`;
-  }
-  return `trim(${s}, ' ')`;
+  return `trim(${applyStepsSql(compareFormSql(expr), LETTER_STEPS)}, ' ')`;
+}
+
+/**
+ * The surname and the first letter of the first given name, from the compare form: assessor
+ * names are surname first, so "DOE JANE", "DOE J" and "DOE JOHN M" are all "DOE J". Empty
+ * unless the key starts with a word of two or more characters that begins with a letter and
+ * the next word begins with a letter; an empty initial key never matches.
+ */
+export function initialOwnerKey(key: string): string {
+  const n = applySteps(` ${key} `, COMPARE_STEPS).replace(/^ +| +$/g, '');
+  const space = n.indexOf(' ');
+  if (space < 2 || !/^[A-Z]/.test(n) || !/^[A-Z]$/.test(n.charAt(space + 1))) return '';
+  return n.slice(0, space + 1) + n.charAt(space + 1);
+}
+
+/** `initialOwnerKey` as an SQL expression over `expr`. Migration 0040 indexes it on both tables. */
+export function initialOwnerKeySql(expr: string): string {
+  const n = `trim(${compareFormSql(expr)}, ' ')`;
+  const space = `instr(${n}, ' ')`;
+  const next = `substr(${n}, ${space} + 1, 1)`;
+  return (
+    `(CASE WHEN ${space} > 2 AND ${n} GLOB '[A-Z]*' AND ${next} GLOB '[A-Z]' ` +
+    `THEN substr(${n}, 1, ${space}) || ${next} ELSE '' END)`
+  );
 }
 
 /**
  * True when `keyExpr` is a flagged key, or `looseExpr` (its loose form) is the loose form of
- * one. Each branch reads an index from migration 0040 or 0034: the partial owner_key and loose
- * indexes on parcel_privacy, idx_building_owners_key, and the loose index on building_owners.
+ * one, or `initialExpr` (its surname and first initial) is the initial key of one. Each branch
+ * reads an index from migration 0040 or 0034: the partial owner_key, loose and initial indexes
+ * on parcel_privacy, idx_building_owners_key, and the loose and initial indexes on
+ * building_owners.
  */
-export function ownerFlaggedSql(keyExpr: string, looseExpr: string): string {
+export function ownerFlaggedSql(keyExpr: string, looseExpr: string, initialExpr: string): string {
   return (
     `(EXISTS (SELECT 1 FROM parcel_privacy pk WHERE pk.owner_hidden = 1 AND pk.owner_key = ${keyExpr}) ` +
     `OR EXISTS (SELECT 1 FROM building_owners fk JOIN parcel_privacy pkf ON pkf.parcel_id = fk.parcel_id ` +
@@ -113,15 +169,23 @@ export function ownerFlaggedSql(keyExpr: string, looseExpr: string): string {
     `OR (${looseExpr} <> '' AND (` +
     `EXISTS (SELECT 1 FROM parcel_privacy pl WHERE pl.owner_hidden = 1 AND ${looseOwnerKeySql('pl.owner_key')} = ${looseExpr}) ` +
     `OR EXISTS (SELECT 1 FROM building_owners fl JOIN parcel_privacy plf ON plf.parcel_id = fl.parcel_id ` +
-    `WHERE ${looseOwnerKeySql('fl.owner_key')} = ${looseExpr} AND plf.owner_hidden = 1))))`
+    `WHERE ${looseOwnerKeySql('fl.owner_key')} = ${looseExpr} AND plf.owner_hidden = 1))) ` +
+    `OR (${initialExpr} <> '' AND (` +
+    `EXISTS (SELECT 1 FROM parcel_privacy pi WHERE pi.owner_hidden = 1 AND ${initialOwnerKeySql('pi.owner_key')} = ${initialExpr}) ` +
+    `OR EXISTS (SELECT 1 FROM building_owners fi JOIN parcel_privacy pif ON pif.parcel_id = fi.parcel_id ` +
+    `WHERE ${initialOwnerKeySql('fi.owner_key')} = ${initialExpr} AND pif.owner_hidden = 1))))`
   );
 }
 
-/** Whether one key is flagged. Binds: key, `looseOwnerKey(key)`. */
-export const OWNER_FLAGGED_SQL = `WITH q(k, l) AS (SELECT ?, ?) SELECT ${ownerFlaggedSql('q.k', 'q.l')} AS flagged_key FROM q`;
+/** Whether one key is flagged. Binds: key, `looseOwnerKey(key)`, `initialOwnerKey(key)`. */
+export const OWNER_FLAGGED_SQL = `WITH q(k, l, i) AS (SELECT ?, ?, ?) SELECT ${ownerFlaggedSql('q.k', 'q.l', 'q.i')} AS flagged_key FROM q`;
 
 /** `ownerFlaggedSql` for the key of a `building_owners bo` row or group. */
-export const BO_OWNER_FLAGGED_SQL = ownerFlaggedSql('bo.owner_key', looseOwnerKeySql('bo.owner_key'));
+export const BO_OWNER_FLAGGED_SQL = ownerFlaggedSql(
+  'bo.owner_key',
+  looseOwnerKeySql('bo.owner_key'),
+  initialOwnerKeySql('bo.owner_key'),
+);
 
 /** One parcel's row. Binds: canonical parcel id. */
 export const PARCEL_PRIVACY_ROW_SQL = 'SELECT owner_hidden, small_building FROM parcel_privacy WHERE parcel_id = ?';
@@ -143,7 +207,7 @@ export function factsFromRow(
  */
 export async function readOwnerFlagged(db: RecordsDb, key: string): Promise<boolean | null> {
   try {
-    const row = await db.prepare(OWNER_FLAGGED_SQL).bind(key, looseOwnerKey(key)).first<{ flagged_key: number }>();
+    const row = await db.prepare(OWNER_FLAGGED_SQL).bind(key, looseOwnerKey(key), initialOwnerKey(key)).first<{ flagged_key: number }>();
     return Number(row?.flagged_key ?? 0) === 1;
   } catch (error) {
     logFactsFailure('owner_privacy_flagged_read_failed', error);

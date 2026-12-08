@@ -140,7 +140,8 @@ suite('migration 0034', () => {
       .all<{ type: string; name: string }>();
     expect(objects.results).toEqual([
       { type: 'index', name: 'idx_building_owners_key' },
-      // Added by 0040 (the loose owner key the owner-occupant rule matches on), not by 0034.
+      // Added by 0040 (the loose and initial owner keys the owner-occupant rule matches on), not by 0034.
+      { type: 'index', name: 'idx_building_owners_owner_initial' },
       { type: 'index', name: 'idx_building_owners_owner_loose' },
       { type: 'table', name: 'building_owners' },
     ]);
@@ -636,8 +637,10 @@ suite('owner lookups use the owner key index', () => {
     expect(rows).toMatch(/SEARCH fk USING COVERING INDEX idx_building_owners_key \(owner_key=\?\)/);
     expect(rows).toMatch(/SEARCH pl USING INDEX idx_parcel_privacy_owner_loose \(<expr>=\?\)/);
     expect(rows).toMatch(/SEARCH fl USING INDEX idx_building_owners_owner_loose \(<expr>=\?\)/);
-    expect(rows).toMatch(/SEARCH (pkf|plf) USING INDEX sqlite_autoindex_parcel_privacy_1 \(parcel_id=\?\)/);
-    expect(rows).not.toMatch(/SCAN (pk|fk|pl|fl|pkf|plf)\b/);
+    expect(rows).toMatch(/SEARCH pi USING INDEX idx_parcel_privacy_owner_initial \(<expr>=\?\)/);
+    expect(rows).toMatch(/SEARCH fi USING INDEX idx_building_owners_owner_initial \(<expr>=\?\)/);
+    expect(rows).toMatch(/SEARCH (pkf|plf|pif) USING INDEX sqlite_autoindex_parcel_privacy_1 \(parcel_id=\?\)/);
+    expect(rows).not.toMatch(/SCAN (pk|fk|pl|fl|pi|fi|pkf|plf|pif)\b/);
 
     const spelling = await plan(db, OWNER_SPELLING_SQL, 'EXAMPLE HOLDINGS LLC');
     expect(spelling).toMatch(/SEARCH building_owners USING INDEX idx_building_owners_key \(owner_key=\?\)/);

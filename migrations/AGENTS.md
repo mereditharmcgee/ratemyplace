@@ -193,8 +193,8 @@ delete failed at the decision, or its upload never got a row. Remove those by ha
 
 **`0040` (parcel privacy) is NOT applied anywhere yet.** `0037` and `0038` live on
 `feat/tenant-protections` (already on production) and `0039` is reserved, so this branch skips to
-`0040`. It is one `CREATE TABLE IF NOT EXISTS parcel_privacy` and three `CREATE INDEX IF NOT
-EXISTS` (one of them an expression index on `building_owners`): additive and idempotent, and no
+`0040`. It is one `CREATE TABLE IF NOT EXISTS parcel_privacy` and five `CREATE INDEX IF NOT
+EXISTS` (two of them expression indexes on `building_owners`): additive and idempotent, and no
 live code reads them, so it can be applied before the code that uses it deploys. It holds the
 data dashboard's owner-occupant flag and small-building flag per parcel, and, on flagged parcels
 only, the site's owner key of the flagged owner (a CHECK keeps it NULL everywhere else). The

@@ -4,7 +4,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { INDIVIDUAL_OWNER_LABEL, OWNER_FLAGGED_SQL, looseOwnerKey, looseOwnerKeySql, ownerPrivacyFacts } from '../records/ownerPrivacy';
+import {
+  INDIVIDUAL_OWNER_LABEL,
+  OWNER_FLAGGED_SQL,
+  initialOwnerKey,
+  initialOwnerKeySql,
+  looseOwnerKey,
+  looseOwnerKeySql,
+  ownerPrivacyFacts,
+} from '../records/ownerPrivacy';
 import { loadOwnerList, ownerOfRecordDisplay, searchOwnerNames } from '../records/ownerList';
 import { ownerKey } from '../records/ownerOfRecord';
 import { allSitemaps, publicJson, publicSiteDb, renderBuilding, renderOwnerList, renderSearch, seedBuilding, seedParcelPrivacy, seedReview, visibleText } from './helpers/publicSite';
@@ -25,18 +33,67 @@ describe('looseOwnerKey', () => {
     ['J Q', ''],
     ['DOE & CO', 'DOE & CO'],
     ['16 EXAMPLE RD NOMINEE TRUST', '16 EXAMPLE RD NOMINEE TRUST'],
+    // Hyphens are spaces, and generational suffixes go.
+    ['QUILLFEATHER-ASH MARGO', 'QUILLFEATHER ASH MARGO'],
+    ['QUILLFEATHER - ASH MARGO', 'QUILLFEATHER ASH MARGO'],
+    ['QUILLFEATHER MARGO JR', 'QUILLFEATHER MARGO'],
+    ['QUILLFEATHER MARGO SR', 'QUILLFEATHER MARGO'],
+    ['QUILLFEATHER MARGO II', 'QUILLFEATHER MARGO'],
+    ['QUILLFEATHER MARGO III', 'QUILLFEATHER MARGO'],
+    ['QUILLFEATHER MARGO J IV', 'QUILLFEATHER MARGO'],
+    ['QUILLFEATHER JRS MARGO', 'QUILLFEATHER JRS MARGO'],
   ])('%s -> %s', (key, loose) => {
     expect(looseOwnerKey(key)).toBe(loose);
   });
 });
 
+describe('initialOwnerKey', () => {
+  it.each([
+    ['QUILLFEATHER MARGO', 'QUILLFEATHER M'],
+    ['QUILLFEATHER MARGOT', 'QUILLFEATHER M'],
+    ['QUILLFEATHER M', 'QUILLFEATHER M'],
+    ['QUILLFEATHER MARGO J', 'QUILLFEATHER M'],
+    ['QUILLFEATHER-ASH MARGO', 'QUILLFEATHER A'],
+    ['QUILLFEATHER JR MARGO', 'QUILLFEATHER M'],
+    ['QUILLFEATHER', ''],
+    ['J QUILLFEATHER', ''],
+    ['J Q', ''],
+    ['16 EXAMPLE RD NOMINEE TRUST', ''],
+    ['DOE & CO', ''],
+  ])('%s -> %s', (key, initial) => {
+    expect(initialOwnerKey(key)).toBe(initial);
+  });
+});
+
 suite('looseOwnerKeySql', () => {
-  it('computes exactly what looseOwnerKey computes', async () => {
+  it('computes exactly what looseOwnerKey and initialOwnerKey compute', async () => {
     const db = await publicSiteDb();
-    for (const raw of ['QUILLFEATHER MARGO J', 'J. QUILLFEATHER, MARGO', 'A A A B', 'QUILLFEATHER  M  M  MARGO', "O'WICKERY T", 'X', 'DOE JANE M TR']) {
+    const raws = [
+      'QUILLFEATHER MARGO J',
+      'J. QUILLFEATHER, MARGO',
+      'A A A B',
+      'QUILLFEATHER  M  M  MARGO',
+      "O'WICKERY T",
+      'X',
+      'DOE JANE M TR',
+      'QUILLFEATHER-ASH MARGO JR',
+      'QUILLFEATHER -- ASH MARGO',
+      '-QUILLFEATHER MARGO-',
+      'QUILLFEATHER III M',
+      'AB CD',
+      'A BC',
+      '16 EXAMPLE RD',
+      'DOE & CO',
+      'ÉLAN MARGO',
+    ];
+    for (const raw of raws) {
       const key = ownerKey(raw)!;
-      const row = await db.prepare(`SELECT ${looseOwnerKeySql('?')} AS loose`).bind(key).first<{ loose: string }>();
+      const row = await db
+        .prepare(`SELECT ${looseOwnerKeySql('?1')} AS loose, ${initialOwnerKeySql('?1')} AS initial`)
+        .bind(key)
+        .first<{ loose: string; initial: string }>();
       expect(row!.loose, raw).toBe(looseOwnerKey(key));
+      expect(row!.initial, raw).toBe(initialOwnerKey(key));
     }
   });
 
@@ -44,14 +101,18 @@ suite('looseOwnerKeySql', () => {
     const migration = readFileSync(join(process.cwd(), 'migrations', '0040_parcel_privacy.sql'), 'utf8');
     expect(migration).toContain(`ON parcel_privacy(${looseOwnerKeySql('owner_key')}) WHERE owner_hidden = 1;`);
     expect(migration).toContain(`ON building_owners(${looseOwnerKeySql('owner_key')});`);
+    expect(migration).toContain(`ON parcel_privacy(${initialOwnerKeySql('owner_key')}) WHERE owner_hidden = 1;`);
+    expect(migration).toContain(`ON building_owners(${initialOwnerKeySql('owner_key')});`);
     const db = await publicSiteDb();
-    const plan = (await db.prepare(`EXPLAIN QUERY PLAN ${OWNER_FLAGGED_SQL}`).bind('A', 'A').all<{ detail: string }>()).results
+    const plan = (await db.prepare(`EXPLAIN QUERY PLAN ${OWNER_FLAGGED_SQL}`).bind('A', 'A', 'A').all<{ detail: string }>()).results
       .map((r) => r.detail)
       .join('\n');
     expect(plan).toMatch(/idx_parcel_privacy_owner_key/);
     expect(plan).toMatch(/idx_parcel_privacy_owner_loose/);
     expect(plan).toMatch(/idx_building_owners_owner_loose/);
-    expect(plan).not.toMatch(/SCAN (pl|fl|pk|fk)\b/);
+    expect(plan).toMatch(/idx_parcel_privacy_owner_initial/);
+    expect(plan).toMatch(/idx_building_owners_owner_initial/);
+    expect(plan).not.toMatch(/SCAN (pl|fl|pk|fk|pi|fi)\b/);
   });
 });
 
@@ -114,11 +175,38 @@ suite('spelling variants of a flagged owner', () => {
     await expectHiddenEverywhere(db, PERSON);
   });
 
-  it('does not hide a different name that only starts the same', async () => {
+  it('hides a hyphenated spelling of the flagged surname', async () => {
+    const db = await twoShownBuildings('QUILLFEATHER-ASH MARGO');
+    await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: 'QUILLFEATHER ASH MARGO' });
+    await expectHiddenEverywhere(db, 'QUILLFEATHER-ASH MARGO');
+  });
+
+  it('hides a spelling with a generational suffix', async () => {
+    const db = await twoShownBuildings('QUILLFEATHER MARGO JR');
+    await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: 'QUILLFEATHER MARGO III' });
+    await expectHiddenEverywhere(db, 'QUILLFEATHER MARGO JR');
+  });
+
+  it('hides an owner who shares the flagged surname and first initial (over-hiding is accepted)', async () => {
     const db = await twoShownBuildings('QUILLFEATHER MARGOT');
     await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: PERSON });
-    expect((await searchOwnerNames(db, 'quillfeather')).matches.map((m) => m.key)).toEqual(['QUILLFEATHER MARGOT']);
-    expect((await loadOwnerList(db, 'QUILLFEATHER MARGOT', 1, NOW)).found).toBe(true);
+    await expectHiddenEverywhere(db, 'QUILLFEATHER MARGOT');
+  });
+
+  it('hides by surname and initial through a building_owners row on a flagged parcel too', async () => {
+    const db = await twoShownBuildings('QUILLFEATHER M');
+    await seedBuilding(db, { id: 'b-3', address: '7 Fennimore Ct', parcel: '0900000003', owner: 'QUILLFEATHER MARGO' });
+    await seedParcelPrivacy(db, '0900000003', { ownerHidden: 1, smallBuilding: 1 });
+    await expectHiddenEverywhere(db, 'QUILLFEATHER M');
+  });
+
+  it('does not hide another surname, or the same surname with another first initial', async () => {
+    for (const other of ['QUILLFEATHERS MARGO', 'QUILLFEATHER TOBIAS']) {
+      const db = await twoShownBuildings(other);
+      await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: PERSON });
+      expect((await searchOwnerNames(db, 'quillfeather')).matches.map((m) => m.key), other).toEqual([other]);
+      expect((await loadOwnerList(db, other, 1, NOW)).found, other).toBe(true);
+    }
   });
 
   it('never matches two names that are nothing but initials', async () => {
