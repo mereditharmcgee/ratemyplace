@@ -3,6 +3,7 @@ import BaseLayout from '../../components/layout/BaseLayout.astro';
 import StarRating from '../../components/ratings/StarRating.astro';
 import ReviewCard from '../../components/reviews/ReviewCard.astro';
 import { loadSmallBuilding, rentBandRangeLabel } from '../../lib/reviewPrivacy';
+import { redactReviews } from '../../lib/redaction';
 import ScoreCard from '../../components/ratings/ScoreCard.astro';
 import UGCDisclaimer from '../../components/reviews/UGCDisclaimer.astro';
 import BookmarkButton from '../../components/ui/BookmarkButton';
@@ -107,7 +108,10 @@ try {
       LIMIT 500
     `).bind(building.id).all();
 
-    reviews = reviewsResult.results || [];
+    // Moderator redactions applied before anything reads a review (lib/redaction.ts). They
+    // never touch a score, an issue flag or the dates' recency weight, so the averages below
+    // are what they were; only the text, the cards and the unit groups' rent and type change.
+    reviews = await redactReviews(db, reviewsResult.results || []);
     if (reviews.length > 0) smallBuilding = await loadSmallBuilding(db, building.id);
 
     // Always compute from the fetched approved reviews — no cache table.

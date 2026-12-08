@@ -16,6 +16,10 @@
  * reviewPrivacy.ts) the card shows years only and never "Current", so the match is against
  * that label; the full label the card no longer shows is not accepted, so the form cannot be
  * used to test guesses at a season or at whether a tenant still lives there.
+ *
+ * Moderator redactions (redaction.ts) apply here too, so the match is against the card as it
+ * is shown: words a moderator removed, or dates she hid, cannot be matched, and the form
+ * cannot be used to test guesses at them either.
  */
 
 import type { D1Database } from '@cloudflare/workers-types';
@@ -28,6 +32,7 @@ import {
 import { reviewTenancyLabel } from './privacy';
 import type { ReviewTenancyFields } from './privacy';
 import { loadSmallBuilding } from './reviewPrivacy';
+import { isFieldRedacted, redactReviews } from './redaction';
 import type { RecordsDb } from './records/types';
 
 export interface DisputedReview {
@@ -115,7 +120,7 @@ export async function resolveDisputedReview(
     )
     .bind(building.id, PAGE_REVIEW_LIMIT)
     .all<PageReview>();
-  const reviews = rows.results ?? [];
+  const reviews = await redactReviews(db as unknown as RecordsDb, rows.results ?? []);
   if (reviews.length === 0) {
     return { ok: false, status: 404, error: DISPUTE_TARGET_ERRORS.noReviews };
   }
@@ -131,7 +136,7 @@ export async function resolveDisputedReview(
 
   const matches = wanted === null
     ? []
-    : reviews.filter((review) => normalizeReviewDates(reviewTenancyLabel(review, { smallBuilding }) ?? '') === wanted);
+    : reviews.filter((review) => normalizeReviewDates(shownTenancyLabel(review, smallBuilding) ?? '') === wanted);
   if (matches.length === 1) {
     return { ok: true, review: pick(matches[0]) };
   }
@@ -164,6 +169,11 @@ function startsWithWords(review: PageReview, words: string): boolean {
     const normalized = normalizeReviewWords(shown ?? '');
     return normalized !== '' && (normalized === words || normalized.startsWith(`${words} `));
   });
+}
+
+/** The dates the card shows: none when a moderator hid them. */
+function shownTenancyLabel(review: PageReview, smallBuilding: boolean): string | null {
+  return isFieldRedacted(review, 'tenancy_dates') ? null : reviewTenancyLabel(review, { smallBuilding });
 }
 
 function pick(review: PageReview): DisputedReview {

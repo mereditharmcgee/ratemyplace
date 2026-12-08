@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import ReviewCard from '../../components/reviews/ReviewCard.astro';
+import { redactReview } from '../redaction'; // a page hands ReviewCard its rows after redactReviews (no redactions here)
 
 /** A review card shows one unit size, taken from the bedrooms answer when it is known. */
 
@@ -26,7 +27,7 @@ const baseReview = {
 
 async function render(review: Record<string, unknown>): Promise<string> {
   const container = await AstroContainer.create();
-  return container.renderToString(ReviewCard, { props: { review } });
+  return container.renderToString(ReviewCard, { props: { review: redactReview(review, []) } });
 }
 
 function text(html: string): string {

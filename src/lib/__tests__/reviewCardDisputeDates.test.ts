@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import ReviewCard from '../../components/reviews/ReviewCard.astro';
 import { getCurrentYear, reviewTenancyLabel } from '../privacy';
 import type { ReviewTenancyFields } from '../privacy';
+import { redactReview } from '../redaction'; // a page hands ReviewCard its rows after redactReviews (no redactions here)
 
 /**
  * The dispute form names a review by its building page plus the dates its card shows, so the
@@ -35,7 +36,7 @@ const shapes: Array<[string, ReviewTenancyFields]> = [
 
 async function render(review: Record<string, unknown>, smallBuilding = false): Promise<string> {
   const container = await AstroContainer.create();
-  return container.renderToString(ReviewCard, { props: { review, smallBuilding } });
+  return container.renderToString(ReviewCard, { props: { review: redactReview(review, []), smallBuilding } });
 }
 
 function text(html: string): string {

@@ -5,6 +5,7 @@ import ScoreCard from '../../components/ratings/ScoreCard.astro';
 import BuildingScoreSummary from '../../components/ratings/BuildingScoreSummary.astro';
 import ReviewCard from '../../components/reviews/ReviewCard.astro';
 import { smallBuildingFlags } from '../../lib/reviewPrivacy';
+import { redactReviews } from '../../lib/redaction';
 import UGCDisclaimer from '../../components/reviews/UGCDisclaimer.astro';
 import { calculateLandlordAverages, getNamedPartyScoreState, NAMED_PARTY_MIN_REVIEWS } from '../../lib/scoring';
 import { recencyWeightedOverallSql, currentReviewYear } from '../../lib/scoring-sql';
@@ -65,7 +66,8 @@ try {
         LIMIT 5
       `).bind(...buildingIds).all();
 
-      recentReviews = reviewsResult.results || [];
+      // Moderator redactions applied before the cards read them (lib/redaction.ts).
+      recentReviews = await redactReviews(db, reviewsResult.results || []);
       smallByBuilding = await smallBuildingFlags(db, recentReviews.map((r) => r.building_id));
 
       // property_manager_scores is not maintained by the app, so recompute the
