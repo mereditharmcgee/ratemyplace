@@ -106,6 +106,8 @@ export function createRecordsStubDb(): TestD1Database {
  * 0033's index is over `records_queue`, which 0031 creates, so it follows for the same reason.
  * 0034's `building_owners` references `buildings`, which the stub creates. A test that needs
  * the database as it was before 0034 ran drops the table after this.
+ * 0040's `parcel_privacy` (the owner-occupant flag per parcel) stands alone; a test that needs
+ * the database before it ran drops it the same way.
  */
 export function applyRecordsMigrations(db: TestD1Database): void {
   for (const file of [
@@ -115,9 +117,25 @@ export function applyRecordsMigrations(db: TestD1Database): void {
     '0032_records_queue_indexes.sql',
     '0033_records_queue_reason_requested.sql',
     '0034_building_owners.sql',
+    '0040_parcel_privacy.sql',
   ]) {
     db.exec(readFileSync(join(process.cwd(), 'migrations', file), 'utf8'));
   }
+}
+
+/**
+ * One `parcel_privacy` row (migration 0040), as `scripts/parcel-privacy-sql.ts` would load it
+ * from the dashboard's export. Fictional parcels only. Defaults: owner shown, small building.
+ */
+export async function insertParcelPrivacy(
+  db: TestD1Database,
+  parcelId: string,
+  flags: { ownerHidden?: 0 | 1; smallBuilding?: 0 | 1 } = {},
+): Promise<void> {
+  await db
+    .prepare('INSERT OR REPLACE INTO parcel_privacy (parcel_id, owner_hidden, small_building, snapshot) VALUES (?, ?, ?, ?)')
+    .bind(parcelId, flags.ownerHidden ?? 0, flags.smallBuilding ?? 1, '2026-12-08')
+    .run();
 }
 
 export function createRecordsTestDb(): TestD1Database {

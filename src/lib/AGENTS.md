@@ -592,6 +592,17 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
   plans against `idx_building_owners_key`. List counts come from `ledgerModel` over
   `getRecordsViews` (two statements for a whole page), so a row and the building's panel
   show the same numbers. Every reader treats a missing table as no owner, never as a 500.
+- **`ownerPrivacy.ts` is the one owner-occupant decision (privacy round 1).** `ownerNameHidden`
+  hides an owner of record name when any parcel the owner holds has `owner_hidden = 1` in
+  `parcel_privacy` (migration 0040, loaded from the data dashboard's export, so the main site
+  and the dashboard share one rule), or when a parcel has no `parcel_privacy` row and
+  `isEntityOwner` reads the name as a person. It is name-level: one flagged parcel hides the
+  name on every building, the list and search. The SQL mirror (`OWNER_SHOWN_HAVING_SQL` and the
+  `NOT EXISTS` in `OWNER_LIST_ROWS_SQL`) and the code check must change together. A hidden owner
+  shows as `INDIVIDUAL_OWNER_LABEL` in the panel, with no link and no mailing address, and its
+  `/owner-of-record` URL answers 404 with `X-Robots-Tag: noindex`. A failed read counts as an
+  unknown parcel, so errors fall toward hiding. `ownerPrivacyRender.test.ts` proves it on every
+  public surface; `helpers/publicSite.ts` renders them all.
 - **`provenance.ts` is the panel's source list and its freshness rule.** `recordsCitations`
   turns the source ids a building has pulls for into resource-level Analyze Boston links
   (`<dataset page>/resource/<id>`), built only from the resource-id constants in

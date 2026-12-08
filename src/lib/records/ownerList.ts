@@ -12,13 +12,27 @@
 //   public URL, and a person below the count gets the same 404 as a name with no buildings.
 // - A condominium parcel has no row, so it never links and never appears in a list.
 //
+// - The owner-occupant rule (`ownerPrivacy.ts`) comes first everywhere: a flagged owner's name
+//   is never printed, linked, listed, counted or found by search, and their list URL is a 404.
+//
 // Everything here works before the migration has run and while the table is empty: a missing
-// table reads as no row, the owner stays plain text and nothing answers 500.
+// table reads as no row, the owner stays plain text and nothing answers 500. A missing
+// `parcel_privacy` table (migration 0040) fails the reads that join it, which hides lists and
+// search matches and leaves the panel to the fallback rule: never a name that should be hidden.
 import { escapeLikePattern, fitsLikePattern } from '../validation';
 import { logError } from '../logger';
 import { ledgerModel } from './ledger';
 import { getRecordsViews, type BuildingRecordsView } from './query';
 import { MIN_PARCELS_FOR_PERSON, isEntityOwner, linkableOwnerKey, ownerKey } from './ownerOfRecord';
+import {
+  HIDDEN_PARCELS_SQL,
+  OWNER_SHOWN_HAVING_SQL,
+  PARCEL_PRIVACY_JOIN_SQL,
+  UNKNOWN_PARCELS_SQL,
+  factsFromRow,
+  ownerNameHidden,
+  ownerPrivacyFacts,
+} from './ownerPrivacy';
 import type { AssessmentPayload, RecordKind, RecordsDb } from './types';
 
 export const OWNER_LIST_PATH = '/owner-of-record';
@@ -52,16 +66,22 @@ function logReadFailure(event: string, error: unknown, context: Record<string, s
 interface OwnerGate {
   buildings: number;
   residential_parcels: number;
+  hidden_parcels: number;
+  unknown_parcels: number;
 }
 
 // The statements, exported so the tests run EXPLAIN QUERY PLAN on exactly what ships. Every
 // one is a seek on `idx_building_owners_key` except landlord search's name match, which scans
 // that index (about 38,000 short entries) rather than the table.
 
-/** All rows and distinct residential parcels under one key, from the index alone. Binds: key. */
+/**
+ * All rows and distinct residential parcels under one key, from the index alone, plus the
+ * owner-occupant facts (`ownerPrivacy.ts`) from a primary-key seek per row. Binds: key.
+ */
 export const OWNER_GATE_SQL =
-  'SELECT COUNT(*) AS buildings, COUNT(DISTINCT CASE WHEN residential = 1 THEN parcel_id END) AS residential_parcels ' +
-  'FROM building_owners WHERE owner_key = ?';
+  'SELECT COUNT(*) AS buildings, COUNT(DISTINCT CASE WHEN bo.residential = 1 THEN bo.parcel_id END) AS residential_parcels, ' +
+  `${HIDDEN_PARCELS_SQL} AS hidden_parcels, ${UNKNOWN_PARCELS_SQL} AS unknown_parcels ` +
+  `FROM building_owners bo ${PARCEL_PRIVACY_JOIN_SQL} WHERE bo.owner_key = ?`;
 
 /** This building's key, with the key's distinct residential parcels. Binds: building id. */
 export const OWNER_LINK_SQL =
@@ -76,48 +96,90 @@ export const OWNER_SPELLING_SQL =
 
 /**
  * One page of the list. Grouped by street, then by house number as a number, so a portfolio
- * on one street reads in order; `b.id` last keeps pages from overlapping. Binds: key, limit,
- * offset.
+ * on one street reads in order; `b.id` last keeps pages from overlapping. The gate has already
+ * refused a flagged owner; the NOT EXISTS refuses one again per row, so a list can never print
+ * a flagged name even if the gate is bypassed. Binds: key, limit, offset.
  */
 export const OWNER_LIST_ROWS_SQL =
   'SELECT bo.building_id, bo.fiscal_year, bo.owner, b.slug, b.address, b.neighborhood, b.city, b.state ' +
   'FROM building_owners bo JOIN buildings b ON b.id = bo.building_id ' +
   'WHERE bo.owner_key = ? ' +
+  'AND NOT EXISTS (SELECT 1 FROM building_owners f JOIN parcel_privacy p ON p.parcel_id = f.parcel_id ' +
+  'WHERE f.owner_key = bo.owner_key AND p.owner_hidden = 1) ' +
   "ORDER BY ltrim(b.address, '0123456789- ') COLLATE NOCASE, CAST(b.address AS INTEGER), b.address, b.id " +
   'LIMIT ? OFFSET ?';
 
 /**
  * Landlord search's owner names: keys containing the typed name (`like`), or equal to it when
  * the name is too long for D1's LIKE, kept only when the key is an entity or has
- * `MIN_PARCELS_FOR_PERSON` distinct residential parcels. Binds: pattern or key, the parcel
- * minimum, limit.
+ * `MIN_PARCELS_FOR_PERSON` distinct residential parcels, and never a flagged owner
+ * (`OWNER_SHOWN_HAVING_SQL`), so a flagged name is neither listed nor counted in the total.
+ * Binds: pattern or key, the parcel minimum, limit.
  */
 export function ownerSearchSql(like: boolean): string {
   return (
-    'SELECT owner_key, MIN(owner) AS owner, COUNT(*) AS buildings, ' +
-    'COUNT(DISTINCT CASE WHEN residential = 1 THEN parcel_id END) AS residential_parcels, ' +
+    'SELECT bo.owner_key, MIN(bo.owner) AS owner, COUNT(*) AS buildings, ' +
+    'COUNT(DISTINCT CASE WHEN bo.residential = 1 THEN bo.parcel_id END) AS residential_parcels, ' +
+    `${HIDDEN_PARCELS_SQL} AS hidden_parcels, ${UNKNOWN_PARCELS_SQL} AS unknown_parcels, ` +
     'COUNT(*) OVER () AS total ' +
-    'FROM building_owners ' +
-    (like ? "WHERE owner_key LIKE ? ESCAPE '\\' " : 'WHERE owner_key = ? ') +
-    'GROUP BY owner_key ' +
-    `HAVING (MAX(is_entity) = 1 AND COUNT(*) >= ${MIN_BUILDINGS_FOR_ENTITY_LINK}) ` +
-    'OR COUNT(DISTINCT CASE WHEN residential = 1 THEN parcel_id END) >= ? ' +
-    'ORDER BY buildings DESC, owner_key LIMIT ?'
+    `FROM building_owners bo ${PARCEL_PRIVACY_JOIN_SQL} ` +
+    (like ? "WHERE bo.owner_key LIKE ? ESCAPE '\\' " : 'WHERE bo.owner_key = ? ') +
+    'GROUP BY bo.owner_key ' +
+    `HAVING ((MAX(bo.is_entity) = 1 AND COUNT(*) >= ${MIN_BUILDINGS_FOR_ENTITY_LINK}) ` +
+    'OR COUNT(DISTINCT CASE WHEN bo.residential = 1 THEN bo.parcel_id END) >= ?) ' +
+    `AND ${OWNER_SHOWN_HAVING_SQL} ` +
+    'ORDER BY buildings DESC, bo.owner_key LIMIT ?'
   );
 }
 
+/** How the records panel shows its owner of record. */
+export interface OwnerOfRecordDisplay {
+  /** True when the name must not appear: the panel prints INDIVIDUAL_OWNER_LABEL, no link, no mailing address. */
+  hidden: boolean;
+  /** The owner of record list for this owner, or null to print the name as plain text. Always null when hidden. */
+  href: string | null;
+}
+
 /**
- * The panel's owner link for a building, or null to leave the owner as plain text. `current`
- * is the assessor row the panel shows. Links only when this building's own owner row exists
- * and carries the same key, so the list it opens always includes the building the reader came
- * from, and only when the rules allow the key. Never throws.
+ * The panel's owner of record: hidden under the owner-occupant rule (`ownerPrivacy.ts`), else
+ * the name with its list link when the linking rules allow one. `current` is the assessor row
+ * the panel shows. A condominium shows no owner at all, so it is neither hidden nor linked.
+ * Never throws.
+ */
+export async function ownerOfRecordDisplay(
+  db: RecordsDb,
+  buildingId: string,
+  current: Pick<AssessmentPayload, 'owner' | 'condominium' | 'parcelId'> | null,
+): Promise<OwnerOfRecordDisplay> {
+  if (!current || current.condominium || ownerKey(current.owner) === null) return { hidden: false, href: null };
+  const facts = await ownerPrivacyFacts(db, current.owner, current.parcelId);
+  if (ownerNameHidden(current.owner, facts)) return { hidden: true, href: null };
+  return { hidden: false, href: await ownerLinkHref(db, buildingId, current) };
+}
+
+/**
+ * The panel's owner link for a building, or null to leave the owner as plain text. Applies
+ * the owner-occupant rule first, through `ownerOfRecordDisplay`. Never throws.
  */
 export async function ownerOfRecordHref(
   db: RecordsDb,
   buildingId: string,
-  current: Pick<AssessmentPayload, 'owner' | 'condominium'> | null,
+  current: Pick<AssessmentPayload, 'owner' | 'condominium' | 'parcelId'> | null,
 ): Promise<string | null> {
-  if (!current || current.condominium) return null;
+  return (await ownerOfRecordDisplay(db, buildingId, current)).href;
+}
+
+/**
+ * The link half, for an owner the privacy rule already allows. Links only when this
+ * building's own owner row exists and carries the same key, so the list it opens always
+ * includes the building the reader came from, and only when the rules allow the key.
+ */
+async function ownerLinkHref(
+  db: RecordsDb,
+  buildingId: string,
+  current: Pick<AssessmentPayload, 'owner' | 'condominium'>,
+): Promise<string | null> {
+  if (current.condominium) return null;
   const key = ownerKey(current.owner);
   if (key === null) return null;
   try {
@@ -225,6 +287,8 @@ export async function loadOwnerList(
     const gate = await db.prepare(OWNER_GATE_SQL).bind(key).first<OwnerGate>();
     const total = Number(gate?.buildings ?? 0);
     if (total === 0) return { found: false };
+    // A flagged owner's list does not exist: the same 404 as a name with no buildings.
+    if (ownerNameHidden(key, factsFromRow(gate))) return { found: false };
     if (linkableOwnerKey({ owner: key, condominium: false }, Number(gate?.residential_parcels ?? 0)) === null) {
       return { found: false };
     }
@@ -282,6 +346,8 @@ interface OwnerSearchRow {
   owner: string;
   buildings: number;
   residential_parcels: number;
+  hidden_parcels: number;
+  unknown_parcels: number;
   total: number;
 }
 
@@ -309,8 +375,11 @@ export async function searchOwnerNames(
       .all<OwnerSearchRow>();
     // The stored is_entity is the rule as it stood when the row was written. The rule as it
     // stands now decides, so a row the current rule would not link is dropped here too.
+    // The owner-occupant rule has the last word over the SQL's spelling of it.
     const allowed = rows.results.filter(
-      (row) => linkableOwnerKey({ owner: row.owner_key, condominium: false }, Number(row.residential_parcels) || 0) !== null,
+      (row) =>
+        !ownerNameHidden(row.owner_key, factsFromRow(row)) &&
+        linkableOwnerKey({ owner: row.owner_key, condominium: false }, Number(row.residential_parcels) || 0) !== null,
     );
     const total = Number(rows.results[0]?.total ?? 0) - (rows.results.length - allowed.length);
     return {
