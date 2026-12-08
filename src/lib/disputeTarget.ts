@@ -11,6 +11,11 @@
  *
  * A review link (`#review-{id}`, or the author's own `/review/edit/{id}`) still names the
  * review directly, as before.
+ *
+ * The dates are matched against what the card shows. On a small building (privacy round 1,
+ * reviewPrivacy.ts) the card shows years only and never "Current", so the match is against
+ * that label; the full label the card no longer shows is not accepted, so the form cannot be
+ * used to test guesses at a season or at whether a tenant still lives there.
  */
 
 import type { D1Database } from '@cloudflare/workers-types';
@@ -22,6 +27,8 @@ import {
 } from './disputes';
 import { reviewTenancyLabel } from './privacy';
 import type { ReviewTenancyFields } from './privacy';
+import { loadSmallBuilding } from './reviewPrivacy';
+import type { RecordsDb } from './records/types';
 
 export interface DisputedReview {
   id: string;
@@ -93,6 +100,9 @@ export async function resolveDisputedReview(
     return { ok: false, status: 404, error: DISPUTE_TARGET_ERRORS.buildingNotFound };
   }
 
+  // The card's dates depend on the building's size; read it the way the page does.
+  const smallBuilding = await loadSmallBuilding(db as unknown as RecordsDb, building.id);
+
   // Only approved reviews appear on the page, so only they can be the one the landlord saw.
   const rows = await db
     .prepare(
@@ -121,7 +131,7 @@ export async function resolveDisputedReview(
 
   const matches = wanted === null
     ? []
-    : reviews.filter((review) => normalizeReviewDates(reviewTenancyLabel(review) ?? '') === wanted);
+    : reviews.filter((review) => normalizeReviewDates(reviewTenancyLabel(review, { smallBuilding }) ?? '') === wanted);
   if (matches.length === 1) {
     return { ok: true, review: pick(matches[0]) };
   }

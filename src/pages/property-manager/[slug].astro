@@ -4,6 +4,7 @@ import StarRating from '../../components/ratings/StarRating.astro';
 import ScoreCard from '../../components/ratings/ScoreCard.astro';
 import BuildingScoreSummary from '../../components/ratings/BuildingScoreSummary.astro';
 import ReviewCard from '../../components/reviews/ReviewCard.astro';
+import { smallBuildingFlags } from '../../lib/reviewPrivacy';
 import UGCDisclaimer from '../../components/reviews/UGCDisclaimer.astro';
 import { calculateLandlordAverages, getNamedPartyScoreState, NAMED_PARTY_MIN_REVIEWS } from '../../lib/scoring';
 import { recencyWeightedOverallSql, currentReviewYear } from '../../lib/scoring-sql';
@@ -20,6 +21,8 @@ let scores: any = null;
 let buildings: any[] = [];
 let recentReviews: any[] = [];
 let approvedReviewCount = 0;
+// Privacy round 1: each recent review's building, small or not (lib/reviewPrivacy.ts).
+let smallByBuilding = new Map<string, boolean>();
 
 try {
   const db = Astro.locals.runtime.env.DB;
@@ -63,6 +66,7 @@ try {
       `).bind(...buildingIds).all();
 
       recentReviews = reviewsResult.results || [];
+      smallByBuilding = await smallBuildingFlags(db, recentReviews.map((r) => r.building_id));
 
       // property_manager_scores is not maintained by the app, so recompute the
       // aggregate scores from approved reviews (mirrors the landlord page fallback).
@@ -216,7 +220,7 @@ const breadcrumbs = entityBreadcrumbs(propertyManager.name);
                       {review.building_address}
                     </a>
                   </div>
-                  <ReviewCard review={review} />
+                  <ReviewCard review={review} smallBuilding={smallByBuilding.get(review.building_id) ?? true} />
                 </div>
               ))}
             </div>

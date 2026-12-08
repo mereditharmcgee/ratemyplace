@@ -89,7 +89,7 @@ async function stored(db: TestD1Database, id: string): Promise<StoredRow> {
 async function card(db: TestD1Database, id: string): Promise<string> {
   const review = await db.prepare('SELECT r.* FROM reviews r WHERE r.id = ?').bind(id).first<Record<string, unknown>>();
   const container = await AstroContainer.create();
-  const html = await container.renderToString(ReviewCard, { props: { review } });
+  const html = await container.renderToString(ReviewCard, { props: { review, smallBuilding: false } });
   const el = document.createElement('div');
   el.innerHTML = html;
   return (el.textContent ?? '').replace(/\s+/g, ' ');

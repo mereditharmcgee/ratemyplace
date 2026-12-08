@@ -213,6 +213,20 @@ goes through it (or `reviewSeasonChipProps` / `formatMoveIn`), never the two col
 directly. NULL means the review predates the column and is shown as stored. The module is
 a client leaf (`clientLeafModules.test.ts`): the edit form and admin table import it.
 
+### `reviewPrivacy.ts`: how reviews on a small building are displayed
+
+`isSmallBuilding` is the one decision (privacy round 1): small unless the building's parcel
+has `small_building = 0` in `parcel_privacy` (migration 0040, the data dashboard's unit rule).
+No row, no parcel or a failed read all count as small. On a small building `ReviewCard` shows
+rent as a $250 band (`rentBandLabel`, "$2,500 to $2,749/mo"), the season chip in years only
+and never "Current" (`reviewSeasonChipProps(review, { smallBuilding: true })`), no "Current
+tenant" or "Past tenant" line and no Section 8 answer; the building page's unit-group rent is
+`rentBandRangeLabel`. Unit type, bedrooms and bathrooms stay. Display only: stored reviews and
+scoring are untouched. `ReviewCard`'s `smallBuilding` prop defaults to true, so a new caller
+that forgets it gets the private display. The dispute route matches the label the card shows,
+so `disputeTarget.ts` reads the same flag. `smallBuildingReviewDisplay.test.ts` covers the
+three pages, the other public surfaces and unit numbers.
+
 ### `reviewEdit.ts` and `tenure.ts`: a review edit changes only what it sends
 
 The reviewer's edit page starts every select at the stored answer, so an untouched save

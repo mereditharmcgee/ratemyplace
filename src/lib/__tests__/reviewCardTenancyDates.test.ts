@@ -20,7 +20,7 @@ const baseReview = {
 
 async function render(review: Record<string, unknown>): Promise<string> {
   const container = await AstroContainer.create();
-  return container.renderToString(ReviewCard, { props: { review } });
+  return container.renderToString(ReviewCard, { props: { review, smallBuilding: false } });
 }
 
 function text(html: string): string {
