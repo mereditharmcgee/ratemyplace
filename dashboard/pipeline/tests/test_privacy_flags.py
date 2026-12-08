@@ -111,6 +111,22 @@ class ParcelExport(unittest.TestCase):
             epp.write_csv(frame, os.path.join(epp.REPO, "parcel-privacy.csv"))
         self.assertFalse(os.path.exists(os.path.join(epp.REPO, "parcel-privacy.csv")))
 
+    def test_refuses_an_unflagged_name_before_writing(self):
+        frame = epp.parcel_privacy_frame(with_display(lots()), "ordinance", "2026-12-08")
+        epp.refuse_unflagged_names(frame)
+        bad = frame.copy()
+        unflagged = bad.index[bad.owner_hidden.ne(1)][0]
+        bad.loc[unflagged, "owner"] = "ROE PAT"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "parcel-privacy.csv")
+            if epp.inside_repo(path):
+                self.skipTest("the temporary folder is inside the repo")
+            with self.assertRaises(SystemExit):
+                epp.refuse_unflagged_names(bad)
+            with self.assertRaises(SystemExit):
+                epp.write_csv(bad, path)
+            self.assertFalse(os.path.exists(path))
+
     def test_snapshot_is_the_pull_date_in_boston(self):
         self.assertEqual(epp.snapshot_date({"_finished": "2026-12-08T03:30:00+00:00"}), "2026-12-07")
 

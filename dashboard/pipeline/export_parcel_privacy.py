@@ -80,7 +80,14 @@ def inside_repo(path):
         return False
 
 
+def refuse_unflagged_names(frame):
+    """Stop before anything is written if an unflagged parcel carries a name."""
+    if (frame.owner.ne("") & frame.owner_hidden.ne(1)).any():
+        raise SystemExit("refusing to write the parcel privacy file: an unflagged parcel carries an owner name")
+
+
 def write_csv(frame, path):
+    refuse_unflagged_names(frame)
     if inside_repo(path):
         raise SystemExit("refusing to write the parcel privacy file inside the repo; pass --out with a private path")
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -93,9 +100,9 @@ def main(argv):
     if bd["as_of"]:
         raise SystemExit("build.pkl was built with --as-of; re-run build.py without it before exporting")
     frame = parcel_privacy_frame(bd["buildings"], OWNER_NAME_POLICY, snapshot_date(bd["pull_log"]))
+    refuse_unflagged_names(frame)
     write_csv(frame, out)
     # Counts only: never a name, never a parcel id.
-    assert not (frame.owner.ne("") & frame.owner_hidden.ne(1)).any(), "an unflagged parcel carries a name"
     print("policy", OWNER_NAME_POLICY, "| parcels", len(frame), "| owner_hidden", int(frame.owner_hidden.sum()),
           "| small_building", int(frame.small_building.sum()), "| snapshot", frame.snapshot.iloc[0] if len(frame) else "-")
     print("written", os.path.abspath(out))
