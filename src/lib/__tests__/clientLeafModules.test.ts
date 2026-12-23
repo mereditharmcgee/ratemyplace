@@ -20,12 +20,20 @@ const LEAF_MODULES = [
   'src/lib/motion.ts',
   // The sign-up page renders the password minimum and its hint from it.
   'src/lib/passwordPolicy.ts',
+  // The profile and the admin moderator tools take the reviewer-facing slot copy from it.
+  'src/lib/ownerSlots.ts',
   // The review edit form and the admin reviews table format the move-in with it.
   'src/lib/privacy.ts',
   // The admin reviews table labels its moderation signals with it.
   'src/lib/reviewFlags.ts',
   'src/lib/reviewPaths.ts',
   'src/lib/reviewSubmitOutcome.ts',
+  // The admin moderator tools count and preview the places a selection would hide with it.
+  'src/lib/redactionMatch.ts',
+  // The admin moderator tools list the redactable fields and their labels from it.
+  'src/lib/redactionFields.ts',
+  // The profile, the admin table and the moderator tools tell a sent-back review apart with it.
+  'src/lib/sendBackReasons.ts',
   // The review edit form starts its tenure select with it.
   'src/lib/tenure.ts',
 ];

@@ -1,0 +1,35 @@
+---
+// Dev-only preview of the review form note (privacy round 1, piece 6). It needs no sign-in, no
+// database rows and no secrets, unlike /review/new, so the owner can see the note in place with
+// only `npm run dev`. A production build answers 404 here: import.meta.env.DEV is false there.
+//
+//   /dev/review-form-note                   exactly what /review/new shows today (nothing while the slot is empty)
+//   /dev/review-form-note?slotPreview=1     the placeholder box, to see where the note sits
+//   /dev/review-form-note?text=Some+words   candidate wording, without editing ownerSlots.ts
+//
+// The heading and intro repeat /review/new's so the note is seen where it will sit; the dashed
+// box stands in for everything below it (the Privacy Notice and the form).
+import BaseLayout from '../../components/layout/BaseLayout.astro';
+import ReviewFormNote from '../../components/reviews/ReviewFormNote.astro';
+
+if (!import.meta.env.DEV) {
+  return new Response(null, { status: 404 });
+}
+
+const candidate = Astro.url.searchParams.get('text') ?? undefined;
+---
+
+<BaseLayout title="Review form note preview" noindex>
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <h1 class="text-3xl font-bold text-gray-900 mb-2">Write a Review</h1>
+    <p class="text-gray-600 mb-8">
+      Share your experience to help other tenants make informed decisions.
+    </p>
+
+    <ReviewFormNote note={candidate} />
+
+    <div class="border-2 border-dashed border-gray-300 rounded-[6px] p-6 text-sm text-gray-500" data-dev-form-placeholder>
+      Dev preview only. The Privacy Notice and the review form follow here on /review/new.
+    </div>
+  </div>
+</BaseLayout>

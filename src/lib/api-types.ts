@@ -61,6 +61,10 @@ export interface UserReview {
   updated_at: number | null;
   review_title: string | null;
   moderation_notes: string | null;
+  /** Set while an admin has sent the review back (migration 0044); status is then 'rejected'. */
+  sent_back_at?: number | null;
+  sent_back_reason?: string | null;
+  sent_back_note?: string | null;
   has_open_dispute: boolean;
 }
 

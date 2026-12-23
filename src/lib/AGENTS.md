@@ -213,6 +213,49 @@ goes through it (or `reviewSeasonChipProps` / `formatMoveIn`), never the two col
 directly. NULL means the review predates the column and is shown as stored. The module is
 a client leaf (`clientLeafModules.test.ts`): the edit form and admin table import it.
 
+### `reviewPrivacy.ts`: how reviews on a small building are displayed
+
+`isSmallBuilding` is the one decision (privacy round 1): small unless the building's parcel
+has `small_building = 0` in `parcel_privacy` (migration 0040, the data dashboard's unit rule).
+No row, no parcel or a failed read all count as small. On a small building `ReviewCard` shows
+rent as a $250 band (`rentBandLabel`, "$2,500 to $2,749/mo"), the season chip in years only
+and never "Current" (`reviewSeasonChipProps(review, { smallBuilding: true })`), no "Current
+tenant" or "Past tenant" line and no Section 8 answer; the building page's unit-group rent is
+`rentBandRangeLabel`. Unit type, bedrooms and bathrooms stay. Display only: stored reviews and
+scoring are untouched. `ReviewCard`'s `smallBuilding` prop defaults to true, so a new caller
+that forgets it gets the private display. The dispute route matches the label the card shows,
+so `disputeTarget.ts` reads the same flag. `smallBuildingReviewDisplay.test.ts` covers the
+three pages, the other public surfaces and unit numbers.
+
+### `redaction.ts`, `moderation.ts`: moderator tools (privacy round 1)
+
+A redaction (`review_redactions`, migration 0043) hides a span of a text field, a whole text
+field, or one answer, from the public version of a review. The review row is never changed:
+public pages read the active redactions and apply them at render time (`redactReviews`), text
+becomes `REDACTION_MARKER` and a redacted answer's columns become null. `ReviewCard` calls
+`ensureRedacted`, so a review that did not pass through `redactReviews` (or `redactReview` in
+a test) shows every redactable field withheld; a failed read of the table withholds too. A new
+page that renders reviews must call `redactReviews` first. Scores, issue flags and the
+recommend answer are not redactable; a redacted answer shows the marker where its value was.
+A span redaction hides its words everywhere in the title, text and comments, as whole words
+in any letter case and spacing (`spansFor` in `redactionMatch.ts`, a client leaf the admin
+preview shares), found afresh on each render, so an author edit cannot bring them back. A
+selection must be at least `REDACTION_SPAN_MIN` (3) characters and start and end on word
+boundaries (`spanSelectionProblem`); the admin panel shows how many places it will hide
+before saving. Each redaction keeps the hidden words and a hash of the whole field, so after an
+author edit the admin sees it as `refound`, `changed` (whole field) or `stale` (the words are
+in no text field). The admin approve route refuses a review with a stale redaction
+(`staleRedactionIds`) until it is undone or redone. A send-back notification stores only the
+reason and note; `notificationMessage` builds its sentence from the slot when it is read.
+
+Send-back is status `'rejected'` with `sent_back_at` set (`isSentBack`, migration 0044). Anything
+that treats rejected specially must check `isSentBack` first. It never sends the rejection
+notice or email; any admin status change and any author edit clears the `sent_back_*` columns
+(`CLEAR_SENT_BACK_SQL`). An author edit first saves the previous review to `review_revisions` in
+the same batch (`revisionSnapshotStatement`), and `REVISION_COLUMNS` must list every column the
+edit route writes (`moderationTools.test.ts` checks it). Reviewer-facing words are SLOT constants
+in `ownerSlots.ts`.
+
 ### `reviewEdit.ts` and `tenure.ts`: a review edit changes only what it sends
 
 The reviewer's edit page starts every select at the stored answer, so an untouched save
@@ -592,6 +635,26 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
   plans against `idx_building_owners_key`. List counts come from `ledgerModel` over
   `getRecordsViews` (two statements for a whole page), so a row and the building's panel
   show the same numbers. Every reader treats a missing table as no owner, never as a 500.
+- **`ownerPrivacy.ts` is the one owner-occupant decision (privacy round 1).** `ownerNameHidden`
+  hides an owner of record name when any parcel the owner holds has `owner_hidden = 1` in
+  `parcel_privacy` (migration 0040, loaded from the data dashboard's export, so the main site
+  and the dashboard share one rule), or when a parcel has no `parcel_privacy` row and
+  `isEntityOwner` reads the name as a person. It is name-level: the flagged keys are
+  `parcel_privacy.owner_key` on flagged rows (the loader keys the assessor owner the export
+  carries for flagged parcels only, so a flagged parcel with no building on the site counts)
+  plus `building_owners.owner_key` on flagged parcels. A key also matches when it equals a
+  flagged key once hyphens, generational suffixes (JR, SR, II, III, IV) and single-letter tokens
+  are dropped from both (`looseOwnerKey`), or when its surname and first initial equal a flagged
+  key's (`initialOwnerKey`: assessor names are surname first). Over-hiding is the accepted
+  direction. `ownerFlaggedSql` spells that for SQL, and migration 0040 indexes
+  `looseOwnerKeySql('owner_key')` and `initialOwnerKeySql('owner_key')` on both tables, so the
+  expressions must not change without the migration (`ownerPrivacyFlaggedKeys.test.ts` holds
+  them together). The SQL mirror
+  (`OWNER_SHOWN_HAVING_SQL`, `BO_OWNER_FLAGGED_SQL`) and the code check must change together. A hidden owner
+  shows as `INDIVIDUAL_OWNER_LABEL` in the panel, with no link and no mailing address, and its
+  `/owner-of-record` URL answers 404 with `X-Robots-Tag: noindex`. A failed read counts as an
+  unknown parcel, so errors fall toward hiding. `ownerPrivacyRender.test.ts` proves it on every
+  public surface; `helpers/publicSite.ts` renders them all.
 - **`provenance.ts` is the panel's source list and its freshness rule.** `recordsCitations`
   turns the source ids a building has pulls for into resource-level Analyze Boston links
   (`<dataset page>/resource/<id>`), built only from the resource-id constants in
@@ -604,6 +667,16 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
   reader button still refuses a `pulled` building (409), so it is not offered there.
 
 ### Search, page metadata, and the sitemap
+
+- **`businessWords.ts` decides whether a landlord or property manager page is indexed.** A
+  name with none of its words (whole-word, case-insensitive, "L.L.C." and "Inc." match) may
+  be a private person a reviewer named, so the page sets `noindex` in the meta and the
+  `X-Robots-Tag` header, and `landlordSitemapEntries` leaves it out. Edit the two word lists
+  there and nowhere else. Neither page renders a stored profile field (description, website,
+  phone, email, company name) and neither reads them; admin editing keeps them.
+  `landlordProfilePrivacy.test.ts` renders both pages with every field filled.
+  `scripts/sql/landlord-profile-fields.sql` lists which profiles still hold one, by slug and
+  field name only.
 
 - **`searchSql.ts` is the only spelling of the query-mode buildings query.**
   `buildingSearchWhere`, `buildingSearchSelect` and `buildingSearchOrder` are shared by
@@ -680,11 +753,14 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
 - **`sitemap.ts` owns the allowlist and the chunking.** `STATIC_SITEMAP_PATHS` is the
   hand-kept list of public pages (property-manager pages are deliberately absent);
   `SITEMAP_CHUNK` is 10,000 URLs per chunk; `buildingChunkCount` has no floor of 1, so an
-  empty table advertises no chunk at all. A building's `lastmod` is the later of its
-  `updated_at` and its newest pull. No sitemap date comes from a review: a date that moved on
-  approval would publish the day a tenant posted. Landlord entries carry no `lastmod`, because
-  a landlord profile is usually created while an admin moderates a review, so even its own
-  timestamps track review dates. `recordsSitemap.test.ts` and `seoSitemapPrivacy.test.ts`
+  empty table advertises no chunk at all. A building's `lastmod` is the latest of its
+  `updated_at`, its newest pull and its `sitemap_lastmod_overrides` row (migration 0045; the
+  read falls back without the table). No sitemap date comes from a review: a date that moved on
+  approval would publish the day a tenant posted. Landlord entries carry only an override date,
+  because a landlord profile is usually created while an admin moderates a review, so even its
+  own timestamps track review dates. Overrides are one batch date for pages a shipped change
+  altered (`sitemapChanges.ts`, `scripts/sitemap-lastmod-sql.ts`); never bulk-bump
+  `buildings.updated_at`, which means an admin edited the row. `recordsSitemap.test.ts` and `seoSitemapPrivacy.test.ts`
   hold this.
 - **`bostonLocalities.ts` is the one Boston locality vocabulary.** `BOSTON_LOCALITY_NAMES`
   holds the 26 names in display form — every USPS city name for a Boston-only ZIP plus the

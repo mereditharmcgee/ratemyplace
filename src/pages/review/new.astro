@@ -2,6 +2,7 @@
 import BaseLayout from '../../components/layout/BaseLayout.astro';
 import EmailVerificationGate from '../../components/auth/EmailVerificationGate.astro';
 import ReviewForm from '../../components/reviews/ReviewForm';
+import ReviewFormNote from '../../components/reviews/ReviewFormNote.astro';
 import { hasVerifiedEmail } from '../../lib/emailVerification';
 import { logError } from '../../lib/logger';
 import { fetchPlaceDetails } from '../../lib/places';
@@ -118,6 +119,9 @@ if (gated) {
       </div>
     ) : (
       <Fragment>
+        {/* First thing above the form, before any input (privacy round 1, piece 6). */}
+        <ReviewFormNote />
+
         {resolveError && (
           <div class="bg-amber-50 border border-amber-200 rounded-[6px] p-4 mb-6 text-amber-800 text-sm">
             {resolveError}

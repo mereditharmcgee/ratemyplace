@@ -2,6 +2,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
 import ReviewCard from '../../components/reviews/ReviewCard.astro';
 import { getCurrentYear } from '../privacy';
+import { redactReview } from '../redaction'; // a page hands ReviewCard its rows after redactReviews (no redactions here)
 
 /**
  * Visual-audit regression test: at 375px the review-card header's right column
@@ -32,7 +33,7 @@ const baseReview = {
 async function renderReviewCard(review: Record<string, unknown>): Promise<string> {
   const container = await AstroContainer.create();
   return container.renderToString(ReviewCard, {
-    props: { review },
+    props: { review: redactReview(review, []), smallBuilding: false },
   });
 }
 
