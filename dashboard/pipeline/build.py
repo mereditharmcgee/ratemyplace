@@ -13,6 +13,7 @@ from scipy.spatial import cKDTree
 from shapely.geometry import shape
 
 import quiet
+from citycolumns import ASSESSMENT, ISD, SAM, read_city_csv
 from config import RAW, WORK, WINDOW_START, NEW_311_BUCKETS
 from privacy_flags import oo_small_display
 from rules import *  # noqa: F401,F403  (the locked rules)
@@ -34,7 +35,7 @@ def say(*a):
 # =====================================================================================
 # Buildings: one row per assessment lot (GIS_ID)
 # =====================================================================================
-a = pd.read_csv(raw("assessment_fy2026.csv"), dtype=str, low_memory=False)
+a = read_city_csv(raw("assessment_fy2026.csv"), ASSESSMENT)
 for c in ["PID", "GIS_ID", "CM_ID"]:
     a[c] = a[c].where(a[c].isna(), a[c].str.replace(r"\.0$", "", regex=True).str.zfill(10))
 a["LUC"] = a["LUC"].str.zfill(3)
@@ -74,7 +75,7 @@ b["cd_top_owner_units"] = b.GIS_ID.map(top.k)
 cdm = cd.drop_duplicates(["GIS_ID", "own_n"]).set_index(["GIS_ID", "own_n"])
 
 # SAM coordinates and unit-address counts
-s = pd.read_csv(raw("sam_addresses.csv"), dtype=str, low_memory=False)
+s = read_city_csv(raw("sam_addresses.csv"), SAM)
 s["PARn"] = s.PARCEL_ID.where(s.PARCEL_ID.isna(), s.PARCEL_ID.str.replace(r"\.0$", "", regex=True).str.zfill(10))
 s["GIS_ID"] = s.PARn.map(pid2gis)
 s.loc[s.GIS_ID.isna() & s.PARn.isin(gis_set), "GIS_ID"] = s.PARn
@@ -286,7 +287,7 @@ d["yr"] = d.open_day.str[:4]
 say("311 living", len(d), d.match_method.str.split(" \\(").str[0].value_counts().to_dict())
 
 # ---- ISD violations ----
-v = pd.read_csv(raw("isd_violations.csv"), dtype=str, low_memory=False)
+v = read_city_csv(raw("isd_violations.csv"), ISD)
 v["GIS_ID"] = v.sam_id.map(sam2gis)
 for i in v[v.GIS_ID.isna()].index:
     st = f"{v.at[i, 'violation_street'] or ''} {v.at[i, 'violation_suffix'] or ''}"
