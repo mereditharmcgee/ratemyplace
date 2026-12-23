@@ -1,6 +1,7 @@
 """Column-name tests for the full city tables. Small made-up files, no city data."""
 import os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import pandas as pd
 import citycolumns as cc
 
 # The SAM header as the city published it from Nov 30, 2026: lowercase, except the two POINT columns.
@@ -29,6 +30,10 @@ class CityColumns(unittest.TestCase):
         with self.assertRaises(SystemExit) as e:
             self.read(SAM_LOWER.replace("parcel_id", "lot_id"), cc.SAM)
         self.assertEqual(str(e.exception), "city columns changed in sam_addresses.csv: missing PARCEL_ID")
+
+    def test_a_row_with_too_many_fields_still_stops_the_run(self):
+        with self.assertRaises(pd.errors.ParserError):
+            self.read(SAM_LOWER, cc.SAM, row=ROW + "\n" + ROW.replace("Example St,7", "Example St,stray,7"))
 
     def test_an_exact_name_wins_and_two_loose_matches_stop_the_run(self):
         self.assertEqual(cc.match_columns(["unit", "UNIT"], ["UNIT"], "f.csv"), {"UNIT": "UNIT"})

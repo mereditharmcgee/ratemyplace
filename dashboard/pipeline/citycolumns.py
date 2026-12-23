@@ -41,6 +41,11 @@ def match_columns(found, needed, name):
 
 
 def read_city_csv(path, needed):
-    """Only the needed columns, as text, under the pipeline's names and in the pipeline's order."""
-    cols = match_columns(list(pd.read_csv(path, nrows=0).columns), needed, os.path.basename(path))
-    return pd.read_csv(path, dtype=str, low_memory=False, usecols=list(cols)).rename(columns=cols)[list(needed)]
+    """Only the needed columns, as text, under the pipeline's names and in the pipeline's order.
+
+    The whole file is read first. With usecols, pandas silently accepts a row that has too many fields, which
+    shifts that row's values into the wrong columns (an owner flag included). A full read stops the run.
+    """
+    table = pd.read_csv(path, dtype=str, low_memory=False)
+    cols = match_columns(list(table.columns), needed, os.path.basename(path))
+    return table[list(cols)].rename(columns=cols)[list(needed)].copy()
