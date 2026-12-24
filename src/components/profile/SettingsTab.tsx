@@ -18,7 +18,7 @@ export default function SettingsTab({
   isGoogleUser,
   notificationOptIn,
 }: SettingsTabProps) {
-  // Display name section
+  // Your name section
   const [displayName, setDisplayName] = useState(userName || '');
   const [nameLoading, setNameLoading] = useState(false);
   const [nameMessage, setNameMessage] = useState<MessageState>(null);
@@ -52,9 +52,9 @@ export default function SettingsTab({
       });
       const data = await res.json();
       if (res.ok) {
-        setNameMessage({ type: 'success', text: 'Display name updated.' });
+        setNameMessage({ type: 'success', text: 'Name saved.' });
       } else {
-        setNameMessage({ type: 'error', text: data.error || 'Failed to update display name.' });
+        setNameMessage({ type: 'error', text: data.error || 'Your name could not be saved.' });
       }
     } catch {
       setNameMessage({ type: 'error', text: 'An error occurred.' });
@@ -77,7 +77,7 @@ export default function SettingsTab({
       if (res.ok) {
         setNotifMessage({ type: 'success', text: 'Notification preferences saved.' });
       } else {
-        setNotifMessage({ type: 'error', text: data.error || 'Failed to save preferences.' });
+        setNotifMessage({ type: 'error', text: data.error || 'Your preferences could not be saved.' });
       }
     } catch {
       setNotifMessage({ type: 'error', text: 'An error occurred.' });
@@ -112,7 +112,7 @@ export default function SettingsTab({
           }, 2000);
         }
       } else {
-        setPasswordMessage({ type: 'error', text: data.error || 'Failed to update password.' });
+        setPasswordMessage({ type: 'error', text: data.error || 'Your password could not be changed.' });
       }
     } catch {
       setPasswordMessage({ type: 'error', text: 'An error occurred.' });
@@ -133,11 +133,11 @@ export default function SettingsTab({
       });
       const data = await res.json();
       if (res.ok) {
-        setEmailMessage({ type: 'success', text: data.message || 'Email updated.' });
+        setEmailMessage({ type: 'success', text: data.message || 'Email address changed.' });
         setEmailCurrentPassword('');
         setNewEmail('');
       } else {
-        setEmailMessage({ type: 'error', text: data.error || 'Failed to update email.' });
+        setEmailMessage({ type: 'error', text: data.error || 'Your email address could not be changed.' });
       }
     } catch {
       setEmailMessage({ type: 'error', text: 'An error occurred.' });
@@ -159,12 +159,12 @@ export default function SettingsTab({
 
   return (
     <div className="space-y-6">
-      {/* Section 1: Display Name */}
+      {/* Section 1: Your name */}
       <div className={sectionClass}>
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Display Name</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Your name</h3>
         <form onSubmit={handleNameSave}>
           <label htmlFor="displayName" className="block text-sm font-medium text-gray-700 mb-1">
-            Name shown on your reviews
+            Your name (never shown on your reviews)
           </label>
           <input
             id="displayName"
@@ -175,13 +175,13 @@ export default function SettingsTab({
             placeholder="Your name (optional)"
             className="w-full max-w-sm px-3 py-2 border border-gray-300 rounded-[4px] text-sm focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-500"
           />
-          <p className="mt-1 text-xs text-gray-500">Leave blank to remain anonymous on your reviews.</p>
+          <p className="mt-1 text-xs text-gray-500">Your reviews stay anonymous either way. You can leave this blank.</p>
           <button
             type="submit"
             disabled={nameLoading}
             className="mt-3 px-4 py-2 bg-teal-700 text-white font-semibold text-sm rounded-[4px] hover:bg-teal-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {nameLoading ? 'Saving...' : 'Save Name'}
+            {nameLoading ? 'Saving...' : 'Save name'}
           </button>
           {renderMessage(nameMessage)}
         </form>
@@ -189,9 +189,9 @@ export default function SettingsTab({
 
       <hr className="border-gray-200" />
 
-      {/* Section 2: Notification Preferences */}
+      {/* Section 2: Notification preferences */}
       <div className={sectionClass}>
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Notification Preferences</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Notification preferences</h3>
         <form onSubmit={handleNotifSave}>
           <label className="flex items-start gap-3 cursor-pointer">
             <input
@@ -214,7 +214,7 @@ export default function SettingsTab({
             disabled={notifLoading}
             className="mt-4 px-4 py-2 bg-teal-700 text-white font-semibold text-sm rounded-[4px] hover:bg-teal-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {notifLoading ? 'Saving...' : 'Save Preferences'}
+            {notifLoading ? 'Saving...' : 'Save preferences'}
           </button>
           {renderMessage(notifMessage)}
         </form>
@@ -225,7 +225,7 @@ export default function SettingsTab({
       {/* Section 3: Password */}
       <div className={sectionClass}>
         <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          {hasPassword ? 'Change Password' : 'Set Password'}
+          {hasPassword ? 'Change password' : 'Set password'}
         </h3>
         {!hasPassword && isGoogleUser && (
           <p className="text-sm text-gray-600 mb-4">
@@ -236,7 +236,7 @@ export default function SettingsTab({
           {hasPassword && (
             <div>
               <label htmlFor="currentPassword" className="block text-sm font-medium text-gray-700 mb-1">
-                Current Password
+                Current password
               </label>
               <input
                 id="currentPassword"
@@ -250,7 +250,7 @@ export default function SettingsTab({
           )}
           <div>
             <label htmlFor="newPassword" className="block text-sm font-medium text-gray-700 mb-1">
-              {hasPassword ? 'New Password' : 'Password'}
+              {hasPassword ? 'New password' : 'Password'}
             </label>
             <input
               id="newPassword"
@@ -268,7 +268,7 @@ export default function SettingsTab({
             disabled={passwordLoading}
             className="px-4 py-2 bg-teal-700 text-white font-semibold text-sm rounded-[4px] hover:bg-teal-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {passwordLoading ? 'Saving...' : hasPassword ? 'Change Password' : 'Set Password'}
+            {passwordLoading ? 'Saving...' : hasPassword ? 'Change password' : 'Set password'}
           </button>
           {renderMessage(passwordMessage)}
         </form>
@@ -278,21 +278,22 @@ export default function SettingsTab({
 
       {/* Section 4: Email */}
       <div className={sectionClass}>
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Email Address</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Email address</h3>
         {isGoogleUser ? (
           <div>
             <p className="text-sm text-gray-700 mb-1">
               Current email: <span className="font-medium">{userEmail}</span>
             </p>
             <p className="text-sm text-gray-500">
-              Email is managed through your Google account and cannot be changed here.
+              You signed in with Google, so your email address cannot be changed here.{' '}
+              <a href="/contact" className="text-teal-700 underline hover:text-teal-800">Contact us</a> to change it.
             </p>
           </div>
         ) : (
           <form onSubmit={handleEmailSave} className="space-y-3 max-w-sm">
             <div>
               <label htmlFor="emailCurrentPassword" className="block text-sm font-medium text-gray-700 mb-1">
-                Current Password
+                Current password
               </label>
               <input
                 id="emailCurrentPassword"
@@ -305,7 +306,7 @@ export default function SettingsTab({
             </div>
             <div>
               <label htmlFor="newEmail" className="block text-sm font-medium text-gray-700 mb-1">
-                New Email Address
+                New email address
               </label>
               <input
                 id="newEmail"
@@ -321,7 +322,7 @@ export default function SettingsTab({
               disabled={emailLoading}
               className="px-4 py-2 bg-teal-700 text-white font-semibold text-sm rounded-[4px] hover:bg-teal-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {emailLoading ? 'Saving...' : 'Change Email'}
+              {emailLoading ? 'Saving...' : 'Change email address'}
             </button>
             {renderMessage(emailMessage)}
           </form>
