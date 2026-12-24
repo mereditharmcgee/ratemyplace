@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RECORDS_FIXTURE, runRecordsFixture, type FixtureCheck, type FixtureResult } from '../records/fixture';
 import { sourcesForCity } from '../records/jurisdictions';
 import { SAM_RESOURCE_ID } from '../records/seed/sam';
+import { SAM_HEADER_2026_11_30, SAM_HEADER_UPPERCASE, samCityResponse } from './helpers/samCity';
 import { ASSESSOR_YEARS, type AssessorYear } from '../records/sources/boston/assessor';
 import { RENTSMART_RESOURCE_ID } from '../records/sources/boston/rentsmart';
 import { LEGACY_311_RESOURCES, NEW_311_RESOURCE_ID } from '../records/sources/boston/serviceRequests';
@@ -220,7 +221,10 @@ interface CityAnswers {
    * probe with a row: true or false, or a function returning a failed response.
    */
   file311: (file: number | 'new') => boolean | (() => Response);
+  /** SAM rows under the site's names (served under `samHeader`'s), or a whole response. */
   sam: Answer;
+  /** The SAM column names the city publishes; defaults to the Nov 30, 2026 header. */
+  samHeader: readonly string[];
 }
 
 const ENFORCEMENT_ID = sourceId('Public Works Code Enforcement');
@@ -430,13 +434,19 @@ function cityFetch(overrides: Partial<CityAnswers> = {}): FetchLike {
     new311: NEW_311_ROWS,
     file311: filesWithRows(CITY_EMPTY_YEARS),
     sam: SAM_ROWS,
+    samHeader: SAM_HEADER_2026_11_30,
     ...overrides,
   };
   return async (input) => {
     const url = new URL(String(input));
     const sql = url.searchParams.get('sql');
-    // The SAM fetch is the one datastore_search call; everything else is SQL.
-    if (sql === null) return url.searchParams.get('resource_id') === SAM_RESOURCE_ID ? respond(answers.sam) : ckanAnswer([]);
+    // SAM is the one datastore_search resource; everything else is SQL. It answers the way the
+    // city does (a 409 for a column name the header lacks), so the fixture must ask by the
+    // city's own names.
+    if (sql === null) {
+      if (url.searchParams.get('resource_id') !== SAM_RESOURCE_ID) return ckanAnswer([]);
+      return typeof answers.sam === 'function' ? answers.sam() : samCityResponse(url, answers.sam, answers.samHeader);
+    }
     if (sql.startsWith('SELECT "PID" FROM')) {
       const resolution = answers.resolution;
       if (resolution === 'condominium') return ckanAnswer([]);
@@ -1141,6 +1151,18 @@ describe('runRecordsFixture building checks', () => {
     const result = await runRecordsFixture(cityFetch({ assessor }), runOptions);
     expect(failedLabels(result)).toEqual([label]);
     expect(result.sourceErrors).toEqual([]);
+  });
+
+  it("passes the SAM check against the city's old all-capitals header too", async () => {
+    const result = await runRecordsFixture(cityFetch({ samHeader: SAM_HEADER_UPPERCASE }), runOptions);
+    expect(checkNamed(result, SAM_CHECK)?.ok).toBe(true);
+  });
+
+  it('fails only the SAM check, naming the column, when the city drops one', async () => {
+    const samHeader = SAM_HEADER_2026_11_30.filter((c) => c !== 'zip_code');
+    const result = await runRecordsFixture(cityFetch({ samHeader }), runOptions);
+    expect(failedLabels(result)).toEqual([SAM_CHECK]);
+    expect(checkNamed(result, SAM_CHECK)?.detail).toBe('SAM fetch failed: SAM columns changed: missing ZIP_CODE');
   });
 
   it('fails the SAM check when only a unit row comes back', async () => {

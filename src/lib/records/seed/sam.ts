@@ -1,12 +1,68 @@
 import { inBostonBox } from '../../bostonBox';
-import { textOrNull } from '../ckan';
+import { fetchAllRows, fetchResourceFields, textOrNull, type FetchAllRowsOptions } from '../ckan';
 import { toCanonicalParcel } from '../identity';
+import type { FetchLike } from '../types';
 import type { SamPoint, SamRow } from './types';
 
 /** Live Street Address Management (SAM) Addresses, CSV datastore resource. Verified 2026-09-09. */
 export const SAM_RESOURCE_ID = '6d6cfc99-6f26-4974-bbb3-17b5dbad49a9';
 export const SAM_PAGE_URL = 'https://data.boston.gov/dataset/live-street-address-management-sam-addresses';
+/**
+ * The SAM columns the site reads, under the site's names (the keys of `SamRow`). The city's
+ * own spelling is looked up on each fetch (`fetchSamRows`): on Nov 30, 2026 it republished
+ * the file with most columns in lowercase (POINT_X and POINT_Y kept their capitals), and
+ * CKAN rejects a column named in any other case.
+ */
 export const SAM_FIELDS = ['SAM_ADDRESS_ID', 'RELATIONSHIP_TYPE', 'PARCEL_ID', 'MAILING_NEIGHBORHOOD', 'ZIP_CODE', 'POINT_X', 'POINT_Y', 'UNIT'] as const;
+export type SamField = (typeof SAM_FIELDS)[number];
+
+/**
+ * {site's name: city's name} for every SAM_FIELDS column, matched without regard to case.
+ * Throws, naming the columns, when one is missing or matches more than one city column,
+ * rather than guess which the city meant.
+ */
+export function matchSamColumns(cityFields: readonly string[]): Record<SamField, string> {
+  const missing: string[] = [];
+  const ambiguous: string[] = [];
+  const columns = {} as Record<SamField, string>;
+  for (const field of SAM_FIELDS) {
+    const hits = cityFields.filter((name) => name.trim().toLowerCase() === field.toLowerCase());
+    if (hits.length === 0) missing.push(field);
+    else if (hits.length > 1) ambiguous.push(`${field} matches ${hits.join(' and ')}`);
+    else columns[field] = hits[0];
+  }
+  const problems = [...(missing.length > 0 ? [`missing ${missing.join(', ')}`] : []), ...ambiguous];
+  if (problems.length > 0) throw new Error(`SAM columns changed: ${problems.join('; ')}`);
+  return columns;
+}
+
+export interface FetchSamRowsOptions extends Pick<FetchAllRowsOptions, 'sort' | 'pageSize' | 'onPage' | 'timeoutMs' | 'sleep'> {
+  /** Equality filters under the site's column names. */
+  filters?: Partial<Record<SamField, string | string[]>>;
+}
+
+/**
+ * SAM rows under the site's column names, whatever case the city publishes them in: one
+ * zero-row request for the city's column names, then the paged download asking by those
+ * names. A missing column stops it before any rows are downloaded.
+ */
+export async function fetchSamRows(fetchImpl: FetchLike, options: FetchSamRowsOptions): Promise<SamRow[]> {
+  const { filters, ...paging } = options;
+  const columns = matchSamColumns(await fetchResourceFields(SAM_RESOURCE_ID, paging, fetchImpl));
+  const cityFilters = filters
+    ? Object.fromEntries(Object.entries(filters).map(([field, value]) => [columns[field as SamField], value as string | string[]]))
+    : undefined;
+  const records = await fetchAllRows<Record<string, unknown>>(
+    SAM_RESOURCE_ID,
+    { ...paging, fields: SAM_FIELDS.map((field) => columns[field]), filters: cityFilters },
+    fetchImpl,
+  );
+  return records.map((record) => {
+    const row = {} as Record<SamField, unknown>;
+    for (const field of SAM_FIELDS) row[field] = record[columns[field]] ?? null;
+    return row as unknown as SamRow;
+  });
+}
 
 function num(value: unknown): number | null {
   const text = textOrNull(value);

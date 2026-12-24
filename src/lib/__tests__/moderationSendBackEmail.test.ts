@@ -1,7 +1,8 @@
 // The send-back email once the owner has written its slots (privacy round 1, piece 5). The
-// slot file is mocked for this whole module with fictional placeholder copy, so this file
-// is the only place the "filled" side runs; moderationTools.test.ts covers the empty side
-// (no email, a logged skip). Same mocked-Resend pattern as reviewStatusEmailOptIn.test.ts.
+// slot file is mocked for this whole module with fictional test copy, so these cases hold
+// whatever the real slots say; moderationSendBackEmailUnwritten.test.ts covers the empty side
+// (no email, a logged skip) and moderationTools.test.ts the slots as written. Same
+// mocked-Resend pattern as reviewStatusEmailOptIn.test.ts.
 import type { APIContext } from 'astro';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,8 +20,8 @@ vi.mock('../ownerSlots', async (importOriginal) => {
     ...original,
     SEND_BACK_EMAIL_SUBJECT: 'Test subject for {address}',
     SEND_BACK_EMAIL_BODY: 'Test body about {address}.\n\nSecond test paragraph.',
-    // One reason written, the rest still placeholders.
-    SEND_BACK_REASON_DESCRIPTIONS: { ...original.SEND_BACK_REASON_DESCRIPTIONS, identifies_you: 'Test reason text.' },
+    // One reason written, the rest placeholders, whatever the real slots hold.
+    SEND_BACK_REASON_DESCRIPTIONS: { names_person: '[SLOT]', health_other: '[SLOT]', identifies_you: 'Test reason text.', slurs: '[SLOT]', accusation: '[SLOT]' },
     SEND_BACK_NOTIFICATION: 'Test notice for {address}. {reason} {note}',
   };
 });

@@ -25,8 +25,10 @@
 // a failure can only hide a person's name, never show one.
 //
 // `ownerNameHidden` is the decision, the one function every surface calls. The SQL below is
-// the same rule spelled for the grouped queries, which need it inside a HAVING; each of those
-// callers re-checks every row it keeps with `ownerNameHidden`, so the function has the last word.
+// the same rule spelled for the list and search queries, which need it before their LIMIT and
+// their total; each of those callers re-checks every row it keeps with `ownerNameHidden`, so
+// the function has the last word. Every statement here must also run on D1, whose expression
+// depth limit is a tenth of node:sqlite's: see `ownerFlaggedSql`.
 import { logError } from '../logger';
 import { toCanonicalParcel } from './identity';
 import { isEntityOwner, ownerKey } from './ownerOfRecord';
@@ -156,26 +158,47 @@ export function initialOwnerKeySql(expr: string): string {
   );
 }
 
+/** A column reference or a bound parameter: what `ownerFlaggedSql` takes for the key and its loose and initial forms. */
+const SHALLOW_SQL_OPERAND = /^(\?\d*|[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?)$/;
+
 /**
  * True when `keyExpr` is a flagged key, or, for an owner `entityExpr` says is not an entity
  * (0), when `looseExpr` (its loose form) is the loose form of one or `initialExpr` (its surname
  * and first initial) is the initial key of one. Each branch reads an index from migration 0040
  * or 0034: the partial owner_key, loose and initial indexes on parcel_privacy,
  * idx_building_owners_key, and the loose and initial indexes on building_owners.
+ *
+ * D1 refuses an expression tree deeper than 100, and SQLite adds the depth of an EXISTS
+ * subquery's WHERE to the depth of the expression around the EXISTS. `looseOwnerKeySql` alone
+ * is about 64 deep, so it must never sit in a subquery's WHERE inside an expression that is
+ * itself deep. Two rules keep this under the limit:
+ * - Each loose and initial branch puts its indexed comparison in a FROM-clause subquery inside
+ *   the EXISTS. SQLite does not count a FROM subquery into the EXISTS's depth, and it flattens
+ *   the subquery away, so the plan is the same index seek.
+ * - `keyExpr`, `looseExpr` and `initialExpr` are a column or a bound parameter, never the
+ *   loose or initial SQL itself: a caller that has only the key computes the forms first, in a
+ *   CTE column (`OWNER_LIST_ROWS_SQL`, `ownerSearchSql`) or in code (`ownerFlaggedBinds`).
+ *   This throws otherwise. `d1StatementLimits.test.ts` compiles every statement on D1's own
+ *   engine.
  */
 export function ownerFlaggedSql(keyExpr: string, looseExpr: string, initialExpr: string, entityExpr: string): string {
+  for (const operand of [keyExpr, looseExpr, initialExpr]) {
+    if (!SHALLOW_SQL_OPERAND.test(operand)) {
+      throw new Error(`ownerFlaggedSql takes a column or a parameter for the key and its loose and initial forms, not ${operand.slice(0, 40)}`);
+    }
+  }
   return (
     `(EXISTS (SELECT 1 FROM parcel_privacy pk WHERE pk.owner_hidden = 1 AND pk.owner_key = ${keyExpr}) ` +
     `OR EXISTS (SELECT 1 FROM building_owners fk JOIN parcel_privacy pkf ON pkf.parcel_id = fk.parcel_id ` +
     `WHERE fk.owner_key = ${keyExpr} AND pkf.owner_hidden = 1) ` +
     `OR (${entityExpr} = 0 AND ${looseExpr} <> '' AND (` +
-    `EXISTS (SELECT 1 FROM parcel_privacy pl WHERE pl.owner_hidden = 1 AND ${looseOwnerKeySql('pl.owner_key')} = ${looseExpr}) ` +
-    `OR EXISTS (SELECT 1 FROM building_owners fl JOIN parcel_privacy plf ON plf.parcel_id = fl.parcel_id ` +
-    `WHERE ${looseOwnerKeySql('fl.owner_key')} = ${looseExpr} AND plf.owner_hidden = 1))) ` +
+    `EXISTS (SELECT 1 FROM (SELECT 1 FROM parcel_privacy pl WHERE pl.owner_hidden = 1 AND ${looseOwnerKeySql('pl.owner_key')} = ${looseExpr})) ` +
+    `OR EXISTS (SELECT 1 FROM (SELECT 1 FROM building_owners fl JOIN parcel_privacy plf ON plf.parcel_id = fl.parcel_id ` +
+    `WHERE ${looseOwnerKeySql('fl.owner_key')} = ${looseExpr} AND plf.owner_hidden = 1)))) ` +
     `OR (${entityExpr} = 0 AND ${initialExpr} <> '' AND (` +
-    `EXISTS (SELECT 1 FROM parcel_privacy pi WHERE pi.owner_hidden = 1 AND ${initialOwnerKeySql('pi.owner_key')} = ${initialExpr}) ` +
-    `OR EXISTS (SELECT 1 FROM building_owners fi JOIN parcel_privacy pif ON pif.parcel_id = fi.parcel_id ` +
-    `WHERE ${initialOwnerKeySql('fi.owner_key')} = ${initialExpr} AND pif.owner_hidden = 1))))`
+    `EXISTS (SELECT 1 FROM (SELECT 1 FROM parcel_privacy pi WHERE pi.owner_hidden = 1 AND ${initialOwnerKeySql('pi.owner_key')} = ${initialExpr})) ` +
+    `OR EXISTS (SELECT 1 FROM (SELECT 1 FROM building_owners fi JOIN parcel_privacy pif ON pif.parcel_id = fi.parcel_id ` +
+    `WHERE ${initialOwnerKeySql('fi.owner_key')} = ${initialExpr} AND pif.owner_hidden = 1)))))`
   );
 }
 
@@ -189,29 +212,6 @@ export const OWNER_FLAGGED_SQL = `WITH q(k, l, i, e) AS (SELECT ?, ?, ?, ?) SELE
 export function ownerFlaggedBinds(key: string): [string, string, string, number] {
   return [key, looseOwnerKey(key), initialOwnerKey(key), isEntityOwner(key) ? 1 : 0];
 }
-
-/**
- * `ownerFlaggedSql` for the key of one `building_owners bo` row. It reads the stored
- * `is_entity` (the classifier as it stood when the row was written); callers that gate on the
- * current classifier (`readOwnerFlagged`) decide.
- */
-export const BO_OWNER_FLAGGED_SQL = ownerFlaggedSql(
-  'bo.owner_key',
-  looseOwnerKeySql('bo.owner_key'),
-  initialOwnerKeySql('bo.owner_key'),
-  'bo.is_entity',
-);
-
-/**
- * `ownerFlaggedSql` for a `building_owners bo` group by owner_key: the loose matches apply when
- * any row of the group was stored as a person (MIN), the hiding direction.
- */
-export const BO_GROUP_OWNER_FLAGGED_SQL = ownerFlaggedSql(
-  'bo.owner_key',
-  looseOwnerKeySql('bo.owner_key'),
-  initialOwnerKeySql('bo.owner_key'),
-  'MIN(bo.is_entity)',
-);
 
 /** One parcel's row. Binds: canonical parcel id. */
 export const PARCEL_PRIVACY_ROW_SQL = 'SELECT owner_hidden, small_building FROM parcel_privacy WHERE parcel_id = ?';

@@ -23,9 +23,10 @@ const PLAN_CRON = '0 6 * * *';
 const DRAIN_CRON = '* * * * *';
 
 /**
- * This budget covers exactly one request: the fixture's direct SAM fetch, filtered to a
- * single parcel. `fetchAllRows` would otherwise hand that request the 120 s bulk-page
- * budget sized for the 32,000-row seed pull; `runRecordsFixture` already narrows it to
+ * This budget covers the fixture's direct SAM fetch, which is two requests, each with this
+ * timeout and its own retries: SAM's column names (a zero-row listing), then the rows for a
+ * single parcel. `fetchAllRows` would otherwise hand them the 120 s bulk-page budget sized
+ * for the 32,000-row seed pull; `runRecordsFixture` already narrows it to
  * `FETCH_TIMEOUT_MS` (10 s), and 15 s is that with a little more room, which a cron can
  * afford where a user-facing request cannot. Every other request the fixture makes goes
  * out through `ckanSql`'s own 10 s timeout and is unaffected by this number.

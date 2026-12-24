@@ -132,7 +132,9 @@ describe('ProfileDashboard verification dialog', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('button', { name: 'Verify' })).toBeNull();
     const tabs = screen.getByRole('navigation', { name: 'Tabs' });
-    expect(focused()).toBe(within(tabs).getByText(/My Reviews/).closest('button'));
+    // The dialog hands focus back from an effect, which React can run after the commit that
+    // removes it, so the focus is waited for rather than read as the dialog goes.
+    await waitFor(() => expect(focused()).toBe(within(tabs).getByText(/My Reviews/).closest('button')));
   });
 
   it('returns focus to the Verify that was clicked even when the click did not focus it, as in Safari', async () => {

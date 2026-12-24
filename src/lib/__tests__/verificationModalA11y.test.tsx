@@ -126,7 +126,9 @@ describe('VerificationModal messages', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Example upload error'));
     // Submit disabled itself during the request; it is enabled again and holds focus.
     expect(submit.hasAttribute('disabled')).toBe(false);
-    expect(focused()).toBe(submit);
+    // Focus moves from an effect, which React can run after the commit that shows the
+    // alert, so it is waited for rather than read as the alert appears.
+    await waitFor(() => expect(focused()).toBe(submit));
   });
 
   it('hides the uploading spinner from assistive technology and keeps the Uploading text', async () => {

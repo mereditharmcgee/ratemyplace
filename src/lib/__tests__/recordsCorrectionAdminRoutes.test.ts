@@ -580,10 +580,10 @@ suite('admin record correction routes', () => {
         .all<{ n: number }>();
       expect(firstGroup.results[0].n).toBe(BOSTON_SOURCE_COUNT);
 
-      // retrieved_at defaults to unixepoch(), so two re-pulls inside one test second
-      // would share a timestamp and read as a single group. Production cannot hit that
-      // (the 120s debounce below), so backdate the first group to the separation a real
-      // pair of re-pulls would have.
+      // A pull stamps all its rows with the second it started, so two re-pulls inside one
+      // test second would share a timestamp and read as a single group. Production cannot
+      // hit that (the 120s debounce below), so backdate the first group to the separation a
+      // real pair of re-pulls would have.
       await db
         .prepare('UPDATE record_pulls SET retrieved_at = retrieved_at - 3600 WHERE correction_id = ?')
         .bind(CORRECTION_ID)

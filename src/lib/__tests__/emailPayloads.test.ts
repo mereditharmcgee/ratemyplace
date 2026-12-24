@@ -21,6 +21,8 @@ import {
   sendContactNotificationEmail,
   sendDisputeResolutionEmail,
   sendReviewRejectedEmail,
+  sendReviewSentBackEmail,
+  sendBackEmailWritten,
   sendVerificationRejectedEmail,
   sendRecordCorrectionOutcomeEmail,
   sendRecordsBreakerEmail,
@@ -99,6 +101,24 @@ describe('email payloads (snapshot)', () => {
   it('sendReviewRejectedEmail without a reason', async () => {
     expect(
       await payloadOf(() => sendReviewRejectedEmail('k', 'https://ratemyplace.org', 'reviewer@example.com', '1 Main St', null)),
+    ).toMatchSnapshot();
+  });
+
+  // The send-back email is the owner's wording (ownerSlots.ts); it sends only once its slots
+  // are written. The rule above holds for every other email. When the owner changes this
+  // wording, read the diff, then update only these two snapshots:
+  //   npx vitest run src/lib/__tests__/emailPayloads.test.ts -u -t "sendReviewSentBackEmail"
+  it.runIf(sendBackEmailWritten())('sendReviewSentBackEmail with a note', async () => {
+    expect(
+      await payloadOf(() =>
+        sendReviewSentBackEmail('k', 'https://ratemyplace.org', 'reviewer@example.com', '1 Main St <b>', 'names_person', 'Take out the <name> in the second line.'),
+      ),
+    ).toMatchSnapshot();
+  });
+
+  it.runIf(sendBackEmailWritten())('sendReviewSentBackEmail without a note', async () => {
+    expect(
+      await payloadOf(() => sendReviewSentBackEmail('k', 'https://ratemyplace.org', 'reviewer@example.com', '1 Main St', 'identifies_you', null)),
     ).toMatchSnapshot();
   });
 
