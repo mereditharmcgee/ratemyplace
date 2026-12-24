@@ -13,6 +13,10 @@
  * `[1500, 2137]`) counts too. For a three-digit value, a comma that ends a thousands-formatted
  * number does not (`1,817` is not 817), so `[3,817]` reads as 3,817 and is missed: fixture
  * values should not be three digits long where that matters.
+ *
+ * Range labels hold their band's first and last amounts ("$2,250 to $2,499/mo"), so a fixture
+ * rent or size at either one (2250, 2499, 750, 999, and so on) is found in its own label. Seed
+ * values inside a band, like 2137 or 817, where the test means "the exact value never shows".
  */
 export function containsExactNumber(html: string, value: number): boolean {
   const plain = String(value);

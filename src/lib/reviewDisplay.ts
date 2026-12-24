@@ -151,8 +151,9 @@ function bandFor(value: unknown, scale: BandScale): DisplayBand | null {
 }
 
 /**
- * The last whole amount in a closed band, one below where the next band starts. A label ends
- * there, so no number appears in two labels: "$2,250 to $2,499/mo", then "$2,500 to $2,749/mo"
+ * The last whole amount in a closed band, one below where the next band starts. A closed label
+ * ends there, so no amount falls in two ranges and no two closed labels share an end:
+ * "$2,250 to $2,499/mo", then "$2,500 to $2,749/mo"
  * (owner choice, 2026-12-23, the same ending the small-building band used before it). Rents and
  * sizes are whole numbers in practice; a fraction such as $2,499.50 still sits in the band below
  * $2,500. A value at a band's top, such as $2,499, shows a label that ends in that number, but
