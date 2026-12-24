@@ -117,7 +117,7 @@ export async function PATCH(context: APIContext): Promise<Response> {
     ]);
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Email updated. Please verify your new email address.' }),
+      JSON.stringify({ success: true, message: 'Email address changed. Please confirm your new email address.' }),
       {
         status: 200,
         headers: { 'Content-Type': 'application/json' }

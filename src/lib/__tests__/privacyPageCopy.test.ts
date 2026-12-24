@@ -104,7 +104,7 @@ describe('privacy page: IP addresses and rate limits', () => {
       expect(read(route), route).toContain('checkRateLimit(');
     }
     expect(read('src/pages/search.astro')).not.toContain('checkRateLimit');
-    expect(page).toContain('Our rate limits protect sign-in, search suggestions and the other forms you can use without an account from floods.');
+    expect(page).toContain('Our rate limits protect sign-in, search suggestions and most of the other forms you can use without an account from floods.');
     expect(page).toContain('They also cover a few signed-in actions, such as submitting a review.');
     expect(page).not.toContain('public forms');
   });
@@ -128,8 +128,8 @@ describe('privacy page: IP addresses and rate limits', () => {
     expect(read('src/components/BuildingRecords.astro')).toContain('<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>');
     expect(read('src/components/layout/BaseLayout.astro')).toContain('fonts.googleapis.com');
     expect(page).toContain('Cloudflare, which runs the site, sees your IP address on every visit.');
-    expect(page).toContain('Its bot check, Turnstile, also sees it on most of the forms you can use without an account, including sign-in, on the form for writing a review, and on building pages that show city records.');
-    expect(page).toContain('Its bot check, Turnstile, runs on most of the forms you can use without an account, including sign-in, on the form for writing a review, and on building pages that show city records. Turnstile sees your IP address.');
+    expect(page).toContain('Its bot check, Turnstile, also sees it on sign-in and most other forms you can use without an account, on the form for writing a review, and on building pages that show city records.');
+    expect(page).toContain('Its bot check, Turnstile, runs on sign-in and most other forms you can use without an account, on the form for writing a review, and on building pages that show city records. Turnstile sees your IP address.');
     expect(page).toContain('Google sees it when your browser loads our map or fonts.');
   });
 
@@ -205,10 +205,18 @@ describe('privacy page: accounts', () => {
 
   it('writes every settings heading, label and button in sentence case', () => {
     const settings = read('src/components/profile/SettingsTab.tsx');
-    for (const text of ['Notification preferences', 'Change password', 'Set password', 'Current password', 'New password', 'Email address', 'New email address', 'Save name', 'Save preferences', 'Change email']) {
+    for (const text of ['Notification preferences', 'Change password', 'Set password', 'Current password', 'New password', 'Email address', 'New email address', 'Save name', 'Save preferences', 'Change email address']) {
       expect(settings, text).toContain(text);
     }
     expect(settings).not.toMatch(/'(Save Name|Save Preferences|Change Password|Set Password|New Password|Change Email)'|Notification Preferences<|Email Address<|Current Password\r?\n|New Email Address\r?\n/);
+    // Failure messages read as what could not be done, and the email address is called that.
+    expect(settings).not.toMatch(/'Failed to /);
+    expect(settings).toContain("'Your preferences could not be saved.'");
+    expect(settings).toContain("'Your password could not be changed.'");
+    expect(settings).toContain("'Email address changed.'");
+    expect(settings).toContain("'Your email address could not be changed.'");
+    expect(read('src/pages/api/user/email.ts')).toContain("message: 'Email address changed. Please confirm your new email address.'");
+    expect(read('src/components/profile/PostSubmitVerification.tsx')).not.toContain('Verify Now');
   });
 
   it('says the account name and email never appear publicly, and who on the team sees the author', () => {
@@ -248,7 +256,8 @@ describe('privacy page: what a review stores and shows', () => {
     expect(panel).toContain('/** What the tenant typed. */');
     expect(panel).toContain('Tenant named landlord');
     expect(page).toContain('The landlord or manager name you type is not shown on your review.');
-    expect(page).toContain('Our moderation team can use it to link the building to a public landlord or manager profile.');
+    expect(panel).toContain("useState<'select' | 'create'>('select')");
+    expect(page).toContain('Our moderation team can use it to link the building to a public landlord or manager profile, or to create one under that name.');
   });
 
   it('lists the yes or no answers and says which ones readers see', () => {
@@ -306,12 +315,14 @@ describe('privacy page: what a review stores and shows', () => {
 
   it('says a review that is not approved keeps its moderator notes, shown on the profile and in the email', () => {
     const route = read('src/pages/api/admin/reviews/[id].ts');
+    // Notes are optional on the decision, so the page says "if a moderator adds notes".
+    expect(route).toContain('if (moderation_notes !== undefined) {');
     expect(route).toContain("updates.push('moderation_notes = ?');");
     expect(route).toContain('moderation_notes ?? null');
     expect(functionBody(read('src/lib/email.ts'), 'sendReviewRejectedEmail')).toContain('${escapeHtml(rejectionReason)}');
     expect(read('src/components/profile/ReviewListItem.tsx')).toContain("{review.moderation_notes || 'No reason provided'}");
     expect(page).toContain(
-      '<strong>Reviews that are not approved:</strong> If a moderator does not approve a review, we store their notes with it. We show you the notes on your profile, and include them in our email about it unless you have turned that email off.',
+      '<strong>Reviews that are not approved:</strong> If a moderator adds notes when they do not approve a review, we store them with it. We show them to you on your profile, and include them in our email about it unless you have turned off "Email me when my review status changes".',
     );
   });
 
@@ -323,7 +334,7 @@ describe('privacy page: what a review stores and shows', () => {
     const create = read('src/pages/api/buildings.ts');
     const insert = create.slice(create.indexOf('INSERT INTO buildings ('), create.indexOf(') VALUES', create.indexOf('INSERT INTO buildings (')));
     expect(insert).not.toMatch(/user|creat/i);
-    expect(page).toContain('Saving a building also asks the city for its records, if we have none yet, and keeps it on our regular records refresh.');
+    expect(page).toContain('Saving a building also asks the city for its records, if no one has asked for them yet, and keeps it on our regular records refresh.');
     expect(page).toContain('If you add a building that is not listed yet, we create a public page for that address. The page is not linked to you.');
   });
 });
@@ -408,7 +419,7 @@ describe('privacy page: moderator tools', () => {
     expect(page).toContain(
       'When we delete a single review with our admin tools, the log keeps its score, its status, its building, the account it came from and its title as you wrote it, including any words a moderator had hidden from the title.',
     );
-    expect(page).toContain('When we delete a whole building, the log keeps its address and how many reviews went with it.');
+    expect(page).toContain('When we delete a whole building, the log keeps its address and how many reviews went with it. Earlier log entries about those reviews also stay.');
   });
 
   it('says earlier log entries about a review stay, including moderator notes and name corrections', () => {
@@ -444,9 +455,9 @@ describe('privacy page: moderator tools', () => {
     expect(item).toContain('SEND_BACK_REASON_DESCRIPTIONS[review.sent_back_reason]');
     expect(page).toContain('A moderator can send a review back to you to edit, with a reason and sometimes a note. The review comes off the site.');
     expect(page).toContain('If you edit it and send it again, it goes back on the site once a moderator approves it.');
-    expect(page).toContain("{slots.sendBackReasonOnProfile ? 'We store the reason and the note, and show them to you on your profile.' : 'We store the reason and the note, and show you the note on your profile.'}");
+    // The three forms render by slot state; the last describe block renders each.
     expect(page).toContain(
-      "{slots.sendBackReasonInNotifications ? 'Your Notifications tab shows them too. A copy of the reason and the note stays in your notifications and in our audit log, even after you send the review again.' : 'We keep a copy of the reason and the note with the notification we add for you, and in our audit log, even after you send the review again.'}",
+      "{slots.sendBackReasonInNotifications ? 'We store the reason and any note, and show them to you on your profile and in your Notifications tab. A copy stays in your notifications and in our audit log, even after you send the review again.' : slots.sendBackReasonOnProfile ? 'We store the reason and any note, and show them to you on your profile. We keep a copy of both with the notification we add for you, and in our audit log, even after you send the review again.' : 'We store the reason and any note, and show you the note on your profile. We keep a copy of both with the notification we add for you, and in our audit log, even after you send the review again.'}",
     );
   });
 });
@@ -474,9 +485,9 @@ describe('privacy page: notifications and email', () => {
     expect(sendBack).toContain('if (sendBackEmailWritten()) {');
     expect(sendBack).toContain('sendReviewSentBackEmail(');
     expect(page).toContain(
-      "{slots.sendBackEmail ? 'It also includes a note if your review is not approved or is sent back to you to edit, and a note if we cannot verify your tenancy with the document you sent.' : 'It also includes a note if your review is not approved, and a note if we cannot verify your tenancy with the document you sent.'}",
+      "{slots.sendBackEmail ? 'It also includes an email if your review is not approved or is sent back to you to edit, and one if we cannot verify your tenancy with the document you sent.' : 'It also includes an email if your review is not approved, and one if we cannot verify your tenancy with the document you sent.'}",
     );
-    expect(page).toContain('We send those notes only if you have not turned off "Email me when my review status changes".');
+    expect(page).toContain('We send those emails only if you have not turned off "Email me when my review status changes".');
   });
 
   it('describes the contact form alert as it is sent', () => {
@@ -549,7 +560,10 @@ describe('privacy page: proof of tenancy', () => {
     expect(read('src/pages/api/admin/reviews/[id].ts')).toContain('await removeVerificationFiles(');
     expect(read('src/pages/api/admin/buildings/[id].ts')).toContain('await removeVerificationFiles(');
     expect(read('src/pages/api/admin/buildings/[id].ts')).toContain('A failed file delete is');
-    const retry = 'If that delete fails, the file can stay in private storage. We try to delete it again if the review or its building is deleted, but that can fail too.';
+    // The retry runs only in the admin review and building deletes, never for a hand account delete.
+    const callers = ['src/pages', 'src/lib', 'workers', 'scripts'].flatMap(sourceFiles).filter((file) => read(file).includes('removeVerificationFiles(')).sort();
+    expect(callers).toEqual(['src/lib/verificationFiles.ts', 'src/pages/api/admin/buildings/[id].ts', 'src/pages/api/admin/reviews/[id].ts']);
+    const retry = 'If that delete fails, the file can stay in private storage. We try to delete it again if we delete the review or its building with our admin tools, but that can fail too.';
     expect(page).toContain(`We delete the file once they do. ${retry}`);
     expect(page).toContain(`<li>Proof-of-tenancy files are deleted after the moderator's decision. ${retry}</li>`);
     expect(page).not.toContain('until the review is deleted.</li>');
@@ -567,7 +581,7 @@ describe('privacy page: proof of tenancy', () => {
     expect(read('src/pages/api/reviews/user.ts')).toContain("CASE WHEN latest_vi.status = 'rejected' THEN latest_vi.rejection_reason END as verification_rejection_reason");
     expect(read('src/components/profile/ReviewListItem.tsx')).toContain('{verification.reason}');
     expect(page).toContain(
-      "We keep a record of the decision: the file's type and size, when you sent it and when we decided, who decided, and any reason we gave for not accepting it. The record does not include the file's name or the file itself.",
+      "We keep a record of the decision, linked to your review and account: the file's type and size, when you sent it and when we decided, who decided, and any reason we gave for not accepting it. The record does not include the file's name or the file itself.",
     );
     expect(page).toContain('We show you that reason on your profile, and it is also kept in our audit log.');
   });
@@ -580,6 +594,17 @@ describe('privacy page: proof of tenancy', () => {
     expect(badge).toContain('Residency verified</span>');
     expect(page).toContain('If we accept the document, your review shows a "Residency verified" badge to readers.');
     expect(page).not.toContain('a Verified badge');
+  });
+
+  it('calls the badge "Residency verified" on the tenant screens, notification and email too', () => {
+    expect(EVENT_MESSAGES.verification_approved('X')).toContain('Your review now has a Residency verified badge.');
+    expect(functionBody(read('src/lib/email.ts'), 'sendVerificationRejectedEmail')).toContain('It just does not have the Residency verified badge yet.');
+    expect(read('src/components/profile/PostSubmitVerification.tsx')).toContain('Verified reviews show a Residency verified badge.');
+    expect(read('src/lib/verificationNotice.ts')).toContain("prompt: 'Verify your tenancy to add a Residency verified badge to this review',");
+    expect(read('src/components/profile/VerificationModal.tsx')).toContain('to get a Residency verified badge on your review.');
+    for (const file of ['src/lib/notifications.ts', 'src/lib/email.ts', 'src/components/profile/PostSubmitVerification.tsx', 'src/lib/verificationNotice.ts', 'src/components/profile/VerificationModal.tsx']) {
+      expect(read(file), file).not.toMatch(/trust badge|the Verified badge|a Verified badge|a verified badge/);
+    }
   });
 
   it('says every view on the site is logged first, and the document does not open without it', () => {
@@ -617,7 +642,7 @@ describe('privacy page: other stored items', () => {
     expect(api).toContain("'Cache-Control': 'public, max-age=300'");
     expect(page).toContain('When the map opens, it asks your browser for your location.');
     expect(page).toContain('Our site sends the edges of the area on screen to our server to find the buildings in it.');
-    expect(page).toContain('We do not store your location or the area you looked at in our database. The result for an area can be cached for a few minutes.');
+    expect(page).toContain('We do not store your location or the area you looked at in our database. Your browser, and services in between, can keep a copy of the result for an area and reuse it for up to five minutes.');
   });
 
   it('says a resolved record error report can leave a public note', () => {
@@ -723,7 +748,7 @@ describe('privacy page: retention and rights', () => {
     expect(items[2]).toBe('Our admin audit log is kept permanently.');
     expect(items[3]).toBe('Our database backups can hold deleted data for a limited time.');
     expect(items[4]).toBe(
-      'Everything else stays until we delete it, for example when you ask us to delete your account. Deleting your account removes what is linked to it, such as your reviews, notifications and saved buildings. It does not remove contact messages, disputes you filed, record error reports or emails already sent, because those are not tied to your account. Ask us if you want those deleted too.',
+      'Everything else stays until we delete it, for example when you ask us to delete your account. Signing out deletes your session, and the one-time code in an email link is deleted once you use it. Deleting your account removes your reviews, notifications and saved buildings. It does not by itself remove bug reports, contact messages, disputes you filed, record error reports, any proof-of-tenancy file left in storage, or emails already sent. Ask us if you want those deleted too.',
     );
   });
 
@@ -738,6 +763,17 @@ describe('privacy page: retention and rights', () => {
     expect(disputes).toContain('landlord_email TEXT NOT NULL');
     expect(disputes).not.toMatch(/filed_by|user_id/);
     expect(read('migrations/0029_building_records.sql')).toContain('contact_email TEXT');
+    // A signed-in bug report points at the account with no ON DELETE action, so a plain
+    // account delete does not remove it.
+    expect(read('migrations/0018_bug_reports.sql')).toMatch(/FOREIGN KEY \(user_id\) REFERENCES users\(id\)\s*$/m);
+    expect(read('migrations/0018_bug_reports.sql')).not.toMatch(/ON DELETE/);
+  });
+
+  it('says signing out deletes the session and a used email-link code is deleted', () => {
+    expect(read('src/pages/api/auth/signout.ts')).toContain('await lucia.invalidateSession(context.locals.session.id);');
+    expect(read('src/pages/api/auth/verify-email.ts')).toContain("db.prepare('DELETE FROM verification_tokens WHERE user_id = ?').bind(result.userId)");
+    expect(read('src/pages/api/auth/reset-password.ts')).toContain("'DELETE FROM password_reset_tokens WHERE token = ? AND expires_at > ?'");
+    expect(page).toContain('Signing out deletes your session, and the one-time code in an email link is deleted once you use it.');
   });
 
   it('says account deletion is done by hand and the audit log keeps a short record of an admin-tool delete', () => {
@@ -745,7 +781,8 @@ describe('privacy page: retention and rights', () => {
     const deletesUsers = ['src', 'workers', 'scripts'].flatMap(sourceFiles).filter((file) => /DELETE FROM users/.test(read(file)));
     expect(deletesUsers).toEqual([]);
     expect(page).toContain('You can ask us to delete your account and your reviews at any time by <a href="/contact" class={linkClass}>contacting us</a>. We do this by hand.');
-    expect(page).toContain('When we delete a review with our admin tools, our audit log keeps a short record of it, as described above.');
+    expect(page).toContain('We do this by hand. Our audit log can keep a short record of each review we delete, as described above.');
+    expect(page).not.toContain('removes what is linked to it');
     expect(page).toContain('You can also ask us for a copy of the data we hold about you.');
   });
 
@@ -792,7 +829,9 @@ describe('privacy page: house style', () => {
   });
 });
 
-describe('privacy page: sentences that wait on the owner wording', () => {
+// Each test re-imports and renders the whole page after a module reset, which can pass
+// five seconds on a loaded full run.
+describe('privacy page: sentences that wait on the owner wording', { timeout: 30_000 }, () => {
   type Slots = typeof import('../ownerSlots');
   // The slots' own types are their literal values, so the overrides are typed as plain text.
   interface SlotValues {
@@ -815,12 +854,12 @@ describe('privacy page: sentences that wait on the owner wording', () => {
     SEND_BACK_REASON_DESCRIPTIONS: { names_person: 'Test one.', health_other: 'Test two.', identifies_you: 'Test three.', slurs: 'Test four.', accusation: 'Test five.' },
   };
 
-  const SENT_BACK_EMAIL = 'It also includes a note if your review is not approved or is sent back to you to edit, and a note if we cannot verify your tenancy with the document you sent.';
-  const NO_SENT_BACK_EMAIL = 'It also includes a note if your review is not approved, and a note if we cannot verify your tenancy with the document you sent.';
-  const REASON_ON_PROFILE = 'We store the reason and the note, and show them to you on your profile.';
-  const NOTE_ON_PROFILE = 'We store the reason and the note, and show you the note on your profile.';
-  const REASON_IN_NOTIFICATIONS = 'Your Notifications tab shows them too. A copy of the reason and the note stays in your notifications and in our audit log, even after you send the review again.';
-  const COPY_KEPT = 'We keep a copy of the reason and the note with the notification we add for you, and in our audit log, even after you send the review again.';
+  const SENT_BACK_EMAIL = 'It also includes an email if your review is not approved or is sent back to you to edit, and one if we cannot verify your tenancy with the document you sent.';
+  const NO_SENT_BACK_EMAIL = 'It also includes an email if your review is not approved, and one if we cannot verify your tenancy with the document you sent.';
+  // The three forms of the sent-back sentences, from everything written to nothing written.
+  const SHOWN_EVERYWHERE = 'We store the reason and any note, and show them to you on your profile and in your Notifications tab. A copy stays in your notifications and in our audit log, even after you send the review again.';
+  const SHOWN_ON_PROFILE = 'We store the reason and any note, and show them to you on your profile. We keep a copy of both with the notification we add for you, and in our audit log, even after you send the review again.';
+  const NOTE_ONLY = 'We store the reason and any note, and show you the note on your profile. We keep a copy of both with the notification we add for you, and in our audit log, even after you send the review again.';
 
   /** The page's visible text, rendered with the slots as given (or the real ones for null). */
   async function render(slots: SlotValues | null): Promise<{ text: string; state: import('../privacyPageSlots').PrivacyPageSlots }> {
@@ -853,10 +892,9 @@ describe('privacy page: sentences that wait on the owner wording', () => {
     expect(state).toEqual({ sendBackEmail: false, sendBackReasonOnProfile: false, sendBackReasonInNotifications: false });
     expect(text).toContain(NO_SENT_BACK_EMAIL);
     expect(text).not.toContain(SENT_BACK_EMAIL);
-    expect(text).toContain(NOTE_ON_PROFILE);
-    expect(text).not.toContain(REASON_ON_PROFILE);
-    expect(text).toContain(COPY_KEPT);
-    expect(text).not.toContain(REASON_IN_NOTIFICATIONS);
+    expect(text).toContain(NOTE_ONLY);
+    expect(text).not.toContain(SHOWN_ON_PROFILE);
+    expect(text).not.toContain(SHOWN_EVERYWHERE);
     expect(text).not.toContain('[SLOT');
   });
 
@@ -865,25 +903,23 @@ describe('privacy page: sentences that wait on the owner wording', () => {
     expect(state).toEqual({ sendBackEmail: true, sendBackReasonOnProfile: true, sendBackReasonInNotifications: true });
     expect(text).toContain(SENT_BACK_EMAIL);
     expect(text).not.toContain(NO_SENT_BACK_EMAIL);
-    expect(text).toContain(REASON_ON_PROFILE);
-    expect(text).not.toContain(NOTE_ON_PROFILE);
-    expect(text).toContain(REASON_IN_NOTIFICATIONS);
-    expect(text).not.toContain(COPY_KEPT);
+    expect(text).toContain(SHOWN_EVERYWHERE);
+    expect(text).not.toContain(SHOWN_ON_PROFILE);
+    expect(text).not.toContain(NOTE_ONLY);
   });
 
-  it('with one reason unwritten or a notification without the reason, keeps to the note', async () => {
+  it('with one reason unwritten or a notification without the reason, says only what shows', async () => {
     const partial = await render({
       ...WRITTEN,
       SEND_BACK_REASON_DESCRIPTIONS: { ...(WRITTEN.SEND_BACK_REASON_DESCRIPTIONS as Record<SendBackReason, string>), slurs: '[SLOT]' },
     });
     expect(partial.state).toEqual({ sendBackEmail: true, sendBackReasonOnProfile: false, sendBackReasonInNotifications: false });
     expect(partial.text).toContain(SENT_BACK_EMAIL);
-    expect(partial.text).toContain(NOTE_ON_PROFILE);
-    expect(partial.text).toContain(COPY_KEPT);
+    expect(partial.text).toContain(NOTE_ONLY);
     const noReason = await render({ ...WRITTEN, SEND_BACK_NOTIFICATION: 'Test notice for {address}.' });
-    expect(noReason.state.sendBackReasonInNotifications).toBe(false);
-    expect(noReason.text).toContain(REASON_ON_PROFILE);
-    expect(noReason.text).toContain(COPY_KEPT);
+    expect(noReason.state).toEqual({ sendBackEmail: true, sendBackReasonOnProfile: true, sendBackReasonInNotifications: false });
+    expect(noReason.text).toContain(SHOWN_ON_PROFILE);
+    expect(noReason.text).not.toContain(SHOWN_EVERYWHERE);
   });
 
   it('with the real slots, renders the form that matches them', async () => {
@@ -892,8 +928,10 @@ describe('privacy page: sentences that wait on the owner wording', () => {
     expect(state.sendBackEmail).toBe(sendBackEmailWritten());
     expect(text.includes(SENT_BACK_EMAIL)).toBe(state.sendBackEmail);
     expect(text.includes(NO_SENT_BACK_EMAIL)).toBe(!state.sendBackEmail);
-    expect(text.includes(REASON_ON_PROFILE)).toBe(state.sendBackReasonOnProfile);
-    expect(text.includes(REASON_IN_NOTIFICATIONS)).toBe(state.sendBackReasonInNotifications);
+    expect(text.includes(SHOWN_EVERYWHERE)).toBe(state.sendBackReasonInNotifications);
+    expect(text.includes(SHOWN_ON_PROFILE)).toBe(state.sendBackReasonOnProfile && !state.sendBackReasonInNotifications);
+    expect(text.includes(NOTE_ONLY)).toBe(!state.sendBackReasonOnProfile);
     expect(text).not.toContain('[SLOT');
+    expect(text).not.toMatch(/\u2014|!/);
   });
 });

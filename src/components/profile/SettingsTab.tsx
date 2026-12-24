@@ -77,7 +77,7 @@ export default function SettingsTab({
       if (res.ok) {
         setNotifMessage({ type: 'success', text: 'Notification preferences saved.' });
       } else {
-        setNotifMessage({ type: 'error', text: data.error || 'Failed to save preferences.' });
+        setNotifMessage({ type: 'error', text: data.error || 'Your preferences could not be saved.' });
       }
     } catch {
       setNotifMessage({ type: 'error', text: 'An error occurred.' });
@@ -112,7 +112,7 @@ export default function SettingsTab({
           }, 2000);
         }
       } else {
-        setPasswordMessage({ type: 'error', text: data.error || 'Failed to update password.' });
+        setPasswordMessage({ type: 'error', text: data.error || 'Your password could not be changed.' });
       }
     } catch {
       setPasswordMessage({ type: 'error', text: 'An error occurred.' });
@@ -133,11 +133,11 @@ export default function SettingsTab({
       });
       const data = await res.json();
       if (res.ok) {
-        setEmailMessage({ type: 'success', text: data.message || 'Email updated.' });
+        setEmailMessage({ type: 'success', text: data.message || 'Email address changed.' });
         setEmailCurrentPassword('');
         setNewEmail('');
       } else {
-        setEmailMessage({ type: 'error', text: data.error || 'Failed to update email.' });
+        setEmailMessage({ type: 'error', text: data.error || 'Your email address could not be changed.' });
       }
     } catch {
       setEmailMessage({ type: 'error', text: 'An error occurred.' });
@@ -322,7 +322,7 @@ export default function SettingsTab({
               disabled={emailLoading}
               className="px-4 py-2 bg-teal-700 text-white font-semibold text-sm rounded-[4px] hover:bg-teal-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {emailLoading ? 'Saving...' : 'Change email'}
+              {emailLoading ? 'Saving...' : 'Change email address'}
             </button>
             {renderMessage(emailMessage)}
           </form>

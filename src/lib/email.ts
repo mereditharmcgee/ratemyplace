@@ -583,7 +583,7 @@ export async function sendVerificationRejectedEmail(
 
   <p>Thank you for sending a document to verify your review of <strong>${escapeHtml(buildingAddress)}</strong>. We could not use it to confirm that you lived there.</p>
 ${reasonBlock}
-  <p>Your review has not changed. It just does not have the Verified badge yet.</p>
+  <p>Your review has not changed. It just does not have the Residency verified badge yet.</p>
 
   <p>To try again, open My Reviews on your <a href="${profileUrl}" style="color: #0f766e;">profile</a> and choose Send a different document. A lease, a utility bill, a rent receipt or a piece of mail with your name and this address all work. You can cover account numbers and other private details first.</p>
 

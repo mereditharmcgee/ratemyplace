@@ -19,25 +19,25 @@ describe('post-submit verification prompt', () => {
   it('promises the badge and nothing about scores', () => {
     const { container } = render(<PostSubmitVerification reviewId="review-1" />);
     const text = container.textContent ?? '';
-    expect(text).toContain('Verified reviews display a trust badge. Upload proof of tenancy to get verified.');
+    expect(text).toContain('Verified reviews show a Residency verified badge. Upload proof of tenancy to get verified.');
     expect(text).not.toMatch(/weight/i);
     expect(text).not.toMatch(/score/i);
   });
 
-  it('Verify Now is a plain button that opens the verification dialog', () => {
+  it('Verify now is a plain button that opens the verification dialog', () => {
     render(<PostSubmitVerification reviewId="review-1" />);
-    const verify = screen.getByRole('button', { name: 'Verify Now' });
+    const verify = screen.getByRole('button', { name: 'Verify now' });
     expect(verify.getAttribute('type')).toBe('button');
     verify.focus();
     fireEvent.click(verify);
     expect(screen.getByRole('dialog', { name: 'Verify Your Tenancy' })).toBeTruthy();
   });
 
-  it('moves focus to the success message after a successful upload, since Verify Now is gone', async () => {
+  it('moves focus to the success message after a successful upload, since Verify now is gone', async () => {
     // Stubbed upload and a fictional file: nothing is sent anywhere.
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
     render(<PostSubmitVerification reviewId="review-1" />);
-    const verify = screen.getByRole('button', { name: 'Verify Now' });
+    const verify = screen.getByRole('button', { name: 'Verify now' });
     verify.focus();
     fireEvent.click(verify);
 
@@ -48,14 +48,14 @@ describe('post-submit verification prompt', () => {
 
     const success = await screen.findByText(/Our moderation team will review your document shortly/);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Verify Now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Verify now' })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(success));
     expect(success.getAttribute('tabindex')).toBe('-1');
   });
 
-  it('returns focus to Verify Now when the dialog is closed without uploading', () => {
+  it('returns focus to Verify now when the dialog is closed without uploading', () => {
     render(<PostSubmitVerification reviewId="review-1" />);
-    const verify = screen.getByRole('button', { name: 'Verify Now' });
+    const verify = screen.getByRole('button', { name: 'Verify now' });
     verify.focus();
     fireEvent.click(verify);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -63,14 +63,14 @@ describe('post-submit verification prompt', () => {
     expect(document.activeElement).toBe(verify);
   });
 
-  it('returns focus to Verify Now even when the click did not focus it, as in Safari', () => {
+  it('returns focus to Verify now even when the click did not focus it, as in Safari', () => {
     render(
       <main id="main-content" tabIndex={-1}>
         <h1>Example building</h1>
         <PostSubmitVerification reviewId="review-1" />
       </main>,
     );
-    const verify = screen.getByRole('button', { name: 'Verify Now' });
+    const verify = screen.getByRole('button', { name: 'Verify now' });
     expect(document.activeElement).toBe(document.body);
     fireEvent.click(verify);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

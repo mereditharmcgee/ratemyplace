@@ -175,7 +175,7 @@ export default function VerificationModal({ reviewId, onClose, onSuccess, return
 
         <h2 id={titleId} className="text-xl font-semibold text-gray-900 mb-2">Verify Your Tenancy</h2>
         <p id={introId} className="text-gray-600 mb-6">
-          Upload proof that you lived at this address to get a verified badge on your review.
+          Upload proof that you lived at this address to get a Residency verified badge on your review.
         </p>
 
         {/* Privacy guidance */}

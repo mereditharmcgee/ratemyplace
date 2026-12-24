@@ -495,12 +495,12 @@ test.describe('batch 5: the verification dialog traps focus, closes on Escape an
     await expect(opener).toBeFocused();
   }
 
-  test('from Verify Now on the building page after a submit', async ({ authedPage: page }) => {
+  test('from Verify now on the building page after a submit', async ({ authedPage: page }) => {
     await prepare(page, DESKTOP);
     const slug = seedBuildingSlug(BUILDING_ID);
     await page.goto(`/building/${slug}?submitted=true&reviewId=${SEED_REVIEW_ID}`);
     await hydrated(page);
-    await exercise(page, page.getByRole('button', { name: 'Verify Now', exact: true }));
+    await exercise(page, page.getByRole('button', { name: 'Verify now', exact: true }));
   });
 
   test('from Verify in the profile review list', async ({ authedPage: page }) => {
@@ -517,7 +517,7 @@ test.describe('batch 5: the verification dialog traps focus, closes on Escape an
     const slug = seedBuildingSlug(BUILDING_ID);
     await page.goto(`/building/${slug}?submitted=true&reviewId=${SEED_REVIEW_ID}`);
     await hydrated(page);
-    const opener = page.getByRole('button', { name: 'Verify Now', exact: true });
+    const opener = page.getByRole('button', { name: 'Verify now', exact: true });
     await opener.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: DIALOG_NAME });
