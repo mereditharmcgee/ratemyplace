@@ -307,34 +307,35 @@ The second should list `idx_audit_action`, `idx_audit_admin`, `idx_audit_created
 `idx_audit_entity`, and not `audit_logs_v5`. `0037` and `0038` are independent and can be
 applied in either order.
 
-**`0040` (parcel privacy) is NOT applied anywhere yet.** `0037` and `0038` came from
-`feat/tenant-protections` (applied to production 2026-11-17) and `0039` is reserved, so the next
-number used was `0040`. It is one `CREATE TABLE IF NOT EXISTS parcel_privacy` and five `CREATE INDEX IF NOT
-EXISTS` (two of them expression indexes on `building_owners`): additive and idempotent, and no
-live code reads them, so it can be applied before the code that uses it deploys. It holds the
+**`0040` (parcel privacy) was applied to production by hand on 2026-12-08, and the table was
+loaded the same day.** `0037` and `0038` came from `feat/tenant-protections` (applied to
+production 2026-11-17) and `0039` is reserved, so the next number used was `0040`. It is one
+`CREATE TABLE IF NOT EXISTS parcel_privacy` and five `CREATE INDEX IF NOT EXISTS` (two of them
+expression indexes on `building_owners`): additive and idempotent, so it went in before the
+code that uses it. It holds the
 data dashboard's owner-occupant flag and small-building flag per parcel, and, on flagged parcels
 only, the site's owner key of the flagged owner (a CHECK keeps it NULL everywhere else). The
-export CSV and the generated SQL therefore name flagged owners: keep both private. Until the
-table is loaded, the site treats every parcel as unknown: a person's owner of record name is
-hidden and every reviewed building is displayed as small. Fill it in three steps, none of which
+export CSV and the generated SQL therefore name flagged owners: keep both private. A parcel
+with no row, or a failed read, counts as unknown: a person's owner of record name is hidden and
+the building is displayed as small. Reload it in three steps, none of which
 touch production on their own: run `dashboard/pipeline/export_parcel_privacy.py` (writes a
 private CSV outside the repo), then `npx tsx scripts/parcel-privacy-sql.ts --in <csv> --out <sql>`
 (writes the SQL, never runs it), then apply the migration and the SQL by hand with
 `wrangler d1 execute ratemyplace-db --remote --file`. The load ends with a `DELETE` of rows from
 older snapshots, so re-running it with a newer export replaces the table.
 
-**`0041` to `0044` (moderator tools, privacy round 1) are NOT applied anywhere yet.** Apply all
-four with `wrangler d1 execute ratemyplace-db --remote --file`, in order, BEFORE the code that
-uses them is pushed or previewed (previews share the production D1 binding). The live code reads
-and writes none of the new values, so each is safe to apply first. Back up `audit_logs` and
-`notifications` first and compare row counts after.
+**`0041` to `0044` (moderator tools, privacy round 1) were applied to production by hand on
+2026-12-08**, one file at a time with `wrangler d1 execute ratemyplace-db --remote --file`,
+before the code that uses them was pushed (previews share the production D1 binding). The day's
+order was `0040`, `0043`, `0044`, `0045`, `0041`, `0042`. Do not re-run `0041` or `0042` (table
+rebuilds) or `0044` (ADD COLUMN).
 
 - `0041` rebuilds `audit_logs` (create `audit_logs_v6`, copy every row with its id, drop, rename,
   recreate the four indexes). Its CHECK list is `0038`'s (from `feat/tenant-protections`,
   `verification_viewed` included) plus `review_redacted`, `review_redaction_undone`,
-  `review_sent_back` and `review_landlord_updated`. It runs on `0030`'s table or `0038`'s.
+  `review_sent_back` and `review_landlord_updated`. Production ran it on `0038`'s table.
 - `0042` rebuilds `notifications` the same way (`notifications_v3`, two indexes). Its CHECK list
-  is `0037`'s plus `review_sent_back`. It runs on `0021`'s table or `0037`'s.
+  is `0037`'s plus `review_sent_back`. Production ran it on `0037`'s table.
 - `0043` adds `review_redactions` and `review_revisions`: `CREATE ... IF NOT EXISTS` only,
   idempotent.
 - `0044` adds four nullable columns to `reviews` (`sent_back_at`, `sent_back_reason` with a
@@ -343,10 +344,10 @@ and writes none of the new values, so each is safe to apply first. Back up `audi
 
 A later rebuild of either table starts from `0041`'s or `0042`'s list.
 
-**`0045` (sitemap lastmod overrides, privacy round 1 piece 7) is NOT applied anywhere yet.** One
+**`0045` (sitemap lastmod overrides, privacy round 1 piece 7) was applied to production by hand
+on 2026-12-08, and its rows on 2026-12-23 with the deploy.** One
 `CREATE TABLE IF NOT EXISTS sitemap_lastmod_overrides`: additive and idempotent, and
-`src/lib/sitemap.ts` falls back to its old dates while the table is missing, so it can be
-applied before or after the code. Its rows come from `scripts/sitemap-lastmod-sql.ts`, which
+`src/lib/sitemap.ts` falls back to its old dates while the table is missing or empty. Its rows come from `scripts/sitemap-lastmod-sql.ts`, which
 reads private `--json` exports of read-only SELECTs (`scripts/sql/sitemap-lastmod/`) and writes
 an `INSERT OR REPLACE` file outside the repo; it never runs anything. Apply that file by hand
 after `0045`. Never bump `buildings.updated_at` for this: it means "an admin edited this".
@@ -395,6 +396,11 @@ npx wrangler d1 migrations apply ratemyplace-db --remote
 Remote D1 CLI access requires `CLOUDFLARE_API_TOKEN` in the environment. Without it you
 get a 7403 error.
 
+A local database migrated on `main` through `0045` before `feat/tenant-protections` merged has
+never recorded `0037` or `0038`, so migrating it forward runs them after `0041` and `0042` and
+puts their older CHECK lists back. Rebuild such a database with `npm run db:fresh` (or
+`npm run db:setup`) instead.
+
 ## Writing a migration
 
 Format: `XXXX_description.sql`, zero-padded, incrementing. Check the directory for the
@@ -402,8 +408,8 @@ highest number.
 
 Two filenames are misleading: `0021_reserved.sql` actually creates the `notifications`
 table despite its name, and `0022_reserved.sql` is a genuine no-op (`SELECT 1;`). Do not
-assume either is empty: read before touching. `0037` rebuilds `notifications`, so its
-current CHECK list is in `0037`, not `0021`.
+assume either is empty: read before touching. `0037` and then `0042` rebuild `notifications`,
+so its current CHECK list is in `0042`, not `0021`. The current `audit_logs` list is in `0041`.
 
 ### Rules
 

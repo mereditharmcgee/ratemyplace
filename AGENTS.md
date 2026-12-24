@@ -275,13 +275,15 @@ needs the owner's action calls `queueOwnerNotice(context, { kind, buildingId })`
 `lib/email.ts`; there is no env var for it. An email to a review's author about the
 review's status checks `wantsReviewStatusEmail` (`lib/notifications.ts`) first, which reads
 the profile's opt-out (`users.notification_opt_in`). The in-app notification is written
-either way. Two emails follow that rule: the review-not-published notice and the
+either way. Three emails follow that rule: the review-not-published notice, the
 tenancy-document-not-accepted notice (`verification_rejected`, from
-`POST /api/admin/verification/[id]`). Approving a review or a document sends no email.
+`POST /api/admin/verification/[id]`) and the sent-back notice (`review_sent_back`, from
+`POST /api/admin/reviews/[id]/send-back`, which sends nothing until its owner-written subject
+and body exist). Approving a review or a document sends no email.
 In-app notification types are `NotificationEventType` in `lib/notifications.ts`: the four
-review and dispute events, plus `verification_approved` and `verification_rejected` for a
-proof-of-address decision. Each must also be in the `notifications.event_type` CHECK (last
-rebuilt by `0037`). A type the CHECK lacks loses the notice, with only a
+review and dispute events, `verification_approved` and `verification_rejected` for a
+proof-of-address decision, and `review_sent_back`. Each must also be in the
+`notifications.event_type` CHECK (last rebuilt by `0042`, which kept `0037`'s values). A type the CHECK lacks loses the notice, with only a
 `notification_write_failed` log line, so a new type ships with its table-rebuild migration.
 
 ## Traps

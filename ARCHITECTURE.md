@@ -124,15 +124,15 @@ The schema is `migrations/*.sql`, read in order. Later migrations alter, rebuild
 
 Migration history worth knowing:
 - `0005`, `0017` and `0022` are no-ops (`SELECT 1`). `0021_reserved.sql` is not a no-op despite its name: it creates `notifications` and adds `users.notification_opt_in`.
-- `0016` rebuilds `users`, so `hashed_password` can be null for Google-only accounts. `0014`, `0028`, `0030` and `0038` rebuild `audit_logs`, and `0037` rebuilds `notifications`, each to widen a CHECK list.
-- `0037` and `0038` were applied to production by hand on 2026-11-17, one file at a time, before the branch that uses them was pushed, because previews share the production D1 binding. See [Migrations](#migrations).
+- `0016` rebuilds `users`, so `hashed_password` can be null for Google-only accounts. `0014`, `0028`, `0030`, `0038` and `0041` rebuild `audit_logs`, and `0037` and `0042` rebuild `notifications`, each to widen a CHECK list.
+- `0037` and `0038` were applied to production by hand on 2026-11-17, and `0040` to `0045` on 2026-12-08, one file at a time, each before the branch that uses them was pushed, because previews share the production D1 binding. See [Migrations](#migrations).
 - `0025` dropped the three score cache tables. `0026` backfilled the `*_new` review columns, and `0027` dropped 15 legacy review columns.
 
 ### Tables Overview
 
 | Table | Purpose |
 |-------|---------|
-| `users` | User accounts (Lucia auth). `hashed_password` is null for Google-only accounts. `notification_opt_in` set to 0 turns off the review rejection email and the tenancy-document-not-accepted email |
+| `users` | User accounts (Lucia auth). `hashed_password` is null for Google-only accounts. `notification_opt_in` set to 0 turns off the review rejection email, the tenancy-document-not-accepted email and the sent-back email |
 | `sessions` | Auth sessions |
 | `verification_tokens` | Email verification links |
 | `password_reset_tokens` | Password reset links |
@@ -143,7 +143,7 @@ Migration history worth knowing:
 | `review_votes` | Unused. Created by `0001`; no code reads or writes it |
 | `verification_images` | Tenancy verification uploads. The files are in R2 until the decision or until their review is deleted. See [`verification_images`](#verification_images) below |
 | `disputes` | Landlord disputes, at most one per review |
-| `notifications` | In-app notifications (created by `0021_reserved.sql`, rebuilt by `0037`). `event_type` is one of `NotificationEventType` in `src/lib/notifications.ts`: the four review and dispute events, plus `verification_approved` and `verification_rejected` |
+| `notifications` | In-app notifications (created by `0021_reserved.sql`, rebuilt by `0037` and then `0042`). `event_type` is one of `NotificationEventType` in `src/lib/notifications.ts`: the four review and dispute events, `verification_approved`, `verification_rejected` and `review_sent_back` |
 | `saved_buildings` | Buildings a user has saved |
 | `rate_limits` | D1-backed rate-limit entries, keyed `<endpoint>:<digest>`, never a raw IP or id |
 | `audit_logs` | The admin action log, including every view of a proof-of-address document (`verification_viewed`, `0038`) |
@@ -399,7 +399,11 @@ One entry per key page. The source files are the reference.
 Component rules (Astro or React, islands, brand tokens) are in [`src/components/AGENTS.md`](src/components/AGENTS.md). Two rules apply to every score display: score colors come only from `src/lib/scoring-colors.ts`, and early-rating display comes from `src/lib/earlyRating.ts`.
 
 ### ReviewCard (`src/components/reviews/ReviewCard.astro`)
-Displays one review. It never shows a unit number. It shows:
+Displays one review. It never shows a unit number. Two rules shape every card:
+- On a small building (`isSmallBuilding` in `src/lib/reviewPrivacy.ts`, also the default when a page passes nothing) the card shows the tenancy as years only, with no "Current tenant" or "Past tenant" label and no voucher answer. Rent and size are ranges either way.
+- A page runs `redactReviews` (`src/lib/redaction.ts`) before rendering cards. A redacted answer or passage shows `REDACTION_MARKER`, and a card that skipped the step is withheld whole.
+
+Otherwise it shows:
 - The overall score and stars, the review title, and a Verified badge for verified reviews (which also get a blue left border).
 - The unit type label (resolved the same way), a tenancy season chip, a fuzzy recency label (`formatRecency`: "Current tenant", "Past tenant", "Within the last year" through "10+ years ago"), and rent as a $250 band (`rentRangeLabel`, for example "$2,250 to $2,500/mo").
 - The review text and bedroom, bath and square-footage chips. Square footage is a 250 sq ft band (`squareFootageRangeLabel`).
@@ -463,7 +467,7 @@ Keeps exact dates off public surfaces.
 | `rateLimit.ts`, `turnstile.ts` | The fail-closed `checkRateLimit`, and Turnstile verification |
 | `audit.ts` | `createAuditLog` for destructive admin actions (best-effort), and `tryCreateAuditLog`, which reports whether the entry landed. Only the proof-of-address view uses it directly, and it fails closed on false |
 | `reviewDisplay.ts` | Review card display rules: unit type, the recommend answer, and the rent and square-footage bands (`RENT_BANDS`, `SQUARE_FOOTAGE_BANDS`, the band words in `RANGE_COPY`, `rentRangeLabel`, `squareFootageRangeLabel` and `rentRangeAcross`). Bands are $250 and 250 sq ft wide, include their lower bound, and are open below $1,000 and 500 sq ft and from $6,000 and 2,000 sq ft. A zero, missing or unreadable value shows nothing. Every public rent or size goes through them, and `rentSizeRanges.test.ts` fails on a new file that names either field until it is listed there |
-| `notifications.ts` | `NotificationEventType`, the message for each (`EVENT_MESSAGES`) and the best-effort `createNotification`, which logs `notification_write_failed` with the event type. `wantsReviewStatusEmail` gates the review-not-published and tenancy-document-not-accepted emails. Every event type must be in the `notifications.event_type` CHECK (`0037`) |
+| `notifications.ts` | `NotificationEventType`, the message for each (`EVENT_MESSAGES`) and the best-effort `createNotification`, which logs `notification_write_failed` with the event type. `wantsReviewStatusEmail` gates the review-not-published, tenancy-document-not-accepted and sent-back emails. Every event type must be in the `notifications.event_type` CHECK (`0042`, the latest rebuild) |
 | `reviewChecklistCopy.ts`, `verificationNotice.ts`, `exampleReview.ts` | Copy the owner edits in one place: the "Before you submit" checklist and box, the profile's verification lines and the admin queue's view-failure text (with `verificationPrompt`), and the sign-up example review and its made-up data. The first two are client leaf modules (`clientLeafModules.test.ts`) |
 | `password.ts`, `passwordPolicy.ts` | PBKDF2 hashing and the password length rules |
 | `tokens.ts`, `emailVerification.ts`, `authRedirect.ts` | Verification and reset tokens, the verified-email gate, and safe return paths |
@@ -653,7 +657,7 @@ The records Worker deploys separately, with `npm run records:worker:deploy` (see
 
 Read [`migrations/AGENTS.md`](migrations/AGENTS.md) before touching production. The short version:
 - From `0025` on, migrations were applied to production outside wrangler's tracking. Never run `migrations apply --remote`.
-- Several files must never be re-run: `0027` (DROP COLUMN), `0028`, `0030`, `0037` and `0038` (table rebuilds, which would put an older CHECK list back once a later file rebuilds the same table), and `0029`, `0031` and `0035` (ADD COLUMN). Check the live schema first.
+- Several files must never be re-run: `0027` (DROP COLUMN), `0028`, `0030`, `0037`, `0038`, `0041` and `0042` (table rebuilds, which would put an older CHECK list back once a later file rebuilds the same table), and `0029`, `0031`, `0035` and `0044` (ADD COLUMN). Check the live schema first.
 - A production migration is applied by hand, one file at a time:
 
 ```bash
