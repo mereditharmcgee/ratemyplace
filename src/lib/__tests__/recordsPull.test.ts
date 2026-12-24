@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { pullBuildingRecords } from '../records/pull';
+import { getBuildingRecords, getRecordsViews } from '../records/query';
 import type { BuildingRowForIdentity } from '../records/identity';
 import { NO_QUERY, type AssessmentPayload, type FetchLike, type RecordsDb, type RecordsPreparedStatement } from '../records/types';
 import { ASSESSOR_YEARS, FY2026_RESOURCE_ID } from '../records/sources/boston/assessor';
@@ -483,9 +484,11 @@ suite('pullBuildingRecords', () => {
   });
 
   // The correction resolve gate reads one re-pull as the rows that share its latest
-  // retrieved_at. The sources answer one after another, which takes seconds against the
-  // city's feeds, so a time taken as each row was written split one pull across clock
-  // seconds and the gate saw only the last few rows (CI failed on it three times, 2026-10-27).
+  // retrieved_at, so a pull binds the second it started on every row it writes. This test
+  // pins that binding and fails if rows go back to the column default. It does not replay
+  // the CI split of 2026-10-27: node:sqlite's unixepoch() reads the real clock, which a fake
+  // Date does not move, so under the old default every row here shared one real second and
+  // the test failed only because that second was not the faked one.
   it('stamps every pull row with the second the pull started, even when its sources run past it', async () => {
     const db = await createDbWithAdmin();
     const buildingId = await insertBuilding(db, { parcel_id: '2109417000' });
@@ -516,6 +519,59 @@ suite('pullBuildingRecords', () => {
     // Every kind of row the pull writes: a stored result, an empty one and a failed source.
     expect(new Set(rows.results.map((row) => row.status))).toEqual(new Set(['ok', 'empty', 'error']));
     expect(new Set(rows.results.map((row) => row.retrieved_at))).toEqual(new Set([Math.floor(startedAt / 1000)]));
+  });
+
+  // Two pulls of one building can overlap: the queue Worker checks no debounce, so an admin
+  // pull or a correction re-pull can start while a queue pull is still waiting on a slow
+  // feed. Each pull stamps its rows with the second it started, so the stamps do not say
+  // which answer came in last, and the panel has to show the one that did.
+  it('shows the answer written last when two pulls of one building overlap', async () => {
+    const db = await createDbWithAdmin();
+    const buildingId = await insertBuilding(db, { parcel_id: '2109417000' });
+    const building = await loadBuilding(db, buildingId);
+    let reachPermits!: () => void;
+    const slowPullAtPermits = new Promise<void>((resolve) => (reachPermits = resolve));
+    let answerPermits!: () => void;
+    const permitsAnswered = new Promise<void>((resolve) => (answerPermits = resolve));
+    const slowRoutes = fixtureFetch([
+      { resourceId: FY2026_RESOURCE_ID, records: tarnwick2026 },
+      { resourceId: PERMITS_RESOURCE_ID, records: permitsPositive },
+    ]);
+    const slowFetch: FetchLike = async (input, init) => {
+      if (input.includes(PERMITS_RESOURCE_ID)) {
+        reachPermits();
+        await permitsAnswered;
+      }
+      return slowRoutes(input, init);
+    };
+    const fastFetch = fixtureFetch([
+      { resourceId: FY2026_RESOURCE_ID, records: tarnwick2026 },
+      { resourceId: PERMITS_RESOURCE_ID, errorStatus: 503, errorMessage: 'source unavailable' },
+    ]);
+    const startedAt = Date.UTC(2027, 0, 4, 12, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(startedAt);
+      // The queue pull starts first and stalls on permits.
+      const queuePull = pullBuildingRecords(db, building, { triggeredBy: null, triggerReason: 'queue:refresh', fetchImpl: slowFetch });
+      await slowPullAtPermits;
+      // Five seconds later an admin pull runs start to finish and permits fails for it.
+      vi.setSystemTime(startedAt + 5000);
+      await pullBuildingRecords(db, building, { triggeredBy: ADMIN_ID, fetchImpl: fastFetch });
+      // Then the queue pull's permits answer arrives and is written, after the failure.
+      answerPermits();
+      await queuePull;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const view = await getBuildingRecords(db, buildingId);
+    expect(view!.sources[PERMITS_RESOURCE_ID]).toMatchObject({ status: 'ok', errorMessage: null, retrievedAt: Math.floor(startedAt / 1000) });
+    // The panel's "pulled" date is still the newest pull's start.
+    expect(view!.pulledAt).toBe(Math.floor(startedAt / 1000) + 5);
+    // The owner list reads many buildings in one statement and has to agree with the panel.
+    const views = await getRecordsViews(db, [buildingId], []);
+    expect(views.get(buildingId)!.sources).toEqual(view!.sources);
   });
 
   it('writes the trigger reason on every pull row and leaves triggered_by null for a non-admin pull', async () => {

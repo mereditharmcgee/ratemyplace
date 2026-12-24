@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FY2026_RESOURCE_ID } from '../records/sources/boston/assessor';
 import { SEED_TRIGGER_REASON, lit, seedStatements } from '../records/seed/sql';
+import { getBuildingRecords } from '../records/query';
 import type { ExistingBuilding, SeedBuilding } from '../records/seed/types';
 import { createRecordsTestDb, insertBuilding } from './helpers/recordsDb';
 
@@ -110,6 +111,31 @@ describe('seedStatements', () => {
     expect(records?.n).toBe(1);
     const record = await db.prepare("SELECT payload FROM building_records WHERE building_id = 'b1'").first<{ payload: string }>();
     expect(JSON.parse(record!.payload).totalValue).toBe(42);
+  });
+
+  // The panel shows each source's last-written pull row. A re-seed updates its pull row in
+  // place instead of inserting one, and it has to count as written when it ran, so a live
+  // pull of the same assessor year from before it does not stay on top.
+  it('makes a re-seed the latest answer for its assessor year, after a live pull of that year', async () => {
+    const db = createRecordsTestDb();
+    const id = await insertBuilding(db, { id: 'b1', address: '52 Tarnwick Pl', slug: 'fifty-two-tarnwick' });
+    const building: ExistingBuilding = { id, address: '52 Tarnwick Pl', slug: 'fifty-two-tarnwick', parcel_id: null, latitude: null, longitude: null, zip_code: '02135' };
+    await apply(db, seedStatements({ created: [], matched: [{ building, parcel }] }));
+    await db.prepare("UPDATE record_pulls SET retrieved_at = 100 WHERE building_id = 'b1'").run();
+    // A live pull of the same year after the seed, which failed for that year.
+    await db
+      .prepare(
+        'INSERT INTO record_pulls (id, building_id, jurisdiction, source_id, source_label, query, status, row_count, error_message, triggered_by, correction_id, trigger_reason, retrieved_at) ' +
+          "VALUES ('live-pull', 'b1', 'boston', ?, 'Property Assessment FY2026', 'live query', 'error', 0, 'HTTP 503', NULL, NULL, 'queue:refresh', 200)",
+      )
+      .bind(FY2026_RESOURCE_ID)
+      .run();
+
+    await apply(db, seedStatements({ created: [], matched: [{ building, parcel }] }));
+
+    const view = await getBuildingRecords(db, 'b1');
+    expect(view!.sources[FY2026_RESOURCE_ID]).toMatchObject({ status: 'ok', errorMessage: null });
+    expect(view!.sources[FY2026_RESOURCE_ID].retrievedAt).toBeGreaterThanOrEqual(Math.floor(Date.now() / 1000) - 60);
   });
 
   it('keeps what the building already knows about itself and refreshes what the assessor owns', async () => {
