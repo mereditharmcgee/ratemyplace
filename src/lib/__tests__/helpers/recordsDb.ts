@@ -106,6 +106,10 @@ export function createRecordsStubDb(): TestD1Database {
  * 0033's index is over `records_queue`, which 0031 creates, so it follows for the same reason.
  * 0034's `building_owners` references `buildings`, which the stub creates. A test that needs
  * the database as it was before 0034 ran drops the table after this.
+ * 0037 rebuilds the stub's `notifications` (0021's definition) with the two proof-of-address
+ * events, and 0038 rebuilds 0030's `audit_logs` with `verification_viewed`. 0041 and 0042
+ * rebuild the same two tables again and keep those values, so they run after 0037 and 0038,
+ * the order production ran them in, and a route that writes either sees production's CHECK.
  * 0040's `parcel_privacy` (the owner-occupant flag per parcel) stands alone; a test that needs
  * the database before it ran drops it the same way.
  * 0041 to 0044 are the moderator tools: 0041 and 0042 rebuild `audit_logs` and `notifications`
@@ -122,6 +126,8 @@ export function applyRecordsMigrations(db: TestD1Database): void {
     '0032_records_queue_indexes.sql',
     '0033_records_queue_reason_requested.sql',
     '0034_building_owners.sql',
+    '0037_notifications_verification_events.sql',
+    '0038_audit_verification_viewed.sql',
     '0040_parcel_privacy.sql',
     '0041_audit_moderation_actions.sql',
     '0042_notifications_review_sent_back.sql',

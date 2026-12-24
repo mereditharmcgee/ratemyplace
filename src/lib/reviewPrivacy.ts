@@ -1,6 +1,7 @@
 // How reviews on a small building are displayed (privacy round 1, piece 3). In a building with
-// a handful of units, an exact rent, a move-in season, "Current tenant" or a voucher answer can
-// point to one household, so those cards show less. Display only: nothing stored changes and
+// a handful of units, a move-in season, "Current tenant" or a voucher answer can point to one
+// household, so those cards show less. Rent and size are ranges on every building, small or not
+// (reviewDisplay.ts), so they are not part of this rule. Display only: nothing stored changes and
 // scoring never reads any of this.
 //
 // "Small" is one decision, `isSmallBuilding`: the building's parcel has small_building = 1 in
@@ -77,42 +78,4 @@ export async function smallBuildingFlags(db: RecordsDb, buildingIds: readonly st
 /** `isSmallBuilding` for one building. */
 export async function loadSmallBuilding(db: RecordsDb, buildingId: string): Promise<boolean> {
   return (await smallBuildingFlags(db, [buildingId])).get(buildingId) ?? true;
-}
-
-/** Rent bands are $250 wide: $2,500 to $2,749, $2,750 to $2,999. */
-export const RENT_BAND_WIDTH = 250;
-
-function dollars(n: number): string {
-  return `$${n.toLocaleString('en-US')}`;
-}
-
-function usableRent(rent: unknown): number | null {
-  const n = typeof rent === 'string' ? Number(rent) : rent;
-  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null;
-}
-
-/** The band a rent falls in, as [floor, top]. Null for a missing or unusable rent. */
-export function rentBand(rent: unknown): [number, number] | null {
-  const n = usableRent(rent);
-  if (n === null) return null;
-  const floor = Math.floor(n / RENT_BAND_WIDTH) * RENT_BAND_WIDTH;
-  return [floor, floor + RENT_BAND_WIDTH - 1];
-}
-
-/** "$2,500 to $2,749" for 2,612. Null for a missing or unusable rent. */
-export function rentBandLabel(rent: unknown): string | null {
-  const band = rentBand(rent);
-  return band ? `${dollars(band[0])} to ${dollars(band[1])}` : null;
-}
-
-/**
- * The rent range for a group of reviews on a small building: the lowest band's floor to the
- * highest band's top, so 2,612 and 3,100 read "$2,500 to $3,249". Null when no rent is usable.
- */
-export function rentBandRangeLabel(rents: readonly unknown[]): string | null {
-  const bands = rents.map(rentBand).filter((b): b is [number, number] => b !== null);
-  if (bands.length === 0) return null;
-  const floor = Math.min(...bands.map((b) => b[0]));
-  const top = Math.max(...bands.map((b) => b[1]));
-  return `${dollars(floor)} to ${dollars(top)}`;
 }

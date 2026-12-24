@@ -7,11 +7,21 @@
 import { SEND_BACK_NOTIFICATION, SEND_BACK_REASON_DESCRIPTIONS, slotIsEmpty } from './ownerSlots';
 import { isSendBackReason, type SendBackReason } from './sendBackReasons';
 
+import { logError } from './logger';
+
+/**
+ * Every value here must also be in the `notifications.event_type` CHECK (latest rebuild:
+ * migration 0042, which kept 0037's two proof-of-address events). A value the CHECK lacks
+ * fails the insert, which createNotification swallows and logs as `notification_write_failed`.
+ */
 export type NotificationEventType =
   | 'review_approved'
   | 'review_rejected'
   | 'review_disputed'
   | 'dispute_resolved'
+  // Proof-of-address decisions (migration 0037).
+  | 'verification_approved'
+  | 'verification_rejected'
   // An admin returned the review to its author (privacy round 1). The wording is the owner's
   // slot, built when the notification is read (`notificationMessage`); the CHECK list in
   // migration 0042 carries the value.
@@ -29,6 +39,14 @@ export const EVENT_MESSAGES: Record<StoredMessageEvent, (address: string) => str
     `Your review of ${address} has been disputed by the landlord.`,
   dispute_resolved: (address) =>
     `The dispute on your review of ${address} has been resolved.`,
+  // Proof-of-address decisions. The rejection reason is not repeated here: My Reviews shows
+  // it beside the review, with the way to send a different document. A document can be
+  // approved while its review is still pending or after it was rejected, when readers see no
+  // review at all, so the approval says the review "has" the badge, not that it "shows" one.
+  verification_approved: (address) =>
+    `We verified your tenancy at ${address}. Your review now has a Verified badge.`,
+  verification_rejected: (address) =>
+    `We could not verify your tenancy at ${address} with the document you sent. See My Reviews for what to do next.`,
 };
 
 /**
@@ -114,6 +132,12 @@ export async function createNotification(
       .bind(params.userId, params.eventType, params.reviewId, message)
       .run();
   } catch (error) {
-    console.error('Failed to create notification:', error);
+    // Structured, with the event type, so a CHECK that lacks a new event (a migration not yet
+    // applied) is greppable. Never the address or the message: they name the building.
+    logError('notification_write_failed', {
+      eventType: params.eventType,
+      reviewId: params.reviewId,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 }

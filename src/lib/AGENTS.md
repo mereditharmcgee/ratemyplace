@@ -196,6 +196,10 @@ React island imports it; `clientLeafModules.test.ts` enforces each one.
 - **`emailVerification.ts`** (server) is the 403 gate: `hasVerifiedEmail` (strict
   `emailVerified === true`) and `emailVerificationRequired()`, called right after the 401 in
   every review write and on both review pages.
+- **`reviewChecklistCopy.ts`** (leaf) is the "Before you submit" checklist and the "may be
+  able to identify me" box's text. Both review forms render it through
+  `components/reviews/ReviewAcknowledgements.tsx`, and Submit or Save stays disabled until that
+  box and the Terms box are both ticked. Neither box is sent to the server or checked there.
 - **`passwordPolicy.ts`** (leaf) is the password minimum (8) for sign-up, reset and settings,
   and sign-in's legacy floor (6) for passwords made before March 2026.
 
@@ -213,15 +217,26 @@ goes through it (or `reviewSeasonChipProps` / `formatMoveIn`), never the two col
 directly. NULL means the review predates the column and is shown as stored. The module is
 a client leaf (`clientLeafModules.test.ts`): the edit form and admin table import it.
 
+### `reviewDisplay.ts` rent and size bands are a safety control too
+
+Exact rent and square footage, with bedrooms and bathrooms, can point at one unit and so at
+its tenant. Public surfaces show `rentRangeLabel` / `squareFootageRangeLabel` ($250 and
+250 sq ft bands, lower bound inclusive, open below $1,000 and 500 sq ft and from $6,000 and
+2,000 sq ft), and a line for several reviews uses `rentRangeAcross`, which bands each rent
+before it compares them, so a group of one never shows its exact rent through a min, max or
+average. The stored values stay exact; the admin review detail and the reviewer's own edit
+form show them. `rentSizeRanges.test.ts` lists every source file that names either field
+and fails on a new one until it is classified.
+
 ### `reviewPrivacy.ts`: how reviews on a small building are displayed
 
 `isSmallBuilding` is the one decision (privacy round 1): small unless the building's parcel
 has `small_building = 0` in `parcel_privacy` (migration 0040, the data dashboard's unit rule).
 No row, no parcel or a failed read all count as small. On a small building `ReviewCard` shows
-rent as a $250 band (`rentBandLabel`, "$2,500 to $2,749/mo"), the season chip in years only
-and never "Current" (`reviewSeasonChipProps(review, { smallBuilding: true })`), no "Current
-tenant" or "Past tenant" line and no Section 8 answer; the building page's unit-group rent is
-`rentBandRangeLabel`. Unit type, bedrooms and bathrooms stay. Display only: stored reviews and
+the season chip in years only and never "Current" (`reviewSeasonChipProps(review, {
+smallBuilding: true })`), no "Current tenant" or "Past tenant" line and no Section 8 answer.
+Rent and size are not part of this rule: every building, small or not, shows them as ranges
+(`reviewDisplay.ts`, above). Unit type, bedrooms and bathrooms stay. Display only: stored reviews and
 scoring are untouched. `ReviewCard`'s `smallBuilding` prop defaults to true, so a new caller
 that forgets it gets the private display. The dispute route matches the label the card shows,
 so `disputeTarget.ts` reads the same flag. `smallBuildingReviewDisplay.test.ts` covers the
@@ -317,6 +332,13 @@ await createAuditLog(db, {
 Best-effort by design — a logging failure must never break the action it is logging.
 Admin grant/revoke went untracked until August 2026; do not let a new destructive action
 ship without a log entry.
+
+The one exception fails closed: an admin opening a proof-of-address document
+(`GET /api/admin/verification/[id]`) calls `tryCreateAuditLog`, which reports whether the
+entry landed, and the route serves the document only when it did, answering 503 otherwise.
+The entry is `verification_viewed` with the verification id and its `review_id`, never the
+filename or the R2 key. A new action type in that path must be in the `audit_logs` CHECK
+before the code ships, or every view is refused (see `migrations/AGENTS.md`, 0038).
 
 ### `records/` — public building records
 

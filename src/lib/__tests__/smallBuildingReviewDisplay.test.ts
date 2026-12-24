@@ -1,10 +1,11 @@
-// Reviews on a small building (privacy round 1, piece 3): rent as a $250 band, dates as years
-// only, no tenant-status line and no voucher answer, on the building, landlord and property
-// manager pages. A large building renders as before. Every other public surface carries none of
-// these fields, and no surface ever carries a unit number. Fictional fixtures only.
+// Reviews on a small building (privacy round 1, piece 3): dates as years only, no tenant-status
+// line and no voucher answer, on the building, landlord and property manager pages. A large
+// building shows those as before. Rent is a range on both, never the exact amount
+// (reviewDisplay.ts; rentSizeRanges.test.ts pins the wording). Every other public surface
+// carries none of these fields, and no surface ever carries a unit number. Fictional fixtures only.
 import { describe, expect, it } from 'vitest';
-import { resolveUnitType, unitTypeLabel } from '../reviewDisplay';
-import { isSmallBuilding, rentBand, rentBandLabel, rentBandRangeLabel, smallBuildingFlags } from '../reviewPrivacy';
+import { rentRangeAcross, rentRangeLabel, resolveUnitType, unitTypeLabel } from '../reviewDisplay';
+import { isSmallBuilding, smallBuildingFlags } from '../reviewPrivacy';
 import {
   allSitemaps,
   headOf,
@@ -25,7 +26,7 @@ import { sqliteAvailable, type TestD1Database } from './helpers/sqliteD1';
 
 const suite = sqliteAvailable ? describe : describe.skip;
 
-describe('the small-building decision and rent bands', () => {
+describe('the small-building decision', () => {
   it.each([
     ['a parcel the export marks small', { parcelId: '0900000001', smallBuildingFlag: 1 }, true],
     ['a parcel the export marks large', { parcelId: '0900000001', smallBuildingFlag: 0 }, false],
@@ -33,29 +34,6 @@ describe('the small-building decision and rent bands', () => {
     ['a building with no parcel', { parcelId: null, smallBuildingFlag: 0 }, true],
   ])('%s', (_label, facts, small) => {
     expect(isSmallBuilding(facts)).toBe(small);
-  });
-
-  it.each([
-    [2612, '$2,500 to $2,749'],
-    [2500, '$2,500 to $2,749'],
-    [2749, '$2,500 to $2,749'],
-    [2750, '$2,750 to $2,999'],
-    [999, '$750 to $999'],
-    [12000, '$12,000 to $12,249'],
-    ['1800', '$1,750 to $1,999'],
-  ])('bands %s as %s', (rent, label) => {
-    expect(rentBandLabel(rent)).toBe(label);
-  });
-
-  it.each([null, undefined, 0, -5, Number.NaN, 'abc'])('has no band for %s', (rent) => {
-    expect(rentBand(rent)).toBeNull();
-    expect(rentBandLabel(rent)).toBeNull();
-  });
-
-  it('runs a group range from the lowest floor to the highest top', () => {
-    expect(rentBandRangeLabel([2612, 3100])).toBe('$2,500 to $3,249');
-    expect(rentBandRangeLabel([2612, 2700])).toBe('$2,500 to $2,749');
-    expect(rentBandRangeLabel([null, 0])).toBeNull();
   });
 });
 
@@ -116,6 +94,10 @@ const PAST = {
   bathrooms: '1',
 };
 const UNIT_LABEL = unitTypeLabel(resolveUnitType(CURRENT));
+// Every building shows rent as a range: these are the two cards' labels and the unit group's.
+const CURRENT_RENT = rentRangeLabel(CURRENT.rent_amount) as string;
+const PAST_RENT = rentRangeLabel(PAST.rent_amount) as string;
+const GROUP_RENT = rentRangeAcross([CURRENT.rent_amount, PAST.rent_amount]) as string;
 
 /** One building of each size, each with a current and a past tenant, under one landlord and one manager. */
 async function site(): Promise<TestD1Database> {
@@ -137,15 +119,19 @@ async function site(): Promise<TestD1Database> {
 
 const SEASON = /\b(Spring|Summer|Fall|Winter)\b/;
 
-function expectSmallDisplay(text: string, where: string): void {
+function expectRentRanges(text: string, where: string): void {
   expect(text, where).not.toContain('2,612');
   expect(text, where).not.toContain('3,100');
+  expect(text, where).toContain(CURRENT_RENT);
+  expect(text, where).toContain(PAST_RENT);
+}
+
+function expectSmallDisplay(text: string, where: string): void {
+  expectRentRanges(text, where);
   expect(text, where).not.toMatch(SEASON);
   expect(text, where).not.toContain('Current');
   expect(text, where).not.toContain('Past tenant');
   expect(text, where).not.toContain('Section 8');
-  expect(text, where).toContain('$2,500 to $2,749/mo');
-  expect(text, where).toContain('$3,000 to $3,249/mo');
   // Years only: the current tenant's open end is left off, the past tenant's range is kept.
   expect(text, where).toContain('2021 · 2024');
   expect(text, where).toMatch(/\b2023\b/);
@@ -154,9 +140,8 @@ function expectSmallDisplay(text: string, where: string): void {
   expect(text, where).toContain('1 bath');
 }
 
-function expectExactDisplay(text: string, where: string): void {
-  expect(text, where).toContain('$2,612/mo');
-  expect(text, where).toContain('$3,100/mo');
+function expectLargeDisplay(text: string, where: string): void {
+  expectRentRanges(text, where);
   expect(text, where).toContain('Fall 2023 · Current');
   expect(text, where).toContain('Spring 2021 · 2024');
   expect(text, where).toContain('Current tenant');
@@ -170,8 +155,8 @@ suite('review cards on a small building', () => {
     const page = await renderBuilding(await site(), 'small');
     const text = visibleText(page.html);
     expectSmallDisplay(text, '/building/small');
-    // The unit-group rent runs from the lowest band floor to the highest band top.
-    expect(text).toContain('Rent $2,500 to $3,249');
+    // The unit-group rent runs from the lowest band's floor to the highest band's last amount.
+    expect(text).toContain(`Rent ${GROUP_RENT}`);
   });
 
   it('the landlord and property manager pages show the same', async () => {
@@ -195,13 +180,13 @@ suite('review cards on a small building', () => {
 });
 
 suite('review cards on a large building', () => {
-  it('render as before on all three pages', async () => {
+  it('show dates, tenant status and voucher answers as before, and rent as ranges', async () => {
     const db = await site();
     const building = visibleText((await renderBuilding(db, 'large')).html);
-    expectExactDisplay(building, '/building/large');
-    expect(building).toContain('Rent $2,612 - $3,100');
-    expectExactDisplay(visibleText((await renderLandlord(db, 'lanternwick')).html), '/landlord/lanternwick');
-    expectExactDisplay(visibleText((await renderManager(db, 'bristlecone')).html), '/property-manager/bristlecone');
+    expectLargeDisplay(building, '/building/large');
+    expect(building).toContain(`Rent ${GROUP_RENT}`);
+    expectLargeDisplay(visibleText((await renderLandlord(db, 'lanternwick')).html), '/landlord/lanternwick');
+    expectLargeDisplay(visibleText((await renderManager(db, 'bristlecone')).html), '/property-manager/bristlecone');
   });
 });
 

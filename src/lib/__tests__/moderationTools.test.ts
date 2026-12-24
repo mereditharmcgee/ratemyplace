@@ -34,6 +34,7 @@ import ReviewListItem from '../../components/profile/ReviewListItem';
 import { REDACTION_MARKER, SEND_BACK_NOTIFICATION, SEND_BACK_PROFILE_LABEL } from '../ownerSlots';
 import { STALE_REDACTION_ERROR } from '../moderation';
 import { redactReview, type RedactionRow } from '../redaction';
+import { rentRangeLabel, squareFootageRangeLabel } from '../reviewDisplay';
 import { REVISION_COLUMNS } from '../reviewRevisions';
 import type { ModerationView } from '../moderation';
 import type { UserReview } from '../api-types';
@@ -137,8 +138,8 @@ describe.skipIf(!sqliteAvailable)('redaction', () => {
   it('shows the words on every public review surface before any redaction (control)', async () => {
     const pages = [await renderBuilding(db, 'bldg-1'), await renderLandlord(db, 'fictional-holdings'), await renderManager(db, 'imaginary-pm')];
     for (const page of pages) expect(page.html).toContain(SECRET);
-    // A building with no unit count shows the rent as a band (small-building rule).
-    expect(pages[0].html).toContain('$2,250 to $2,499/mo');
+    // Rent shows as a range on every building (reviewDisplay.ts), never the exact amount.
+    expect(pages[0].html).toContain(rentRangeLabel(2345) as string);
   });
 
   it('hides a span on the building, landlord and property-manager pages, with the marker in its place', async () => {
@@ -617,13 +618,15 @@ describe.skipIf(!sqliteAvailable)('a hidden answer shows the marker in place of 
     await seedReview(db, { id: 'rev-1', buildingId: 'bldg-1', rent_amount: 2345, square_footage: '850', pet_types: '["cat"]', parking_type: 'street' });
 
     const before = (await renderBuilding(db, 'bldg-1')).html;
-    for (const value of ['$2,250 to $2,499/mo', '850 sq ft', 'Cat', 'Street only', '2023']) expect(before).toContain(value);
+    const rentShown = rentRangeLabel(2345) as string;
+    const sizeShown = squareFootageRangeLabel('850') as string;
+    for (const value of [rentShown, sizeShown, 'Cat', 'Street only', '2023']) expect(before).toContain(value);
 
     for (const field of ['rent_amount', 'square_footage', 'pet_types', 'parking_type', 'tenancy_dates']) {
       expect((await redact(db, { field, kind: 'field' })).status).toBe(200);
     }
     const html = (await renderBuilding(db, 'bldg-1')).html;
-    for (const value of ['$2,250', '850 sq ft', '>Cat<', 'Street only']) expect(html).not.toContain(value);
+    for (const value of ['$2,250', sizeShown, '>Cat<', 'Street only']) expect(html).not.toContain(value);
     const root = document.createElement('div');
     root.innerHTML = html;
     const shownFor = (field: string) => root.querySelector(`[data-redacted-answer="${field}"]`)?.textContent?.replace(/\s+/g, ' ').trim();

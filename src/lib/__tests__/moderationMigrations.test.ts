@@ -4,8 +4,8 @@
 // start from definitions that live on feat/tenant-protections (0038 for audit_logs, 0037 for
 // notifications) and are already on production, so those lists are copied here as fixtures:
 // a rebuild that dropped one of their values (verification_viewed above all, whose writer
-// fails closed) would fail here before it could reach production. Each rebuild must also work
-// without 0037/0038 having run, because this branch's schema does not have them.
+// fails closed) would fail here before it could reach production. The test schema runs 0037
+// and 0038 before these, as production did, so the rebuilds below start from those tables.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -81,7 +81,7 @@ async function indexNames(db: TestD1Database, table: string): Promise<string[]> 
 }
 
 describe.skipIf(!sqliteAvailable)('applying the rebuilds', () => {
-  it('copies every audit row with its id and keeps the four indexes, from this branch\'s schema', async () => {
+  it('copies every audit row with its id and keeps the four indexes, from 0038\'s table', async () => {
     const db = schemaDb({ through: '0040_parcel_privacy.sql' });
     await db
       .prepare("INSERT INTO audit_logs (id, created_at, admin_user_id, admin_ip, action_type, entity_type, entity_id, old_value, new_value, notes) VALUES (7, 100, 'a', 'ip', 'review_approved', 'review', 'r1', '{}', '{}', 'n'), (9, 200, 'a', 'ip', 'records_pulled', 'building', 'b1', NULL, NULL, NULL)")
