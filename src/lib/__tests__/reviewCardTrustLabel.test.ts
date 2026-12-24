@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import ReviewCard from '../../components/reviews/ReviewCard.astro';
+import { redactReview } from '../redaction'; // a page hands ReviewCard its rows after redactReviews (no redactions here)
 
 /**
  * Public review cards carry one trust label: the document-verified badge, shown only
@@ -43,7 +44,7 @@ const DOCUMENT_BADGE_MARKER = 'verified their residency';
 
 async function render(review: Record<string, unknown>): Promise<string> {
   const container = await AstroContainer.create();
-  return container.renderToString(ReviewCard, { props: { review } });
+  return container.renderToString(ReviewCard, { props: { review: redactReview(review, []) } });
 }
 
 describe('ReviewCard trust label', () => {

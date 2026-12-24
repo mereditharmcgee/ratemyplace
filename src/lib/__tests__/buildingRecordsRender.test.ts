@@ -29,7 +29,7 @@ import {
 } from '../records/display';
 import { ROW_CAP } from '../records/ckan';
 import { sqliteAvailable, type TestD1Database } from './helpers/sqliteD1';
-import { createRecordsTestDb, insertBuilding, insertPull } from './helpers/recordsDb';
+import { createRecordsTestDb, insertBuilding, insertParcelPrivacy, insertPull } from './helpers/recordsDb';
 import { MAX_ATTEMPTS, enqueue } from '../records/queue';
 import { fixtureFetch, type FixtureRoute } from './helpers/records/fixtureFetch';
 import tarnwick2026 from './helpers/records/assessor-fy2026-tarnwick.json';
@@ -187,6 +187,9 @@ suite('BuildingRecords.astro rendered output', () => {
         MAIL_STREET_ADDRESS: '14 WRENLOW ST',
       },
     ]);
+    // The dashboard's export says this owner is not an owner-occupant to hide, so the name shows
+    // and only the mailing-address gate is under test here.
+    await insertParcelPrivacy(db, String((tarnwick2026[0] as AssessorRow).PID).padStart(10, '0'));
 
     const html = await renderPanel(db);
 

@@ -1,0 +1,19 @@
+---
+// The note at the top of the review form, before any input (privacy round 1, piece 6). Its
+// wording is the owner's slot (REVIEW_FORM_NOTE in src/lib/ownerSlots.ts); while that is empty
+// this renders nothing at all. See src/lib/reviewFormNote.ts for the dev-only preview.
+import { reviewFormNoteText } from '../../lib/reviewFormNote';
+
+interface Props {
+  /** Only the dev preview page passes this, to try wording before it goes in the slot. */
+  note?: string;
+}
+
+const text = reviewFormNoteText(Astro.url, import.meta.env.DEV, Astro.props.note);
+---
+
+{text && (
+  <div class="bg-teal-50 border border-teal-200 rounded-[6px] p-4 mb-6 text-teal-800 text-sm" data-review-form-note>
+    <p class="whitespace-pre-line">{text}</p>
+  </div>
+)}

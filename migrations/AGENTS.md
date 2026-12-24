@@ -1,6 +1,6 @@
 # `migrations/` — D1 Schema Changes
 
-Cloudflare D1 (SQLite). 36 migrations, `0001` through `0036`.
+Cloudflare D1 (SQLite). Migrations `0001` through `0038`, then `0040` to `0045` (`0039` belongs to another branch; see the `0040`, `0041` to `0044` and `0045` notes below).
 
 ---
 
@@ -162,14 +162,15 @@ No rows means it has not run; then apply it once:
 npx wrangler d1 execute ratemyplace-db --remote --file migrations/0035_review_move_in_given.sql
 ```
 
-**`0036` (blank decided verification filenames) is NOT YET APPLIED TO PRODUCTION.** It is
+**`0036` (blank decided verification filenames) was APPLIED TO PRODUCTION 2026-11-17, by hand.** It is
 one `UPDATE` that sets `verification_images.filename` to `''` on every approved or rejected
 row that still has one. The decision route has blanked the filename since November 2026, but
 rows decided before that still hold the tenant's original filename, which often names their
 address or unit. Pending rows are left alone. It binds nothing and is idempotent: a second
-run matches no rows. The owner applies it once by hand, after the code that blanks new
-decisions is live, never through `migrations apply --remote`. First see how many rows it
-will touch (read-only):
+run matches no rows. It blanked 15 approved rows. No row was pending, so no decision could
+keep a filename between the apply and the deploy of the code that blanks new decisions. If
+it ever has to run again, do it by hand, never through `migrations apply --remote`. First
+see how many rows it will touch (read-only):
 
 ```bash
 npx wrangler d1 execute ratemyplace-db --remote --command \
@@ -189,6 +190,169 @@ Cloudflare dashboard lists a bucket's objects) and compare them with
 a pending row's key is a leftover. It was rejected before August 26, 2026, when a rejection
 began deleting the file. Or its review was deleted before review deletes removed files, its
 delete failed at the decision, or its upload never got a row. Remove those by hand.
+
+**`0037` (notification events for proof-of-address decisions) was APPLIED TO PRODUCTION
+2026-11-17, by hand, before this branch was pushed.** Previews share the production D1
+binding, so a preview runs this code against production. It ran as 6 statements and copied
+44 rows. Afterwards the table held 44 rows, ids 1 to 44, with both indexes and no
+`notifications_v2` left; its CHECK lists `verification_approved` and
+`verification_rejected`, and the next id was 45. Every row matched a backup taken just
+before, and the production smoke test passed. It rebuilds
+`notifications` to widen its `event_type` CHECK with `verification_approved` and
+`verification_rejected`, the 0030 pattern: create `notifications_v2`, copy every row with
+its id, drop, rename, recreate `idx_notifications_user` and `idx_notifications_unread`.
+Every column, default and foreign key is 0021's, and `notificationsMigration0037.test.ts`
+compares the table's shape before and after. There is no PRAGMA: nothing references
+`notifications`, so the drop cascades nothing, and D1 ignores `PRAGMA foreign_keys = OFF`
+in its transaction anyway. The next id is one above the highest kept id, so an id freed by
+a deleted notification can be issued again; nothing refers to notification ids.
+
+Order matters one way only. Code deployed before the file runs, on a preview or on
+production, still makes every decision and still sends the rejection email, but each in-app
+notice fails the old CHECK and is lost, leaving a `notification_write_failed` log line with
+its `eventType`. Applying the file first is safe: the old code writes only the four review
+events, which the new CHECK keeps.
+
+A re-run is harmless only while this is the newest rebuild of the table. Once a later
+migration rebuilds it, re-running this file would put this CHECK list back, so after
+applying it, do not re-run it. If a run stops after the `INSERT` and before the `DROP`, the
+original table is untouched and a re-run fails at the `INSERT` on a duplicate id. Drop the
+copy table (`DROP TABLE notifications_v2`) and run the file again. If a run stops after the
+`DROP` and before the `RENAME`, a re-run stops at the `INSERT` and changes nothing; finish by
+hand with the file's `ALTER TABLE ... RENAME` and its two `CREATE INDEX` statements. Never
+`migrations apply --remote`.
+
+The runbook below is the one used on 2026-11-17, kept as the record. Its read-only checks
+still work: the table's SQL now mentions `verification_approved`, and the row count and id
+range can be compared with the figures above. The orphan count was 0 before the apply. It
+had to be, because the copy keeps both foreign keys and an orphan row would have failed it:
+
+```bash
+npx wrangler d1 execute ratemyplace-db --remote --command   "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'notifications'"
+npx wrangler d1 execute ratemyplace-db --remote --command   "SELECT COUNT(*) AS n, MIN(id) AS min_id, MAX(id) AS max_id FROM notifications"
+npx wrangler d1 execute ratemyplace-db --remote --command   "SELECT COUNT(*) AS orphans FROM notifications n WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = n.user_id) OR (n.review_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.id = n.review_id))"
+```
+
+The table was backed up outside the repo first (its messages name buildings and its rows name
+accounts; the backup is deleted once the branch that uses it has merged), then applied:
+
+```bash
+npx wrangler d1 export ratemyplace-db --remote --table notifications --output ../notifications-before-0037.sql
+npx wrangler d1 execute ratemyplace-db --remote --file migrations/0037_notifications_verification_events.sql
+```
+
+Then check: the same count and id range as before, both indexes, and no copy table left:
+
+```bash
+npx wrangler d1 execute ratemyplace-db --remote --command   "SELECT COUNT(*) AS n, MIN(id) AS min_id, MAX(id) AS max_id FROM notifications"
+npx wrangler d1 execute ratemyplace-db --remote --command   "SELECT name FROM sqlite_master WHERE name IN ('idx_notifications_user', 'idx_notifications_unread', 'notifications_v2')"
+```
+
+The second should list the two indexes and not `notifications_v2`.
+
+**`0038` (audit entry for viewing a proof-of-address document) was APPLIED TO PRODUCTION
+2026-11-17, by hand, before this branch was pushed.** Previews share the production D1
+binding, so a preview runs this code against production. It ran as 8 statements and copied
+70 rows. Afterwards the table held 70 rows, ids 1 to 70, with all four `idx_audit_*`
+indexes and no `audit_logs_v5` left, and its CHECK lists `verification_viewed`. Every row
+matched a backup taken just before, and the production smoke test passed. It
+rebuilds `audit_logs` exactly as `0030` did (`audit_logs_v5`, copy every row with its id,
+drop, rename, the four `idx_audit_*` indexes) with one more allowed action,
+`verification_viewed`. Every other allowed action and every allowed entity type is
+unchanged; `verification` was already an entity type. `auditMigration0038.test.ts` compares
+the rows, columns, defaults, indexes and both CHECK lists before and after. No PRAGMA:
+`audit_logs` has no foreign keys and nothing references it.
+
+Order matters more here than for `0037`. `GET /api/admin/verification/[id]` writes the
+entry before it serves a document and **fails closed**: if the write fails, the admin gets a
+503 and no document. Code deployed before this file runs, on a preview or on production,
+therefore cannot open any proof-of-address document (the queue shows "This document could
+not be shown" and every attempt logs `audit_log_write_failed` with `actionType`
+`verification_viewed`) until the file is applied. Applying it first is safe: the old code
+writes only actions the new CHECK keeps.
+
+A re-run is harmless only while this is the newest rebuild of the table. Once a later
+migration rebuilds it, re-running this file would put this CHECK list back, so after
+applying it, do not re-run it. If a run stops after the `INSERT` and before the `DROP`, the
+original table is untouched and a re-run fails at the `INSERT` on a duplicate id. Drop the
+copy table (`DROP TABLE audit_logs_v5`) and run the file again. A run that stops after the
+`DROP` and before the `RENAME` is finished by hand with the file's `RENAME` and its four
+`CREATE INDEX` statements. Never `migrations apply --remote`.
+
+The runbook below is the one used on 2026-11-17, kept as the record. Its read-only checks
+still work: the first command now returns 1, because the table's SQL mentions
+`verification_viewed`, and the row count and id range can be compared with the figures above:
+
+```bash
+npx wrangler d1 execute ratemyplace-db --remote --command   "SELECT instr(sql, 'verification_viewed') > 0 AS already FROM sqlite_master WHERE type = 'table' AND name = 'audit_logs'"
+npx wrangler d1 execute ratemyplace-db --remote --command   "SELECT COUNT(*) AS n, MIN(id) AS min_id, MAX(id) AS max_id FROM audit_logs"
+```
+
+The table was backed up outside the repo first (it holds admin IPs; the backup is deleted once
+the branch that uses it has merged), then applied:
+
+```bash
+npx wrangler d1 export ratemyplace-db --remote --table audit_logs --output ../audit_logs-before-0038.sql
+npx wrangler d1 execute ratemyplace-db --remote --file migrations/0038_audit_verification_viewed.sql
+```
+
+Then check the same count and id range, all four indexes, and no copy table:
+
+```bash
+npx wrangler d1 execute ratemyplace-db --remote --command   "SELECT COUNT(*) AS n, MIN(id) AS min_id, MAX(id) AS max_id FROM audit_logs"
+npx wrangler d1 execute ratemyplace-db --remote --command   "SELECT name FROM sqlite_master WHERE name LIKE 'idx_audit_%' OR name = 'audit_logs_v5' ORDER BY name"
+```
+
+The second should list `idx_audit_action`, `idx_audit_admin`, `idx_audit_created` and
+`idx_audit_entity`, and not `audit_logs_v5`. `0037` and `0038` are independent and can be
+applied in either order.
+
+**`0040` (parcel privacy) was applied to production by hand on 2026-12-08, and the table was
+loaded the same day.** `0037` and `0038` came from `feat/tenant-protections` (applied to
+production 2026-11-17) and `0039` is reserved, so the next number used was `0040`. It is one
+`CREATE TABLE IF NOT EXISTS parcel_privacy` and five `CREATE INDEX IF NOT EXISTS` (two of them
+expression indexes on `building_owners`): additive and idempotent, so it went in before the
+code that uses it. It holds the
+data dashboard's owner-occupant flag and small-building flag per parcel, and, on flagged parcels
+only, the site's owner key of the flagged owner (a CHECK keeps it NULL everywhere else). The
+export CSV and the generated SQL therefore name flagged owners: keep both private. A parcel
+with no row, or a failed read, counts as unknown: a person's owner of record name is hidden and
+the building is displayed as small. Reload it in three steps, none of which
+touch production on their own: run `dashboard/pipeline/export_parcel_privacy.py` (writes a
+private CSV outside the repo), then `npx tsx scripts/parcel-privacy-sql.ts --in <csv> --out <sql>`
+(writes the SQL, never runs it), then apply the migration and the SQL by hand with
+`wrangler d1 execute ratemyplace-db --remote --file`. The load ends with a `DELETE` of rows from
+older snapshots, so re-running it with a newer export replaces the table.
+
+**`0041` to `0044` (moderator tools, privacy round 1) were applied to production by hand on
+2026-12-08**, one file at a time with `wrangler d1 execute ratemyplace-db --remote --file`,
+before the code that uses them was pushed (previews share the production D1 binding). The day's
+order was `0040`, `0043`, `0044`, `0045`, `0041`, `0042`. Do not re-run `0041` or `0042` (table
+rebuilds) or `0044` (ADD COLUMN).
+
+- `0041` rebuilds `audit_logs` (create `audit_logs_v6`, copy every row with its id, drop, rename,
+  recreate the four indexes). Its CHECK list is `0038`'s (from `feat/tenant-protections`,
+  `verification_viewed` included) plus `review_redacted`, `review_redaction_undone`,
+  `review_sent_back` and `review_landlord_updated`. Production ran it on `0038`'s table.
+- `0042` rebuilds `notifications` the same way (`notifications_v3`, two indexes). Its CHECK list
+  is `0037`'s plus `review_sent_back`. Production ran it on `0037`'s table.
+- `0043` adds `review_redactions` and `review_revisions`: `CREATE ... IF NOT EXISTS` only,
+  idempotent.
+- `0044` adds four nullable columns to `reviews` (`sent_back_at`, `sent_back_reason` with a
+  CHECK of the five reasons, `sent_back_by`, `sent_back_note`). ALTER TABLE ADD COLUMN, so NOT
+  re-runnable: check `PRAGMA table_info(reviews)` first.
+
+A later rebuild of either table starts from `0041`'s or `0042`'s list.
+
+**`0045` (sitemap lastmod overrides, privacy round 1 piece 7) was applied to production by hand
+on 2026-12-08, and its rows on 2026-12-23 with the deploy.** One
+`CREATE TABLE IF NOT EXISTS sitemap_lastmod_overrides`: additive and idempotent, and
+`src/lib/sitemap.ts` falls back to its old dates while the table is missing or empty. Its rows come from `scripts/sitemap-lastmod-sql.ts`, which
+reads private `--json` exports of read-only SELECTs (`scripts/sql/sitemap-lastmod/`) and writes
+an `INSERT OR REPLACE` file outside the repo; it never runs anything. Apply that file by hand
+after `0045`. Never bump `buildings.updated_at` for this: it means "an admin edited this".
+`src/lib/__tests__/moderationMigrations.test.ts` holds `0037`'s and `0038`'s lists as fixtures
+and fails if a rebuilt list stops being a superset of them.
 
 **`app_settings` keys in use.** The table is a key/value store for operator switches; the
 records pipeline owns four, defined once in `SETTING_KEYS` in `src/lib/records/settings.ts`:
@@ -232,6 +396,11 @@ npx wrangler d1 migrations apply ratemyplace-db --remote
 Remote D1 CLI access requires `CLOUDFLARE_API_TOKEN` in the environment. Without it you
 get a 7403 error.
 
+A local database migrated on `main` through `0045` before `feat/tenant-protections` merged has
+never recorded `0037` or `0038`, so migrating it forward runs them after `0041` and `0042` and
+puts their older CHECK lists back. Rebuild such a database with `npm run db:fresh` (or
+`npm run db:setup`) instead.
+
 ## Writing a migration
 
 Format: `XXXX_description.sql`, zero-padded, incrementing. Check the directory for the
@@ -239,7 +408,8 @@ highest number.
 
 Two filenames are misleading: `0021_reserved.sql` actually creates the `notifications`
 table despite its name, and `0022_reserved.sql` is a genuine no-op (`SELECT 1;`). Do not
-assume either is empty — read before touching.
+assume either is empty: read before touching. `0037` and then `0042` rebuild `notifications`,
+so its current CHECK list is in `0042`, not `0021`. The current `audit_logs` list is in `0041`.
 
 ### Rules
 
@@ -275,12 +445,15 @@ Dropping a column that deployed code still reads takes the site down.
 | `reviews` | 27 rating columns + tenancy, unit type, rent, free text, status |
 | `verification_images`, `verification_tokens` | Proof-of-address pipeline, email tokens |
 | `disputes` | Landlord dispute submissions and resolutions |
-| `audit_logs` | Destructive admin actions, old value → new value |
-| `notifications` | In-app tenant notifications |
+| `audit_logs` | Destructive admin actions, old value → new value, every admin view of a proof-of-address document (`verification_viewed`, 0038), and the moderator tools' actions (0041) |
+| `notifications` | In-app tenant notifications. `event_type` is CHECKed: the four review and dispute events, plus `verification_approved` and `verification_rejected` (0037) and `review_sent_back` (0042) |
+| `review_redactions` | Moderator redactions of a review: the hidden text kept privately, its position and hash, who, when, a note, and the undo. Applied at render time; the review row is never changed (0043) |
+| `review_revisions` | The previous version of a review, as JSON, saved before each author edit (0043) |
 | `saved_buildings` | Bookmarks |
 | `record_pulls`, `building_records` | Public building records from city open data. `record_pulls` is insert-only provenance, one row per source run; `building_records` holds the typed JSON payloads, unique on `(building_id, kind, source_key)` |
 | `record_corrections` | Public "report a record error" claims and their resolutions. Stores the claim and an optional email, nothing else about the filer |
 | `building_owners` | The assessor's owner of record, one row per building (newest fiscal year), with its normalized key and entity/residential flags; read by the owner of record list and landlord search (0034) |
+| `parcel_privacy` | The data dashboard's per-parcel `owner_hidden` and `small_building` flags, loaded from its export; decides whether an owner of record name shows and how reviews on small buildings display (0040) |
 | `records_queue` | Pending record pulls, one pending row per building, with reason and priority; drained by the records-scheduler Worker (sub-project C) |
 | `app_settings` | Operator switches, e.g. `records_fill_paused` |
 | `rate_limits` | Fail-closed rate limiting, keyed and windowed |

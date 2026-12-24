@@ -11,6 +11,7 @@ import { errorMessage } from '../../../../lib/records/errors';
 import { recordsRequestState } from '../../../../lib/records/coverage';
 import { enqueue } from '../../../../lib/records/queue';
 import { removeVerificationFiles, verificationKeysForReview } from '../../../../lib/verificationFiles';
+import { CLEAR_SENT_BACK_SQL, REDACTION_CHECK_FAILED_ERROR, STALE_REDACTION_ERROR, staleRedactionIds } from '../../../../lib/moderation';
 
 export async function PATCH(context: APIContext): Promise<Response> {
   // Require authentication
@@ -66,6 +67,28 @@ export async function PATCH(context: APIContext): Promise<Response> {
 
     const oldStatus = review.status || 'unknown';
 
+    // A stale redaction (its words are no longer in the text, so it hides nothing) must be
+    // undone or redone before the review goes live (lib/moderation.ts). Fails closed: if the
+    // redactions cannot be read, the approval is refused.
+    if (status === 'approved') {
+      let stale: number[];
+      try {
+        stale = await staleRedactionIds(db, reviewId);
+      } catch (error) {
+        logError('admin_review_stale_check_failed', { reviewId, error: errorMessage(error) });
+        return new Response(JSON.stringify({ error: REDACTION_CHECK_FAILED_ERROR }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      if (stale.length > 0) {
+        return new Response(JSON.stringify({ error: STALE_REDACTION_ERROR, staleRedactionIds: stale }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
     // Build update query dynamically
     const updates: string[] = [];
     const values: any[] = [];
@@ -73,6 +96,9 @@ export async function PATCH(context: APIContext): Promise<Response> {
     if (status) {
       updates.push('status = ?');
       values.push(status);
+      // Any status an admin sets ends a send-back (lib/moderation.ts), so a sent-back review
+      // that is approved, rejected, flagged or reset is that status and nothing else.
+      updates.push(CLEAR_SENT_BACK_SQL);
     }
 
     if (moderation_notes !== undefined) {

@@ -13,7 +13,9 @@ from scipy.spatial import cKDTree
 from shapely.geometry import shape
 
 import quiet
+from citycolumns import ASSESSMENT, ISD, SAM, read_city_csv
 from config import RAW, WORK, WINDOW_START, NEW_311_BUCKETS
+from privacy_flags import oo_small_display
 from rules import *  # noqa: F401,F403  (the locked rules)
 from rules import BHA_MAIL_KEYS, BHA_NAME_PAT, PUBLIC_PAT, is_living, isd_class, living_bucket, mail_key, nonprofit_name, num_list, owner_class, owner_norm, street_norm, wnorm, zip5
 
@@ -33,7 +35,7 @@ def say(*a):
 # =====================================================================================
 # Buildings: one row per assessment lot (GIS_ID)
 # =====================================================================================
-a = pd.read_csv(raw("assessment_fy2026.csv"), dtype=str, low_memory=False)
+a = read_city_csv(raw("assessment_fy2026.csv"), ASSESSMENT)
 for c in ["PID", "GIS_ID", "CM_ID"]:
     a[c] = a[c].where(a[c].isna(), a[c].str.replace(r"\.0$", "", regex=True).str.zfill(10))
 a["LUC"] = a["LUC"].str.zfill(3)
@@ -73,7 +75,7 @@ b["cd_top_owner_units"] = b.GIS_ID.map(top.k)
 cdm = cd.drop_duplicates(["GIS_ID", "own_n"]).set_index(["GIS_ID", "own_n"])
 
 # SAM coordinates and unit-address counts
-s = pd.read_csv(raw("sam_addresses.csv"), dtype=str, low_memory=False)
+s = read_city_csv(raw("sam_addresses.csv"), SAM)
 s["PARn"] = s.PARCEL_ID.where(s.PARCEL_ID.isna(), s.PARCEL_ID.str.replace(r"\.0$", "", regex=True).str.zfill(10))
 s["GIS_ID"] = s.PARn.map(pid2gis)
 s.loc[s.GIS_ID.isna() & s.PARn.isin(gis_set), "GIS_ID"] = s.PARn
@@ -285,7 +287,7 @@ d["yr"] = d.open_day.str[:4]
 say("311 living", len(d), d.match_method.str.split(" \\(").str[0].value_counts().to_dict())
 
 # ---- ISD violations ----
-v = pd.read_csv(raw("isd_violations.csv"), dtype=str, low_memory=False)
+v = read_city_csv(raw("isd_violations.csv"), ISD)
 v["GIS_ID"] = v.sam_id.map(sam2gis)
 for i in v[v.GIS_ID.isna()].index:
     st = f"{v.at[i, 'violation_street'] or ''} {v.at[i, 'violation_suffix'] or ''}"
@@ -391,7 +393,8 @@ r["oo_le6"] = r.OWN_OCC.eq("Y") & (r.units_num.fillna(99) <= 6)   # the method's
 # The owner-name display rule is stricter where the unit count is missing: a one, two or three family class is
 # 6 or fewer by definition, and an owner-occupied building with no usable count is treated as small.
 # An owner-occupant whose building has no verified count (units_shown) is also treated as small: lean toward privacy.
-r["oo_small_display"] = r.OWN_OCC.eq("Y") & ((r.units_num <= 6) | r.LU.isin(["R1", "R2", "R3"]) | r.units_num.isna() | r.units_shown.isna())
+# The expression lives in privacy_flags.py, so the main site's parcel export reads the same definition.
+r["oo_small_display"] = oo_small_display(r)
 
 res_ids = set(r.GIS_ID)
 m = d[d.GIS_ID.isin(res_ids)]

@@ -1,0 +1,3 @@
+# The district pages are copied byte for byte from the generator (dashboard/council-preview);
+# a drift test compares them byte for byte, so git must not change their line endings.
+public/districts/** -text

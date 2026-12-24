@@ -1,6 +1,8 @@
 import { Resend } from 'resend';
 import type { CreateEmailOptions } from 'resend';
 import { formatEasternDateTime } from './format';
+import { SEND_BACK_EMAIL_BODY, SEND_BACK_EMAIL_SUBJECT, SEND_BACK_REASON_DESCRIPTIONS, slotIsEmpty } from './ownerSlots';
+import type { SendBackReason } from './sendBackReasons';
 
 /**
  * Why a send did not go out, in a form the email tracker can store and the admin dashboard
@@ -527,6 +529,141 @@ ${reasonBlock}
   });
 }
 
+
+/** The subject (and heading) of the email that says a tenancy document was not accepted. */
+export const VERIFICATION_REJECTED_SUBJECT = 'We could not verify your tenancy';
+
+/**
+ * Tell a reviewer that the proof-of-address document they sent was not accepted, why (when
+ * the moderator said), and how to send a different one. Sent alongside the in-app notice, and
+ * only when the author has not turned off "Email me when my review status changes"
+ * (`wantsReviewStatusEmail`). An approval sends no email: the badge and the in-app notice
+ * cover it. Never names the document: its filename is the tenant's own and often names their
+ * address or unit, and the decision blanks it.
+ *
+ * @param apiKey - Resend API key from environment
+ * @param siteUrl - Base URL for the profile link
+ * @param toEmail - The review author's email address
+ * @param buildingAddress - Address of the reviewed building (for context)
+ * @param rejectionReason - The moderator's reason, or null/blank when they gave none
+ */
+export async function sendVerificationRejectedEmail(
+  apiKey: string,
+  siteUrl: string,
+  toEmail: string,
+  buildingAddress: string,
+  rejectionReason: string | null
+): Promise<EmailResult> {
+  const profileUrl = `${siteUrl}/profile`;
+
+  const reasonBlock = rejectionReason && rejectionReason.trim()
+    ? `
+  <div style="background-color: #f9fafb; border-left: 4px solid #0d9488; padding: 16px; margin: 20px 0;">
+    <p style="margin: 0 0 10px 0;"><strong>What we noted:</strong></p>
+    <p style="margin: 0; color: #666;">${escapeHtml(rejectionReason)}</p>
+  </div>
+`
+    : '';
+
+  return deliver(apiKey, {
+    // From meredith@, like the review-not-published email, so a reply with a question lands
+    // in the Workspace inbox.
+    from: 'RateMyPlace Boston <meredith@ratemyplace.org>',
+    to: toEmail,
+    subject: VERIFICATION_REJECTED_SUBJECT,
+    html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <h2 style="color: #0d9488;">${VERIFICATION_REJECTED_SUBJECT}</h2>
+
+  <p>Thank you for sending a document to verify your review of <strong>${escapeHtml(buildingAddress)}</strong>. We could not use it to confirm that you lived there.</p>
+${reasonBlock}
+  <p>Your review has not changed. It just does not have the Verified badge yet.</p>
+
+  <p>To try again, open My Reviews on your <a href="${profileUrl}" style="color: #0f766e;">profile</a> and choose Send a different document. A lease, a utility bill, a rent receipt or a piece of mail with your name and this address all work. You can cover account numbers and other private details first.</p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+
+  <p style="color: #6b7280; font-size: 12px;">
+    Sent automatically. Reach us via <a href="https://ratemyplace.org/contact" style="color: #0f766e;">ratemyplace.org/contact</a> if you think this was a mistake.
+  </p>
+</body>
+</html>
+      `,
+  });
+}
+
+/**
+ * Whether the owner has written the send-back email (privacy round 1, piece 5): both its
+ * subject and body slots in `ownerSlots.ts` hold wording. Until then the send-back route skips
+ * the email and logs that it did; the send-back itself and the in-app notification still happen.
+ */
+export function sendBackEmailWritten(): boolean {
+  return !slotIsEmpty(SEND_BACK_EMAIL_SUBJECT) && !slotIsEmpty(SEND_BACK_EMAIL_BODY);
+}
+
+/**
+ * Send-back email to a review's author. Every sentence in it is the owner's: the subject and
+ * opening text are slots, the reason's description is a slot, and the note is the admin's
+ * own. The address and note are escaped; the profile link is the bare URL. Callers check
+ * `sendBackEmailWritten()` first; called with the slots empty it refuses as `not_configured`
+ * rather than send an empty email.
+ */
+export async function sendReviewSentBackEmail(
+  apiKey: string,
+  siteUrl: string,
+  toEmail: string,
+  buildingAddress: string,
+  reason: SendBackReason,
+  note: string | null
+): Promise<EmailResult> {
+  if (!sendBackEmailWritten()) {
+    return { success: false, error: 'Send-back email not written yet', reason: 'not_configured' };
+  }
+  const profileUrl = `${siteUrl}/profile`;
+  const fill = (text: string) => escapeHtml(text).split('{address}').join(`<strong>${escapeHtml(buildingAddress)}</strong>`);
+  const paragraphs = SEND_BACK_EMAIL_BODY.split(/\r?\n\s*\r?\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph !== '')
+    .map((paragraph) => `  <p>${fill(paragraph)}</p>`)
+    .join('\n');
+  const reasonText = SEND_BACK_REASON_DESCRIPTIONS[reason];
+  const reasonBlock = slotIsEmpty(reasonText) ? '' : `  <p>${fill(reasonText)}</p>
+`;
+  const noteBlock = note && note.trim()
+    ? `
+  <div style="background-color: #f9fafb; border-left: 4px solid #0d9488; padding: 16px; margin: 20px 0;">
+    <p style="margin: 0; color: #666;">${escapeHtml(note)}</p>
+  </div>
+`
+    : '';
+
+  return deliver(apiKey, {
+    // From meredith@, like the rejection email, so a reviewer can reply with a question.
+    from: 'RateMyPlace Boston <meredith@ratemyplace.org>',
+    to: toEmail,
+    subject: SEND_BACK_EMAIL_SUBJECT.split('{address}').join(buildingAddress),
+    html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+${paragraphs}
+${reasonBlock}${noteBlock}
+  <p><a href="${profileUrl}" style="color: #0f766e;">${profileUrl}</a></p>
+</body>
+</html>
+      `,
+  });
+}
 
 /**
  * Outcome of an admin's resolution of a public-record correction report.

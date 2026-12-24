@@ -23,6 +23,7 @@ vi.mock('../ownerNotify', () => ({ queueOwnerNotice: vi.fn() }));
 
 import { POST } from '../../pages/api/reviews';
 import { PATCH } from '../../pages/api/reviews/[id]';
+import { redactReview } from '../redaction'; // a page hands ReviewCard its rows after redactReviews (no redactions here)
 
 const MIGRATIONS = join(process.cwd(), 'migrations');
 const MOVE_IN_MIGRATION = '0035_review_move_in_given.sql';
@@ -89,7 +90,7 @@ async function stored(db: TestD1Database, id: string): Promise<StoredRow> {
 async function card(db: TestD1Database, id: string): Promise<string> {
   const review = await db.prepare('SELECT r.* FROM reviews r WHERE r.id = ?').bind(id).first<Record<string, unknown>>();
   const container = await AstroContainer.create();
-  const html = await container.renderToString(ReviewCard, { props: { review } });
+  const html = await container.renderToString(ReviewCard, { props: { review: redactReview(review!, []), smallBuilding: false } });
   const el = document.createElement('div');
   el.innerHTML = html;
   return (el.textContent ?? '').replace(/\s+/g, ' ');

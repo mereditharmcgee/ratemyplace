@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { STATIC_SITEMAP_PATHS } from '../sitemap';
+import { DISTRICT_SITEMAP_PATHS, STATIC_SITEMAP_PATHS } from '../sitemap';
 
 const PAGES = join(process.cwd(), 'src', 'pages');
 const INDEXABLE_DYNAMIC = ['/building/[slug]', '/landlord/[slug]', '/property-manager/[slug]'];
@@ -47,6 +47,16 @@ describe('page indexing', () => {
       return;
     }
 
+    if (route === '/landlord/[slug]' || route === '/property-manager/[slug]') {
+      // Indexable only when the name reads as a business (privacy round 1, businessWords.ts):
+      // the layout's noindex is that one computed value, set alongside the X-Robots-Tag header.
+      expect(dynamic).toBe(true);
+      expect(layout.tag).toContain('noindex={noindex}');
+      expect(src).toMatch(/const noindex = !isBusinessName\((landlord|propertyManager)\.name\);/);
+      expect(src).toContain('if (noindex) Astro.response.headers.set(ROBOTS_HEADER, NOINDEX_HEADER);');
+      return;
+    }
+
     const noindexed = layout.name === 'AdminLayout' || /\bnoindex\b/.test(layout.tag);
     expect(
       [inSitemap, dynamic, noindexed].filter(Boolean),
@@ -56,7 +66,13 @@ describe('page indexing', () => {
 
   it('has a page for every sitemap path', () => {
     for (const path of STATIC_SITEMAP_PATHS) {
-      const file = path === '/' ? join(PAGES, 'index.astro') : join(PAGES, `${path.slice(1)}.astro`);
+      // The district pages are plain files under public/ (dashboard/council-preview builds them): a folder's
+      // index.html for a trailing-slash path, otherwise the .html file of that name.
+      const file = DISTRICT_SITEMAP_PATHS.includes(path)
+        ? path.endsWith('/')
+          ? join(process.cwd(), 'public', path.slice(1), 'index.html')
+          : join(process.cwd(), 'public', `${path.slice(1)}.html`)
+        : path === '/' ? join(PAGES, 'index.astro') : join(PAGES, `${path.slice(1)}.astro`);
       expect(existsSync(file), `${path} is in the sitemap but has no page`).toBe(true);
     }
   });
