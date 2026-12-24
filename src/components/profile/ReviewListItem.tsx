@@ -1,5 +1,8 @@
 import type { UserReview } from '../../lib/api-types';
 import { localityLine } from '../../lib/locality';
+import { isSendBackReason, isSentBack } from '../../lib/sendBackReasons';
+import { SEND_BACK_PROFILE_LABEL, SEND_BACK_REASON_DESCRIPTIONS } from '../../lib/ownerSlots';
+import { VERIFICATION_COPY, verificationPrompt } from '../../lib/verificationNotice';
 
 interface Props {
   review: UserReview;
@@ -8,12 +11,17 @@ interface Props {
 }
 
 export default function ReviewListItem({ review, onVerifyClick }: Props) {
+  const verification = verificationPrompt(review);
+
   const formatDate = (timestamp: number) => {
     return new Date(timestamp * 1000).toLocaleDateString('en-US', {
       month: 'short',
       year: 'numeric'
     });
   };
+
+  const sentBack = isSentBack(review);
+  const sentBackReason = isSendBackReason(review.sent_back_reason) ? SEND_BACK_REASON_DESCRIPTIONS[review.sent_back_reason] : null;
 
   const getStatusBadge = (review: UserReview) => {
     // Disputed takes priority over underlying status
@@ -25,6 +33,15 @@ export default function ReviewListItem({ review, onVerifyClick }: Props) {
           </svg>
           <span>Disputed</span>
           <span className="text-violet-600">· Under landlord review</span>
+        </span>
+      );
+    }
+
+    // Sent back by an admin (stored as rejected, migration 0044): its own label, never "Rejected".
+    if (sentBack) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800" data-sent-back-label>
+          {SEND_BACK_PROFILE_LABEL}
         </span>
       );
     }
@@ -102,23 +119,69 @@ export default function ReviewListItem({ review, onVerifyClick }: Props) {
         </span>
       </div>
 
-      {!review.is_verified && (
+      {verification.kind === 'verify' && (
         <div className="mt-2 flex items-center gap-2 bg-blue-50 rounded-[6px] px-3 py-2">
           <svg className="w-4 h-4 text-blue-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
           </svg>
-          <span className="text-xs text-blue-700">Verify your tenancy to add a trust badge to this review</span>
+          <span className="text-xs text-blue-700">{VERIFICATION_COPY.prompt}</span>
           <button
             type="button"
             onClick={(event) => onVerifyClick(review.id, event.currentTarget)}
             className="ml-auto text-xs font-medium text-teal-700 bg-teal-100 px-2 py-1 rounded hover:bg-teal-200 hover:text-teal-800 transition-colors whitespace-nowrap"
           >
-            Verify
+            {VERIFICATION_COPY.verifyButton}
           </button>
         </div>
       )}
 
-      {review.status === 'rejected' && !review.has_open_dispute && (
+      {verification.kind === 'pending' && (
+        <div className="mt-2 flex items-center gap-2 bg-blue-50 rounded-[6px] px-3 py-2">
+          <svg aria-hidden="true" className="w-4 h-4 text-blue-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span className="text-xs text-blue-700">{VERIFICATION_COPY.pending}</span>
+        </div>
+      )}
+
+      {verification.kind === 'rejected' && (
+        <div className="mt-2 flex items-start gap-2 bg-blue-50 rounded-[6px] px-3 py-2">
+          <svg aria-hidden="true" className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <div className="flex-1 min-w-0 text-xs text-blue-700 space-y-1">
+            <p className="font-medium">{VERIFICATION_COPY.rejected}</p>
+            {verification.reason && (
+              <p className="break-words">
+                <span className="font-medium">{VERIFICATION_COPY.reasonLabel}</span> {verification.reason}
+              </p>
+            )}
+            <p>{VERIFICATION_COPY.tryAgain}</p>
+            <button
+              type="button"
+              onClick={(event) => onVerifyClick(review.id, event.currentTarget)}
+              className="text-xs font-medium text-teal-700 bg-teal-100 px-2 py-1 rounded hover:bg-teal-200 hover:text-teal-800 transition-colors"
+            >
+              {VERIFICATION_COPY.tryAgainButton}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {sentBack && !review.has_open_dispute && (
+        <div className="mt-2 bg-amber-50 border border-amber-200 rounded-[6px] px-3 py-2" data-sent-back>
+          {sentBackReason && <p className="text-sm text-amber-900">{sentBackReason}</p>}
+          {review.sent_back_note && <p className="mt-1 text-sm text-amber-900 whitespace-pre-line">{review.sent_back_note}</p>}
+          <a
+            href={`/review/edit/${review.id}`}
+            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-amber-900 underline hover:text-amber-950 transition-colors"
+          >
+            Edit &amp; Resubmit
+          </a>
+        </div>
+      )}
+
+      {review.status === 'rejected' && !sentBack && !review.has_open_dispute && (
         <div className="mt-2 bg-red-50 border border-red-200 rounded-[6px] px-3 py-2">
           <p className="text-sm text-red-700">
             <span className="font-medium">Rejected:</span>{' '}

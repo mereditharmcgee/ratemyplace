@@ -20,3 +20,14 @@ export function logError(event: string, context: LogContext): void {
     ...context
   }));
 }
+
+/** Same shape as `logError`, at info level: something expected happened that an operator may want to find. */
+export function logInfo(event: string, context: LogContext): void {
+  console.log(JSON.stringify({
+    level: 'info',
+    timestamp: new Date().toISOString(),
+    event,
+    request_id: context.request_id || crypto.randomUUID(),
+    ...context
+  }));
+}

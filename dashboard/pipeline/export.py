@@ -20,7 +20,8 @@ from shapely.geometry import mapping, shape
 
 import quiet
 from config import INDIVIDUAL_OWNER_LABEL, OUT, OWNER_NAME_POLICY, RAW, SOURCES, WINDOW_START, WORK
-from rules import PUBLIC_PAT, nonprofit_name, owner_class, owner_norm, zip5
+from privacy_flags import clean, owner_columns, owner_hidden
+from rules import PUBLIC_PAT, nonprofit_name, zip5
 
 if OWNER_NAME_POLICY not in ("ordinance", "all"):
     raise SystemExit("OWNER_NAME_POLICY must be 'ordinance' or 'all'")
@@ -31,11 +32,10 @@ if bd["as_of"]:
 N_OWNER_SHARDS, N_RECORD_SHARDS = 64, 256
 GROUPS = ["pests", "general", "heat", "other"]   # the four public issue groups, in display order
 BUCKET_GROUP = {"pests_interior": 0, "living_conditions": 1, "heat": 2}   # everything else is group 3
-# Under the "ordinance" policy an owner-occupied small building is named only when its owner is plainly an entity.
-# Everything else is treated as a person: the name classifier reads surnames such as Hill or Park as organizations.
+# Under the "ordinance" policy an owner-occupied small building is named only when its owner is plainly an entity
+# (NAMED_WHEN_OWNER_OCCUPIED and owner_hidden live in privacy_flags.py, shared with export_parcel_privacy.py).
 # Where a shown unit count comes from (see build.py). "none" means no count is shown.
 UNIT_SOURCES = ["none", "class", "condo", "address"]
-NAMED_WHEN_OWNER_OCCUPIED = {"Company (LLC, corporation, or partnership)", "Public or quasi-public", "Condo association or trust"}
 
 OUT = os.path.abspath(OUT)
 tmp = OUT + ".tmp"
@@ -66,10 +66,6 @@ def dump(name, obj):
         json.dump(obj, f, separators=(",", ":"), ensure_ascii=False)
 
 
-def clean(v):
-    return "" if v is None or (isinstance(v, float) and pd.isna(v)) else re.sub(r"\s+", " ", str(v)).strip()
-
-
 def nice_address(a):
     """'14 Wrenlow ST' -> '14 Wrenlow St'. The assessor writes the suffix in capitals."""
     return " ".join(t.capitalize() if (t.isupper() and t.isalpha() and len(t) > 1) else t for t in clean(a).split()) or "(no street address)"
@@ -81,10 +77,8 @@ r["zip"] = r.ZIP_CODE.map(zip5)
 r["dist"] = r.district.map(lambda x: "" if pd.isna(x) else str(int(float(x))))
 r["nbhd"] = r.neighborhood.map(clean)
 r["addr"] = r.address.map(nice_address)
-r["owner_raw"] = r.OWNER.map(clean)
-r["own_key"] = r.owner_raw.map(owner_norm)
-r["own_class"] = r.own_key.map(owner_class)
-r["hidden"] = (OWNER_NAME_POLICY == "ordinance") & r.oo_small_display & r.LU.ne("CM") & ~r.own_class.isin(NAMED_WHEN_OWNER_OCCUPIED)
+r["owner_raw"], r["own_key"], r["own_class"] = owner_columns(r)
+r["hidden"] = owner_hidden(r, OWNER_NAME_POLICY)
 r["public_display"] = r.public | r.bha_link | r.public_override
 r["is_condo"] = r.LU.eq("CM")
 u = r[r.U].copy()            # the dashboard universe: residential, not an owner-occupied single-family home

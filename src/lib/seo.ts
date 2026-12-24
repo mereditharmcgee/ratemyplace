@@ -9,6 +9,20 @@ export const PRIMARY_MESSAGE = 'A public record of rental housing, from the peop
 export const DEFAULT_DESCRIPTION = 'Tenant housing reviews - Real experiences from real renters';
 export const NOINDEX_ROBOTS = 'noindex, follow';
 /**
+ * The `X-Robots-Tag` header value for a page that must not be indexed even where the meta tag
+ * cannot be read (a 404 body, a crawler that fetches headers only). Set by the page itself
+ * (`Astro.response.headers`) or, for an `Astro.rewrite` answer, by `withNoindexHeader`.
+ */
+export const NOINDEX_HEADER = 'noindex';
+export const ROBOTS_HEADER = 'X-Robots-Tag';
+
+/** The same response with `X-Robots-Tag: noindex` added. A rewrite's response carries none of the page's own headers. */
+export function withNoindexHeader(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set(ROBOTS_HEADER, NOINDEX_HEADER);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+/**
  * The committed link-preview image, rendered from brand/social/og-default.html by
  * `npm run og:render`. Platforms cache previews by image URL, so a replacement image gets a
  * new filename and this path changes with it.

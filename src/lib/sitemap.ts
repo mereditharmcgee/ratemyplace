@@ -1,12 +1,16 @@
 // Sitemap data and rendering, design spec Section 6. Included: an allowlist of static
-// pages; every Boston building with a parcel; any other building, and any landlord, with an
-// approved review. Excluded by construction: auth, profile, admin, review forms, property
+// pages; every Boston building with a parcel; any other building, and any landlord whose name
+// reads as a business (businessWords.ts), with an approved review. Excluded by construction: auth, profile, admin, review forms, property
 // managers (their pages carry the named-party threshold and are reachable from buildings).
 //
 // No date in these files comes from a review. A lastmod that moved when a review was approved
 // would tell anyone watching the sitemap the day a tenant posted, so a building's lastmod
-// reads only its own row and its record pulls, and a landlord entry carries none.
+// reads only its own row, its record pulls and its `sitemap_lastmod_overrides` row, and a
+// landlord entry carries only its override, if any. An override is one date for a whole batch
+// of changed pages (the day a change shipped; migration 0045, scripts/sitemap-lastmod-sql.ts),
+// never a review date.
 import type { RecordsDb } from './records/types';
+import { isBusinessName } from './businessWords';
 
 // The council district pages: plain files under public/districts/, built by dashboard/council-preview
 // and served as they are (no Astro page, so no canonical, og or JSON-LD head; smoke does not index-probe
@@ -32,8 +36,13 @@ export const SITEMAP_CHUNK = 10_000;
 
 export interface BuildingSitemapEntry {
   slug: string;
-  /** Unix seconds: the later of updated_at and the last record pull. Never a review date. */
+  /** Unix seconds: the latest of updated_at, the last record pull and the override. Never a review date. */
   lastmod: number;
+}
+
+/** True for the error a read gets before migration 0045 created the overrides table. */
+function missingOverrides(error: unknown): boolean {
+  return error instanceof Error && /no such table:\s*sitemap_lastmod_overrides/i.test(error.message);
 }
 
 // Membership is a WHERE with an EXISTS, and the pull timestamp is a correlated subquery in the
@@ -60,17 +69,32 @@ export async function buildingChunkCount(db: RecordsDb): Promise<number> {
 
 /** Chunk `n` (1-based) of the building URLs, ordered by id so chunk membership is stable between requests. */
 export async function buildingSitemapEntries(db: RecordsDb, n: number): Promise<BuildingSitemapEntry[]> {
+  try {
+    return await readBuildingEntries(db, n, true);
+  } catch (error) {
+    // Before migration 0045 there is no overrides table: the old dates still serve.
+    if (!missingOverrides(error)) throw error;
+    return readBuildingEntries(db, n, false);
+  }
+}
+
+async function readBuildingEntries(db: RecordsDb, n: number, withOverrides: boolean): Promise<BuildingSitemapEntry[]> {
   // Scalar two-argument MAX(), not the aggregate: the larger of the two timestamps. It returns
   // NULL if any argument is NULL, hence the COALESCE around the subquery, which is NULL for a
   // building with no pull; `buildings.updated_at` is NOT NULL and needs none. The pull seek is
   // deliberately not filtered to the deeper sources: the assessor pull's `retrieved_at` is the
   // "as of" date the records panel shows, so it is exactly the date a crawler should read as
-  // this page's last modification. Review timestamps stay out (see the top of this file).
+  // this page's last modification. Review timestamps stay out (see the top of this file). The
+  // override is a primary-key seek on (path_kind, entity_id), run only for emitted rows too.
+  const override = withOverrides
+    ? `,
+                  COALESCE((SELECT o.changed_at FROM sitemap_lastmod_overrides o WHERE o.path_kind = 'building' AND o.entity_id = b.id), 0)`
+    : '';
   const { results } = await db
     .prepare(
       `SELECT b.slug,
               MAX(b.updated_at,
-                  COALESCE((SELECT MAX(retrieved_at) FROM record_pulls p WHERE p.building_id = b.id), 0)) AS lastmod
+                  COALESCE((SELECT MAX(retrieved_at) FROM record_pulls p WHERE p.building_id = b.id), 0)${override}) AS lastmod
        ${BUILDING_FROM} ORDER BY b.id LIMIT ? OFFSET ?`,
     )
     .bind(SITEMAP_CHUNK, (n - 1) * SITEMAP_CHUNK)
@@ -79,20 +103,48 @@ export async function buildingSitemapEntries(db: RecordsDb, n: number): Promise<
 }
 
 /**
- * A landlord's slug and nothing else. There is no lastmod: a landlord's only timestamps are its
- * reviews' dates and the profile's own `created_at` / `updated_at`, and a profile is usually
- * created (or linked) while an admin moderates a review, so those track review dates too.
+ * A landlord's slug, and a lastmod only from its `sitemap_lastmod_overrides` row. A landlord's
+ * own timestamps are its reviews' dates and the profile's `created_at` / `updated_at`, and a
+ * profile is usually created (or linked) while an admin moderates a review, so those track
+ * review dates and are never used.
  */
 export interface LandlordSitemapEntry {
   slug: string;
+  /** Unix seconds from the override, or null when the landlord has none. */
+  lastmod: number | null;
 }
 
+/**
+ * Only landlords whose name reads as a business (`isBusinessName`): a page named for what may be
+ * a private person is served noindex and stays out of the sitemap (privacy round 1). The name is
+ * read to decide and never returned.
+ */
 export async function landlordSitemapEntries(db: RecordsDb): Promise<LandlordSitemapEntry[]> {
+  let rows: Array<{ slug: string; name: string | null; lastmod: number | null }>;
+  try {
+    rows = await readLandlordRows(db, true);
+  } catch (error) {
+    if (!missingOverrides(error)) throw error;
+    rows = await readLandlordRows(db, false);
+  }
+  return rows
+    .filter((row) => isBusinessName(row.name))
+    .map((row) => ({ slug: row.slug, lastmod: row.lastmod === null || row.lastmod === undefined ? null : Number(row.lastmod) }));
+}
+
+/** The landlords the sitemap considers: those with an approved review (the name test follows). */
+export const LANDLORD_SITEMAP_FROM =
+  "FROM landlords l WHERE EXISTS (SELECT 1 FROM buildings b JOIN reviews r ON r.building_id = b.id AND r.status = 'approved' WHERE b.landlord_id = l.id)";
+
+async function readLandlordRows(db: RecordsDb, withOverrides: boolean) {
+  const lastmod = withOverrides
+    ? "(SELECT o.changed_at FROM sitemap_lastmod_overrides o WHERE o.path_kind = 'landlord' AND o.entity_id = l.id)"
+    : 'NULL';
   const { results } = await db
     .prepare(
-      "SELECT l.slug FROM landlords l WHERE EXISTS (SELECT 1 FROM buildings b JOIN reviews r ON r.building_id = b.id AND r.status = 'approved' WHERE b.landlord_id = l.id) ORDER BY l.id",
+      `SELECT l.slug, l.name, ${lastmod} AS lastmod ${LANDLORD_SITEMAP_FROM} ORDER BY l.id`,
     )
-    .all<LandlordSitemapEntry>();
+    .all<{ slug: string; name: string | null; lastmod: number | null }>();
   return results;
 }
 

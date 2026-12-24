@@ -1,5 +1,5 @@
 import { DEFAULT_OG_IMAGE, NOINDEX_ROBOTS, canonicalPath } from './seo';
-import { DISTRICT_SITEMAP_PATHS, STATIC_SITEMAP_PATHS } from './sitemap';
+import { DISTRICT_SITEMAP_PATHS, SITEMAP_DEGRADED_HEADERS, STATIC_SITEMAP_PATHS } from './sitemap';
 
 export type SmokeEnvironment = 'local' | 'preview' | 'production';
 
@@ -841,7 +841,13 @@ async function probeStaticSitemap(options: SmokeOptions, dependencies: SmokeDepe
   const missing = STATIC_SITEMAP_PATHS.find((staticPath) => !origins.some((origin) => locs.includes(`${origin}${staticPath}`)));
   if (missing !== undefined) return done(`Missing static path: ${missing}`);
   if (firstEntity === null) {
-    return { result: degradedVerdict(options, name, path, start, dependencies.now, response.status, 'Sitemap degraded: no landlord URLs'), firstEntity };
+    // Only landlords whose name reads as a business are listed (privacy round 1), so a static
+    // sitemap with none is a healthy answer. A D1 failure is still told apart: the route then
+    // serves the degraded headers, whose short TTL no healthy answer carries.
+    if (response.headers.get('cache-control') === SITEMAP_DEGRADED_HEADERS['Cache-Control']) {
+      return { result: degradedVerdict(options, name, path, start, dependencies.now, response.status, 'Sitemap degraded: no landlord URLs'), firstEntity };
+    }
+    return { result: verdict(name, path, start, dependencies.now, response.status, null, 'No landlord URLs listed'), firstEntity };
   }
   return done(null);
 }
@@ -877,17 +883,25 @@ async function probeBuildingChunk(
   return done(null, locs[0]);
 }
 
-/** The first page a sitemap lists, fetched on the target: indexable, and its canonical is exactly the loc. */
+/**
+ * The first page a sitemap lists, fetched on the target: indexable, and its canonical is exactly
+ * the loc. `noneListedPasses` is for the landlord probe: a sitemap may list no landlord at all
+ * (only business-named landlords are listed), and the static sitemap probe already fails a
+ * degraded answer, so an absent landlord is skipped as a pass.
+ */
 async function probeSitemapEntity(
   name: string,
   loc: string | null,
   placeholderPath: string,
   options: SmokeOptions,
   dependencies: SmokeDependencies,
+  noneListedPasses = false,
 ): Promise<SmokeProbeResult> {
   const start = dependencies.now();
   if (loc === null) {
-    return degradedVerdict(options, name, placeholderPath, start, dependencies.now, 0, `No ${placeholderPath.slice(1, -1)} URL listed`);
+    const detail = `No ${placeholderPath.slice(1, -1)} URL listed`;
+    if (noneListedPasses) return verdict(name, placeholderPath, start, dependencies.now, 0, null, detail);
+    return degradedVerdict(options, name, placeholderPath, start, dependencies.now, 0, detail);
   }
   const path = new URL(loc).pathname;
   const fetched = await fetchText(path, HTML_TYPES, options, dependencies);
@@ -940,6 +954,6 @@ export async function runSmoke(
   const buildingChunk = await probeBuildingChunk(sitemapIndex.chunkPath, options, dependencies);
   results.push(sitemapIndex.result, staticSitemap.result, buildingChunk.result);
   results.push(await probeSitemapEntity('sitemap-building-page', buildingChunk.firstEntity, '/building/', options, dependencies));
-  results.push(await probeSitemapEntity('sitemap-landlord-page', staticSitemap.firstEntity, '/landlord/', options, dependencies));
+  results.push(await probeSitemapEntity('sitemap-landlord-page', staticSitemap.firstEntity, '/landlord/', options, dependencies, true));
   return results;
 }
