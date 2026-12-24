@@ -289,7 +289,7 @@ exports[`email payloads (snapshot) > sendDisputeResolutionEmail (dismiss) 1`] = 
 
   <p>Hi Acme &lt;LLC&gt;,</p>
 
-  <p>We reviewed your dispute and decided not to act on it. The review stands. Reviews can be valid even when a landlord disagrees, so long as they meet our <a href="https://ratemyplace.org/guidelines" style="color: #0f766e;">content guidelines</a>.</p>
+  <p>We reviewed your dispute and decided not to uphold it. The review stands. Reviews can be valid even when a landlord disagrees, so long as they meet our <a href="https://ratemyplace.org/guidelines" style="color: #0f766e;">content guidelines</a>. Our reasons are in the notes below.</p>
 
   <div style="background-color: #f9fafb; border-left: 4px solid #0d9488; padding: 16px; margin: 20px 0;">
     <p style="margin: 0 0 10px 0;"><strong>Resolution notes:</strong></p>
@@ -324,7 +324,7 @@ exports[`email payloads (snapshot) > sendDisputeResolutionEmail (partially_valid
 
   <p>Hi Acme &lt;LLC&gt;,</p>
 
-  <p>We found some of your concerns valid and addressed them. Other parts of the review stand. Specifics are in the resolution notes below.</p>
+  <p>We reviewed your dispute and found some of your concerns valid, but not all of them. Any action we took on the review is described in the notes below.</p>
 
   <div style="background-color: #f9fafb; border-left: 4px solid #0d9488; padding: 16px; margin: 20px 0;">
     <p style="margin: 0 0 10px 0;"><strong>Resolution notes:</strong></p>
@@ -359,7 +359,7 @@ exports[`email payloads (snapshot) > sendDisputeResolutionEmail (uphold) 1`] = `
 
   <p>Hi Acme &lt;LLC&gt;,</p>
 
-  <p>We've upheld your dispute. The review has been updated according to our <a href="https://ratemyplace.org/guidelines" style="color: #0f766e;">content guidelines</a>.</p>
+  <p>We reviewed your dispute against our <a href="https://ratemyplace.org/guidelines" style="color: #0f766e;">content guidelines</a> and decided to uphold it. Any action we took on the review is described in the notes below.</p>
 
   <div style="background-color: #f9fafb; border-left: 4px solid #0d9488; padding: 16px; margin: 20px 0;">
     <p style="margin: 0 0 10px 0;"><strong>Resolution notes:</strong></p>
@@ -601,6 +601,60 @@ exports[`email payloads (snapshot) > sendReviewRejectedEmail without a reason 1`
 }
 `;
 
+exports[`email payloads (snapshot) > sendReviewSentBackEmail with a note 1`] = `
+{
+  "from": "RateMyPlace Boston <meredith@ratemyplace.org>",
+  "html": "
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <p>Thank you for your review of <strong>1 Main St &lt;b&gt;</strong>. This is not a rejection. One part needs to change, so we sent it back to you and it is not on the site for now.</p>
+  <p>You can edit it and send it again from your profile, at the link at the end of this email. We check every review before it goes on the site. If you have a question, reply to this email.</p>
+  <p>Here is what to change:</p>
+  <p>Your review names someone. Please take the name out and refer to them by their role instead, like &quot;the super&quot; or &quot;a neighbor.&quot;</p>
+
+  <div style="background-color: #f9fafb; border-left: 4px solid #0d9488; padding: 16px; margin: 20px 0;">
+    <p style="margin: 0; color: #666;">Take out the &lt;name&gt; in the second line.</p>
+  </div>
+
+  <p><a href="https://ratemyplace.org/profile" style="color: #0f766e;">https://ratemyplace.org/profile</a></p>
+</body>
+</html>
+      ",
+  "subject": "We sent your review back for an edit",
+  "to": "reviewer@example.com",
+}
+`;
+
+exports[`email payloads (snapshot) > sendReviewSentBackEmail without a note 1`] = `
+{
+  "from": "RateMyPlace Boston <meredith@ratemyplace.org>",
+  "html": "
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <p>Thank you for your review of <strong>1 Main St</strong>. This is not a rejection. One part needs to change, so we sent it back to you and it is not on the site for now.</p>
+  <p>You can edit it and send it again from your profile, at the link at the end of this email. We check every review before it goes on the site. If you have a question, reply to this email.</p>
+  <p>Here is what to change:</p>
+  <p>Your title or comments have details that could identify you, like your name, a unit number or exact dates. Please take those out so the review is harder to trace back to you.</p>
+
+  <p><a href="https://ratemyplace.org/profile" style="color: #0f766e;">https://ratemyplace.org/profile</a></p>
+</body>
+</html>
+      ",
+  "subject": "We sent your review back for an edit",
+  "to": "reviewer@example.com",
+}
+`;
+
 exports[`email payloads (snapshot) > sendVerificationEmail 1`] = `
 {
   "from": "RateMyPlace Boston <noreply@ratemyplace.org>",
@@ -663,7 +717,7 @@ exports[`email payloads (snapshot) > sendVerificationRejectedEmail with a reason
     <p style="margin: 0; color: #666;">No &lt;name&gt; on it</p>
   </div>
 
-  <p>Your review has not changed. It just does not have the Verified badge yet.</p>
+  <p>Your review has not changed. It just does not have the Residency verified badge yet.</p>
 
   <p>To try again, open My Reviews on your <a href="https://ratemyplace.org/profile" style="color: #0f766e;">profile</a> and choose Send a different document. A lease, a utility bill, a rent receipt or a piece of mail with your name and this address all work. You can cover account numbers and other private details first.</p>
 
@@ -695,7 +749,7 @@ exports[`email payloads (snapshot) > sendVerificationRejectedEmail without a rea
 
   <p>Thank you for sending a document to verify your review of <strong>Sample Building</strong>. We could not use it to confirm that you lived there.</p>
 
-  <p>Your review has not changed. It just does not have the Verified badge yet.</p>
+  <p>Your review has not changed. It just does not have the Residency verified badge yet.</p>
 
   <p>To try again, open My Reviews on your <a href="https://ratemyplace.org/profile" style="color: #0f766e;">profile</a> and choose Send a different document. A lease, a utility bill, a rent receipt or a piece of mail with your name and this address all work. You can cover account numbers and other private details first.</p>
 

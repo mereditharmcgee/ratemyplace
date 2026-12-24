@@ -139,7 +139,7 @@ export async function POST(context: APIContext): Promise<Response> {
 
     return new Response(JSON.stringify({
       success: true,
-      message: 'Verification submitted. An admin will review your document shortly.',
+      message: 'Verification submitted. Our moderation team will review your document shortly.',
       verificationId
     }), {
       headers: { 'Content-Type': 'application/json' }

@@ -366,6 +366,17 @@ Things that have already cost time. Read before debugging.
   rebuild of the same table, a re-run would put the older CHECK list back.
 - **The domain is `ratemyplace.org`.** `ratemyplace.boston` does not resolve.
 - **Remote D1 CLI needs `CLOUDFLARE_API_TOKEN`** in the environment, or you get a 7403.
+- **The unit tests' node:sqlite is not D1.** D1 caps an expression tree at depth 100 (node:sqlite:
+  1000, and a subquery's depth counts into the expression around it), a compound SELECT at 5
+  terms, bound parameters at 100 and LIKE patterns at 50 bytes, and refuses some functions
+  (`sqlite_version`). A statement over a limit passes every node:sqlite test and fails every
+  production request; when its reader catches the error and falls back, nothing looks broken
+  but the page. That took down the owner of record list and owner search after PR #107.
+  `src/lib/__tests__/helpers/realD1.ts` runs statements on workerd's D1 engine through
+  Miniflare. `d1StatementLimits.test.ts` compiles there every statement the modules behind the
+  public pages export (owner privacy, owner list, owners, records query, coverage, sitemaps) and
+  calls every reader; the records writers are not covered, so give a new module that builds long
+  SQL the same check.
 - **`bg-coral-*` is not a Tailwind class.** Use `bg-red-*`.
 - **Tailwind reads more than `src/`, so a backslash path in Markdown can break the build.**
   Tailwind v4 scans every file git does not ignore for class names, except the paths

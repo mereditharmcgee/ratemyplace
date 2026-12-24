@@ -25,13 +25,14 @@ import { ledgerModel } from './ledger';
 import { getRecordsViews, type BuildingRecordsView } from './query';
 import { MIN_PARCELS_FOR_PERSON, isEntityOwner, linkableOwnerKey, ownerKey } from './ownerOfRecord';
 import {
-  BO_GROUP_OWNER_FLAGGED_SQL,
-  BO_OWNER_FLAGGED_SQL,
   HIDDEN_PARCELS_SQL,
   OWNER_SHOWN_HAVING_SQL,
   PARCEL_PRIVACY_JOIN_SQL,
   UNKNOWN_PARCELS_SQL,
   factsFromRow,
+  initialOwnerKeySql,
+  looseOwnerKeySql,
+  ownerFlaggedSql,
   ownerNameHidden,
   readOwnerFlagged,
   ownerPrivacyFacts,
@@ -100,14 +101,20 @@ export const OWNER_SPELLING_SQL =
 /**
  * One page of the list. Grouped by street, then by house number as a number, so a portfolio
  * on one street reads in order; `b.id` last keeps pages from overlapping. The gate has already
- * refused a flagged owner; `BO_OWNER_FLAGGED_SQL` refuses one again per row, so a list can never
- * print a flagged name even if the gate is bypassed. Binds: key, limit, offset.
+ * refused a flagged owner; `ownerFlaggedSql` refuses one again per row, by the row's stored
+ * is_entity (0 or 1, never null: migration 0034's CHECK), so a list can never print a flagged
+ * name even if the gate is bypassed. Every row carries the same key, so the check runs once
+ * for each reading of is_entity, in the `f` CTE, and each row picks its answer. The key's loose
+ * and initial forms are computed first, in `q`: the loose SQL inside the check's subqueries put
+ * this statement past D1's expression depth limit (`ownerFlaggedSql`). Binds: key, limit, offset.
  */
 export const OWNER_LIST_ROWS_SQL =
+  `WITH q AS MATERIALIZED (SELECT k, ${looseOwnerKeySql('k')} AS l, ${initialOwnerKeySql('k')} AS i FROM (SELECT ? AS k)), ` +
+  `f AS MATERIALIZED (SELECT q.k, ${ownerFlaggedSql('q.k', 'q.l', 'q.i', '0')} AS as_person, ` +
+  `${ownerFlaggedSql('q.k', 'q.l', 'q.i', '1')} AS as_entity FROM q) ` +
   'SELECT bo.building_id, bo.fiscal_year, bo.owner, b.slug, b.address, b.neighborhood, b.city, b.state ' +
-  'FROM building_owners bo JOIN buildings b ON b.id = bo.building_id ' +
-  'WHERE bo.owner_key = ? ' +
-  `AND NOT ${BO_OWNER_FLAGGED_SQL} ` +
+  'FROM f JOIN building_owners bo ON bo.owner_key = f.k JOIN buildings b ON b.id = bo.building_id ' +
+  'WHERE NOT (CASE WHEN bo.is_entity = 0 THEN f.as_person ELSE f.as_entity END) ' +
   "ORDER BY ltrim(b.address, '0123456789- ') COLLATE NOCASE, CAST(b.address AS INTEGER), b.address, b.id " +
   'LIMIT ? OFFSET ?';
 
@@ -115,23 +122,32 @@ export const OWNER_LIST_ROWS_SQL =
  * Landlord search's owner names: keys containing the typed name (`like`), or equal to it when
  * the name is too long for D1's LIKE, kept only when the key is an entity or has
  * `MIN_PARCELS_FOR_PERSON` distinct residential parcels, and never a flagged owner
- * (`OWNER_SHOWN_HAVING_SQL`), so a flagged name is neither listed nor counted in the total.
+ * (`OWNER_SHOWN_HAVING_SQL`, then `ownerFlaggedSql`), so a flagged name is neither listed nor
+ * counted in the total. The loose matches apply when any row of a key was stored as a person
+ * (MIN of is_entity), the hiding direction. The groups, with each key's loose and initial
+ * forms, are the `g` CTE, and the flag check runs over its columns before the total and the
+ * LIMIT: written over the grouped key itself, the loose SQL inside the check's subqueries put
+ * this statement past D1's expression depth limit (`ownerFlaggedSql`).
  * Binds: pattern or key, the parcel minimum, limit.
  */
 export function ownerSearchSql(like: boolean): string {
   return (
+    'WITH g AS MATERIALIZED (' +
     'SELECT bo.owner_key, MIN(bo.owner) AS owner, COUNT(*) AS buildings, ' +
     'COUNT(DISTINCT CASE WHEN bo.residential = 1 THEN bo.parcel_id END) AS residential_parcels, ' +
     `${HIDDEN_PARCELS_SQL} AS hidden_parcels, ${UNKNOWN_PARCELS_SQL} AS unknown_parcels, ` +
-    `${BO_GROUP_OWNER_FLAGGED_SQL} AS flagged_key, MIN(bo.is_entity) AS stored_entity, ` +
-    'COUNT(*) OVER () AS total ' +
+    'MIN(bo.is_entity) AS stored_entity, ' +
+    `${looseOwnerKeySql('bo.owner_key')} AS loose_key, ${initialOwnerKeySql('bo.owner_key')} AS initial_key ` +
     `FROM building_owners bo ${PARCEL_PRIVACY_JOIN_SQL} ` +
     (like ? "WHERE bo.owner_key LIKE ? ESCAPE '\\' " : 'WHERE bo.owner_key = ? ') +
     'GROUP BY bo.owner_key ' +
     `HAVING ((MAX(bo.is_entity) = 1 AND COUNT(*) >= ${MIN_BUILDINGS_FOR_ENTITY_LINK}) ` +
     'OR COUNT(DISTINCT CASE WHEN bo.residential = 1 THEN bo.parcel_id END) >= ?) ' +
-    `AND ${OWNER_SHOWN_HAVING_SQL} AND flagged_key = 0 ` +
-    'ORDER BY buildings DESC, bo.owner_key LIMIT ?'
+    `AND ${OWNER_SHOWN_HAVING_SQL}) ` +
+    'SELECT g.owner_key, g.owner, g.buildings, g.residential_parcels, g.hidden_parcels, g.unknown_parcels, ' +
+    '0 AS flagged_key, g.stored_entity, COUNT(*) OVER () AS total ' +
+    `FROM g WHERE NOT ${ownerFlaggedSql('g.owner_key', 'g.loose_key', 'g.initial_key', 'g.stored_entity')} ` +
+    'ORDER BY g.buildings DESC, g.owner_key LIMIT ?'
   );
 }
 

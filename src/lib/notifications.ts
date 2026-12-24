@@ -44,7 +44,7 @@ export const EVENT_MESSAGES: Record<StoredMessageEvent, (address: string) => str
   // approved while its review is still pending or after it was rejected, when readers see no
   // review at all, so the approval says the review "has" the badge, not that it "shows" one.
   verification_approved: (address) =>
-    `We verified your tenancy at ${address}. Your review now has a Verified badge.`,
+    `We verified your tenancy at ${address}. Your review now has a Residency verified badge.`,
   verification_rejected: (address) =>
     `We could not verify your tenancy at ${address} with the document you sent. See My Reviews for what to do next.`,
 };

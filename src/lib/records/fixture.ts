@@ -1,8 +1,7 @@
-import { FETCH_TIMEOUT_MS, ckanSql, fetchAllRows, sqlLiteral, textOrNull } from './ckan';
+import { FETCH_TIMEOUT_MS, ckanSql, sqlLiteral, textOrNull } from './ckan';
 import { buildIdentity } from './identity';
 import { sourcesForCity } from './jurisdictions';
-import { SAM_FIELDS, SAM_RESOURCE_ID, indexSamByParcel } from './seed/sam';
-import type { SamRow } from './seed/types';
+import { fetchSamRows, indexSamByParcel } from './seed/sam';
 import { ASSESSOR_YEARS, resolveParcel } from './sources/boston/assessor';
 import { RENTSMART_RESOURCE_ID } from './sources/boston/rentsmart';
 import { LEGACY_311_RESOURCES, NEW_311_RESOURCE_ID } from './sources/boston/serviceRequests';
@@ -753,16 +752,16 @@ export async function runRecordsFixture(fetchImpl: FetchLike, options: FixtureOp
   // --- SAM address points ---
   // SAM is the seed's coordinate, neighborhood, and zip source (src/lib/records/seed/sam.ts).
   // It is not one of the sourcesForCity adapters, so it is fetched here directly, filtered to
-  // the fixture parcel so this is one request rather than the 400,000-row bulk download.
+  // the fixture parcel so this is two small requests (SAM's column names, then the parcel's
+  // rows) rather than the 400,000-row bulk download.
   // Having no source entry to fail into, a throw here becomes this check's detail rather
   // than a sourceErrors row — counted once either way.
   let samOk = false;
   let samDetail: string;
   try {
-    const samRows = await fetchAllRows<SamRow>(
-      SAM_RESOURCE_ID,
+    const samRows = await fetchSamRows(
+      fetchImpl,
       {
-        fields: [...SAM_FIELDS],
         filters: { PARCEL_ID: RECORDS_FIXTURE.parcelId },
         // fetchAllRows defaults to the 120s bulk-page budget, sized for a 32,000-row
         // download. This is a one-parcel filtered query, so it gets the single-building
@@ -773,7 +772,6 @@ export async function runRecordsFixture(fetchImpl: FetchLike, options: FixtureOp
         // breaker — but tests inject a no-op sleep so they do not wait it out.
         sleep: options.sleep,
       },
-      fetchImpl,
     );
     // The parcel carries one primary row and a row per unit, so this also checks that the
     // primary point wins.

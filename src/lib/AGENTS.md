@@ -516,7 +516,8 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
   the parcel's is not a reason, because the pull searches both. It reads only stored data, so
   it needs no column, and a payload stored before October 2026 reads as no reason.
 - **`seed/` is the bulk pipeline, not a request path.** `scripts/records-seed-boston.ts`
-  downloads the assessor and SAM resources once (`fetchAllRows` in `ckan.ts`), and the pure
+  downloads the assessor and SAM resources once (`fetchAllRows` in `ckan.ts`, through
+  `fetchSamRows` for SAM), and the pure
   modules under `records/seed/` filter, collapse, format, match, and emit SQL. Every string
   in the emitted SQL goes through `lit()`; the file is applied with
   `wrangler d1 execute --file`, which binds nothing. Seeded rows have `source = 'seed'` and
@@ -550,6 +551,16 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
   overlap, or a disagreeing parcel id is reported for a human, never guessed — and every
   parcel named by one of those is held back from creation so a reviewed parcel is not seeded
   as a twin in the meantime.
+- **Fetch SAM through `fetchSamRows` in `seed/sam.ts`, never `fetchAllRows` directly.** On
+  Nov 30, 2026 the city republished SAM with most column names in lowercase (`POINT_X` and
+  `POINT_Y` kept their capitals). CKAN answers a `fields` or `filters` name in the wrong case
+  with HTTP 409, so the old capitalised query failed and the daily self-check paused the
+  city-wide fill from Dec 2, 2026 until this fix. `fetchSamRows` looks up the city's spelling first
+  (`fetchResourceFields` in `ckan.ts`, one zero-row request), asks by those names, and hands
+  rows back under the `SAM_FIELDS` names, so `SamRow` and everything after it is unchanged. A
+  missing or doubled column throws `SAM columns changed: ...`, which fails the SAM check by
+  name instead of guessing. `__tests__/helpers/samCity.ts` fakes the city's answer, 409s
+  included.
 - **`zip5` in `seed/sam.ts` is the one ZIP normalizer.** Both SAM and the assessor hand back
   ZIPs that lost a leading zero to a numeric column, and SAM sometimes adds a +4. Import it;
   do not write a second `padStart(5, '0')` anywhere.
@@ -672,11 +683,23 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
   `looseOwnerKeySql('owner_key')` and `initialOwnerKeySql('owner_key')` on both tables, so the
   expressions must not change without the migration (`ownerPrivacyFlaggedKeys.test.ts` holds
   them together). The SQL mirror
-  (`OWNER_SHOWN_HAVING_SQL`, `BO_OWNER_FLAGGED_SQL`) and the code check must change together. A hidden owner
+  (`OWNER_SHOWN_HAVING_SQL`, `ownerFlaggedSql` in `OWNER_LIST_ROWS_SQL` and `ownerSearchSql`) and the code check must change together. A hidden owner
   shows as `INDIVIDUAL_OWNER_LABEL` in the panel, with no link and no mailing address, and its
   `/owner-of-record` URL answers 404 with `X-Robots-Tag: noindex`. A failed read counts as an
   unknown parcel, so errors fall toward hiding. `ownerPrivacyRender.test.ts` proves it on every
   public surface; `helpers/publicSite.ts` renders them all.
+- **The flag SQL must fit D1's expression depth limit of 100** (node:sqlite allows 1000).
+  SQLite adds a subquery's WHERE to the depth of the expression around it, and
+  `looseOwnerKeySql` alone is about 64 deep. From PR #107 (live 2026-12-23) to the fix, the flag
+  check could not compile on production: the owner list answered 404, landlord search found no owner names,
+  and every building page hid every person's name through the failed-read fallback, while every
+  node:sqlite test passed. So `ownerFlaggedSql` takes only a column or a bind for the loose and
+  initial keys (it throws otherwise) and keeps each indexed comparison in a FROM subquery; a
+  caller with only the key computes those forms first, in a CTE column. D1 also caps a compound
+  SELECT at 5 terms. `__tests__/d1StatementLimits.test.ts` compiles every statement these
+  modules export, and calls every reader, on workerd's own D1 engine through Miniflare
+  (`helpers/realD1.ts`). Every exported function and SQL-like string in them must be classified
+  there, so a new one fails until it is listed; `ownerPrivacyRealD1.test.ts` checks every public surface there.
 - **`provenance.ts` is the panel's source list and its freshness rule.** `recordsCitations`
   turns the source ids a building has pulls for into resource-level Analyze Boston links
   (`<dataset page>/resource/<id>`), built only from the resource-id constants in

@@ -184,7 +184,7 @@ export function parseIntOrNull(value: string | number | null | undefined): numbe
 
 interface CkanEnvelope<T> {
   success: boolean;
-  result?: { records?: T[] };
+  result?: { records?: T[]; fields?: Array<{ id: string }> };
   error?: unknown;
 }
 
@@ -283,8 +283,14 @@ class CkanPageError extends Error {
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** One `datastore_search` request. Returns the page's records or throws a `CkanPageError`. */
-async function fetchPage<T>(url: string, where: string, timeoutMs: number, fetchImpl: FetchLike): Promise<T[]> {
+interface CkanPage<T> {
+  records: T[];
+  /** The resource's column names, in the city's spelling; CKAN sends them with every page. */
+  fields: string[];
+}
+
+/** One `datastore_search` request. Returns the page or throws a `CkanPageError`. */
+async function fetchPage<T>(url: string, where: string, timeoutMs: number, fetchImpl: FetchLike): Promise<CkanPage<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const timedOut = (): boolean => controller.signal.aborted;
@@ -314,10 +320,53 @@ async function fetchPage<T>(url: string, where: string, timeoutMs: number, fetch
     if (!response.ok || !body.success || !body.result?.records) {
       throw new CkanPageError(`${where}: HTTP ${response.status}: ${describeError(body.error ?? 'request failed')}`, response.status >= 500);
     }
-    return body.result.records;
+    return { records: body.result.records, fields: (body.result.fields ?? []).map((field) => field.id) };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** `fetchPage`, retried up to `CKAN_PAGE_ATTEMPTS` times on a transient failure. */
+async function fetchPageWithRetries<T>(
+  url: string,
+  where: string,
+  timeoutMs: number,
+  sleep: (ms: number) => Promise<void>,
+  fetchImpl: FetchLike,
+): Promise<CkanPage<T>> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await fetchPage<T>(url, where, timeoutMs, fetchImpl);
+    } catch (err) {
+      const retryable = err instanceof CkanPageError && err.retryable;
+      if (!retryable || attempt >= CKAN_PAGE_ATTEMPTS) throw err;
+      await sleep(CKAN_RETRY_DELAYS_MS[attempt - 1] ?? CKAN_RETRY_DELAYS_MS[CKAN_RETRY_DELAYS_MS.length - 1]);
+    }
+  }
+}
+
+/**
+ * A datastore resource's column names as the city spells them, from a zero-row
+ * `datastore_search`. CKAN rejects a `fields` or `filters` name with any other spelling
+ * (HTTP 409), and the city has changed the case of a header before, so a caller that names
+ * columns can look them up here first. Retried like a page.
+ */
+export async function fetchResourceFields(
+  resourceId: string,
+  options: Pick<FetchAllRowsOptions, 'timeoutMs' | 'sleep'>,
+  fetchImpl: FetchLike,
+): Promise<string[]> {
+  const params = new URLSearchParams({ resource_id: resourceId, limit: '0' });
+  const where = `CKAN datastore_search failed for ${resourceId} listing its fields`;
+  const page = await fetchPageWithRetries(
+    `${CKAN_SEARCH_ENDPOINT}?${params.toString()}`,
+    where,
+    options.timeoutMs ?? CKAN_PAGE_TIMEOUT_MS,
+    options.sleep ?? defaultSleep,
+    fetchImpl,
+  );
+  if (page.fields.length === 0) throw new Error(`${where}: the response listed no fields`);
+  return page.fields;
 }
 
 /**
@@ -347,16 +396,7 @@ export async function fetchAllRows<T>(resourceId: string, options: FetchAllRowsO
     const url = `${CKAN_SEARCH_ENDPOINT}?${params.toString()}`;
     const where = `CKAN datastore_search failed for ${resourceId} at offset ${offset}`;
 
-    let records: T[] | undefined;
-    for (let attempt = 1; records === undefined; attempt += 1) {
-      try {
-        records = await fetchPage<T>(url, where, timeoutMs, fetchImpl);
-      } catch (err) {
-        const retryable = err instanceof CkanPageError && err.retryable;
-        if (!retryable || attempt >= CKAN_PAGE_ATTEMPTS) throw err;
-        await sleep(CKAN_RETRY_DELAYS_MS[attempt - 1] ?? CKAN_RETRY_DELAYS_MS[CKAN_RETRY_DELAYS_MS.length - 1]);
-      }
-    }
+    const { records } = await fetchPageWithRetries<T>(url, where, timeoutMs, sleep, fetchImpl);
 
     // Spreading a page into push() passes one argument per row, and a 32,000-row page is
     // close enough to V8's argument limit that a caller-chosen pageSize could blow the stack.
