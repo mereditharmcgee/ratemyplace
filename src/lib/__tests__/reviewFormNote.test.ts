@@ -1,14 +1,22 @@
 // The review form note (privacy round 1, piece 6): the owner's REVIEW_FORM_NOTE slot, shown
-// first on /review/new and on the edit page, rendering nothing while the slot is empty.
+// first on /review/new and on the edit page, rendering nothing while the slot is empty. The
+// slot holds draft wording on this branch, but every case here passes whether the owner keeps
+// it written or empties it: the empty cases pass an empty note explicitly, and the two cases
+// about the slot itself run on whichever side it is on.
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import ReviewFormNote from '../../components/reviews/ReviewFormNote.astro';
-import { REVIEW_FORM_NOTE, REVIEW_FORM_NOTE_PREVIEW } from '../ownerSlots';
+import { REVIEW_FORM_NOTE, REVIEW_FORM_NOTE_PREVIEW, slotIsEmpty } from '../ownerSlots';
 import { reviewFormNoteText } from '../reviewFormNote';
 
 const url = (query = '') => new URL(`https://ratemyplace.org/review/new${query}`);
+
+/** Text as Astro escapes it in a template (html-escaper): the five characters below. */
+const astroEscaped = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+const noteIsWritten = !slotIsEmpty(REVIEW_FORM_NOTE);
 
 describe('reviewFormNoteText', () => {
   it('is null while the slot is empty, in production and on the dev server', () => {
@@ -26,8 +34,13 @@ describe('reviewFormNoteText', () => {
     expect(reviewFormNoteText(url(), false, 'Fictional note text.')).toBe('Fictional note text.');
   });
 
-  it('ships empty, so production shows nothing until the owner writes it', () => {
-    expect(REVIEW_FORM_NOTE).toBe('');
+  it.runIf(noteIsWritten)('shows the written slot with no query string, and ?slotPreview=1 changes nothing', () => {
+    expect(reviewFormNoteText(url(), false)).toBe(REVIEW_FORM_NOTE);
+    expect(reviewFormNoteText(url('?slotPreview=1'), true)).toBe(REVIEW_FORM_NOTE);
+  });
+
+  it.runIf(!noteIsWritten)('shows nothing in production while the slot is empty', () => {
+    expect(reviewFormNoteText(url(), false)).toBeNull();
   });
 });
 
@@ -38,9 +51,24 @@ describe('ReviewFormNote', () => {
   }
 
   it('renders no markup at all while the slot is empty', async () => {
-    const html = await renderNote();
+    const html = await renderNote({ note: '' });
     expect(html).not.toContain('data-review-form-note');
     expect(html.trim()).toBe('');
+  });
+
+  it('escapes note text the way the expected strings here assume', async () => {
+    const sample = `Don't name "anyone" & <no one>.`;
+    expect(await renderNote({ note: sample })).toContain(astroEscaped(sample));
+  });
+
+  it.runIf(noteIsWritten)('renders the slot as written when no note is passed', async () => {
+    const html = await renderNote();
+    expect(html).toContain('data-review-form-note');
+    expect(html).toContain(astroEscaped(REVIEW_FORM_NOTE));
+  });
+
+  it.runIf(!noteIsWritten)('renders nothing when no note is passed while the slot is empty', async () => {
+    expect((await renderNote()).trim()).toBe('');
   });
 
   it('renders the note in its box once there is wording', async () => {
