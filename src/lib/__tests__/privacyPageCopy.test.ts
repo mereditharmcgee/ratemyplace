@@ -215,7 +215,7 @@ describe('privacy page: accounts', () => {
     expect(settings).toContain("'Your password could not be changed.'");
     expect(settings).toContain("'Email address changed.'");
     expect(settings).toContain("'Your email address could not be changed.'");
-    expect(read('src/pages/api/user/email.ts')).toContain("message: 'Email address changed. Please confirm your new email address.'");
+    expect(read('src/pages/api/user/email.ts')).toContain("message: 'Email address changed. To confirm it, reload this page and choose Send Verification Email.'");
     expect(read('src/components/profile/PostSubmitVerification.tsx')).not.toContain('Verify Now');
   });
 
@@ -334,7 +334,7 @@ describe('privacy page: what a review stores and shows', () => {
     const create = read('src/pages/api/buildings.ts');
     const insert = create.slice(create.indexOf('INSERT INTO buildings ('), create.indexOf(') VALUES', create.indexOf('INSERT INTO buildings (')));
     expect(insert).not.toMatch(/user|creat/i);
-    expect(page).toContain('Saving a building also asks the city for its records, if no one has asked for them yet, and keeps it on our regular records refresh.');
+    expect(page).toContain('Saving a building in Boston can also ask the city for its records, if no one has asked for them yet, and keeps it on our regular records refresh.');
     expect(page).toContain('If you add a building that is not listed yet, we create a public page for that address. The page is not linked to you.');
   });
 });
@@ -642,7 +642,7 @@ describe('privacy page: other stored items', () => {
     expect(api).toContain("'Cache-Control': 'public, max-age=300'");
     expect(page).toContain('When the map opens, it asks your browser for your location.');
     expect(page).toContain('Our site sends the edges of the area on screen to our server to find the buildings in it.');
-    expect(page).toContain('We do not store your location or the area you looked at in our database. Your browser, and services in between, can keep a copy of the result for an area and reuse it for up to five minutes.');
+    expect(page).toContain('We do not store your location or the area you looked at in our database. Your browser, and services between you and our site, can keep a copy of the result for an area. They can reuse it for up to five minutes.');
   });
 
   it('says a resolved record error report can leave a public note', () => {
