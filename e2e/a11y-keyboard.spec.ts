@@ -638,7 +638,8 @@ test.describe('batch 6: unit cards and admin rows are native disclosure buttons'
     await page.keyboard.press('Enter');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const panel = page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`);
-    await expect(panel.getByRole('link', { name: 'Edit review' })).toBeVisible();
+    // The moderator tools (ReviewModerationTools) replaced the old "Edit review" link.
+    await expect(panel.getByRole('heading', { name: 'Redact', exact: true })).toBeVisible();
     await expect(panel.getByRole('button', { name: /Reset to Pending|Approve/ }).first()).toBeVisible();
 
     await page.keyboard.press('Enter');
