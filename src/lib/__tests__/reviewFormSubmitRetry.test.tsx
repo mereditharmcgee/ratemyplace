@@ -62,6 +62,12 @@ function walkToConfirm({ rate = true } = {}) {
   for (const box of screen.getAllByRole('checkbox')) fireEvent.click(box);
 }
 
+// ConfirmStep resets the widget from an effect. After a failed POST, React can run that
+// effect after the commit that puts the error on screen, and on a busy machine findBy*
+// hands back in between, so a reset read the moment the error appears was sometimes 0.
+// The reset is waited for, never read off the error's arrival.
+const resetsReach = (count: number) => waitFor(() => expect(reset).toHaveBeenCalledTimes(count));
+
 const submitButton = () => screen.getByRole('button', { name: /Submit Review|Submitting/ }) as HTMLButtonElement;
 const sentToken = (fetchMock: ReturnType<typeof vi.fn>, call: number) =>
   ((fetchMock.mock.calls[call][1] as RequestInit).body as FormData).get('cf-turnstile-response');
@@ -76,7 +82,7 @@ describe('ReviewForm submit', () => {
 
     fireEvent.click(submitButton());
     expect(await screen.findByText('Bot verification failed. Please try again.')).toBeTruthy();
-    expect(reset).toHaveBeenCalledTimes(1);
+    await resetsReach(1);
     expect(reset).toHaveBeenCalledWith('widget-1');
     await waitFor(() => expect(submitButton().disabled).toBe(false));
     expect(sentToken(fetchMock, 0)).toBe('tok-1');
@@ -86,7 +92,7 @@ describe('ReviewForm submit', () => {
     fireEvent.click(submitButton());
     expect(await screen.findByText('Too many reviews. Please try again later.')).toBeTruthy();
     expect(sentToken(fetchMock, 1)).toBe('tok-2');
-    expect(reset).toHaveBeenCalledTimes(2);
+    await resetsReach(2);
     // Never a POST without a press.
     await waitFor(() => expect(submitButton().disabled).toBe(false));
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -97,7 +103,7 @@ describe('ReviewForm submit', () => {
     walkToConfirm();
     fireEvent.click(submitButton());
     expect(await screen.findByRole('link', { name: 'Sign in in a new tab' })).toBeTruthy();
-    expect(reset).toHaveBeenCalledTimes(1);
+    await resetsReach(1);
   });
 
   it('a network failure says so and resets the widget', async () => {
@@ -105,7 +111,7 @@ describe('ReviewForm submit', () => {
     walkToConfirm();
     fireEvent.click(submitButton());
     expect(await screen.findByText(SUBMIT_NETWORK_COPY)).toBeTruthy();
-    expect(reset).toHaveBeenCalledTimes(1);
+    await resetsReach(1);
   });
 
   it('a non-OK answer that is not JSON gets the default copy and a reset', async () => {
@@ -113,7 +119,7 @@ describe('ReviewForm submit', () => {
     walkToConfirm();
     fireEvent.click(submitButton());
     expect(await screen.findByText('Failed to submit review')).toBeTruthy();
-    expect(reset).toHaveBeenCalledTimes(1);
+    await resetsReach(1);
   });
 
   it.each([

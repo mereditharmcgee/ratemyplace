@@ -119,8 +119,9 @@ export const PATCH: APIRoute = async (context: APIContext) => {
     // Scoped to the *latest* group. An admin can re-pull the same correction more than
     // once, and only the most recent attempt describes what the panel shows now: an
     // earlier partial success must not vouch for a later run where every source failed.
-    // The whole group shares one `retrieved_at` (pull.ts stamps them together), so
-    // MAX(retrieved_at) picks it out.
+    // The whole group shares one `retrieved_at` (pull.ts binds the second the pull started
+    // on every row it writes), so MAX(retrieved_at) picks it out. Two re-pulls of one
+    // building cannot share a second: the re-pull route's 120 s debounce keeps them apart.
     const pulls = await db
       .prepare(
         "SELECT SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS ok_count, " +

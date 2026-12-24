@@ -188,12 +188,15 @@ interface CorrectionRow {
 }
 
 export async function getBuildingRecords(db: RecordsDb, buildingId: string): Promise<BuildingRecordsView | null> {
-  // Oldest first, rowid breaking a retrieved_at tie, so "later row wins" below is decided
-  // by storage order rather than by whatever order the engine happened to return.
+  // In the order the rows were written, so "later row wins" below is the answer that came in
+  // last. Not by retrieved_at: a pull stamps every row with the second it started (pull.ts),
+  // so when two pulls of one building overlap, the one that started later can have written
+  // first. rowid is write order because every writer inserts, and the seed's one in-place
+  // re-stamp also moves its row to the end (seed/sql.ts).
   const pulls = await db
     .prepare(
       'SELECT source_id, source_label, status, error_message, retrieved_at FROM record_pulls WHERE building_id = ? ' +
-        'ORDER BY retrieved_at ASC, rowid ASC',
+        'ORDER BY rowid ASC',
     )
     .bind(buildingId)
     .all<PullRow>();
@@ -259,7 +262,8 @@ export async function getRecordsViews(
   const pulls = await db
     .prepare(
       `SELECT building_id, source_id, source_label, status, error_message, retrieved_at FROM record_pulls WHERE building_id IN (${idList}) ` +
-        'ORDER BY building_id, retrieved_at ASC, rowid ASC',
+        // Write order within each building, as getBuildingRecords reads one.
+        'ORDER BY building_id, rowid ASC',
     )
     .bind(...ids)
     .all<PullRow & { building_id: string }>();
@@ -299,8 +303,8 @@ function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, 
 }
 
 /**
- * Stored rows to the typed, validated view. `pulls` must be oldest first with rowid breaking a
- * tie, and `recordRows` ordered by kind and source key, as both readers above select them.
+ * Stored rows to the typed, validated view. `pulls` must be in write order (rowid), and
+ * `recordRows` ordered by kind and source key, as both readers above select them.
  */
 function assembleRecordsView(
   buildingId: string,
@@ -315,19 +319,17 @@ function assembleRecordsView(
   let pulledAt = 0;
   const sources: Record<string, SourceStatus> = {};
   for (const row of pulls) {
+    // The newest pull's start, which is not always the last row's stamp (see the readers).
     if (row.retrieved_at > pulledAt) pulledAt = row.retrieved_at;
-    const existing = sources[row.source_id];
-    if (!existing || row.retrieved_at >= existing.retrievedAt) {
-      sources[row.source_id] = {
-        sourceId: row.source_id,
-        label: row.source_label,
-        // Boston is the only jurisdiction with sources, so every record_pulls row is 'boston'.
-        pageUrl: pageUrlForSource('boston', row.source_id),
-        status: row.status,
-        retrievedAt: row.retrieved_at,
-        errorMessage: row.error_message ?? null,
-      };
-    }
+    sources[row.source_id] = {
+      sourceId: row.source_id,
+      label: row.source_label,
+      // Boston is the only jurisdiction with sources, so every record_pulls row is 'boston'.
+      pageUrl: pageUrlForSource('boston', row.source_id),
+      status: row.status,
+      retrievedAt: row.retrieved_at,
+      errorMessage: row.error_message ?? null,
+    };
   }
 
   const assessments: AssessmentPayload[] = [];

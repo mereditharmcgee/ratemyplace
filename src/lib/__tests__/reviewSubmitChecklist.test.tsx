@@ -162,7 +162,9 @@ describe('the review form checklist', () => {
 
     fireEvent.click(button('Submit Review'));
     expect(await screen.findByText('Failed to submit review')).toBeTruthy();
-    expect(reset).toHaveBeenCalledTimes(1);
+    // ConfirmStep resets from an effect that React can run after the commit showing the
+    // error, so wait for the reset rather than reading it as the error appears.
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
     expect(identifyBox().checked).toBe(true);
     expect(termsBox().checked).toBe(true);
 

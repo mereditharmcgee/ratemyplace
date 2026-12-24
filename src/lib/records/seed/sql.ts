@@ -43,8 +43,10 @@ function pullStatement(buildingId: string): string {
     [lit(pullId), lit(buildingId), lit('boston'), lit(FY2026_RESOURCE_ID), lit(`Property Assessment ${CURRENT_YEAR.fiscalYear}`), lit(`seed: bulk ${CURRENT_YEAR.fiscalYear} assessor download`), lit('ok'), '1', 'NULL', 'NULL', 'NULL', lit(SEED_TRIGGER_REASON)].join(', ') +
     // One pull row per building per fiscal year, re-stamped rather than duplicated: the
     // panel shows retrieved_at as the "as of" date, so a re-seed has to move it or the
-    // page claims data is older than it is.
-    ') ON CONFLICT(id) DO UPDATE SET retrieved_at = unixepoch();'
+    // page claims data is older than it is. It also moves the row to the end of rowid
+    // order, because the panel takes each source's last-written row as its latest
+    // (query.ts) and an update in place would otherwise keep the rowid of the first seed.
+    ') ON CONFLICT(id) DO UPDATE SET retrieved_at = unixepoch(), rowid = (SELECT MAX(rowid) + 1 FROM record_pulls);'
   );
 }
 

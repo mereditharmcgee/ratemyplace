@@ -53,7 +53,9 @@ describe('BookmarkButton status', () => {
     expect(document.activeElement).toBe(document.body);
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Building saved'));
-    expect(document.activeElement).toBe(button);
+    // Focus comes back from an effect, which React can run after the commit that shows the
+    // status, so it is waited for rather than read as the status appears.
+    await waitFor(() => expect(document.activeElement).toBe(button));
   });
 
   it('keeps the visible pill only while there is a toast', async () => {
