@@ -28,12 +28,14 @@ export const VERIFICATION_COPY = {
 
 /**
  * The help text under "Email me when my review status changes" in profile settings. It names
- * every email that setting turns off (wantsReviewStatusEmail in notifications.ts). The
- * sent-back email is gated too but not named yet: it sends nothing until SEND_BACK_EMAIL_SUBJECT
- * and SEND_BACK_EMAIL_BODY in ownerSlots.ts are written, so name it here at the same time.
+ * every email that setting turns off (wantsReviewStatusEmail in notifications.ts), including
+ * the sent-back email, which sends only while SEND_BACK_EMAIL_SUBJECT and SEND_BACK_EMAIL_BODY
+ * in ownerSlots.ts are written. They are (draft wording), so the hint names it; if either is
+ * emptied again, take the "send a review back" clause out too. `ownerSlots.test.ts` checks
+ * that the two agree. Draft wording, like the slots.
  */
 export const REVIEW_STATUS_EMAIL_HINT =
-  'Today that means an email if a review is not approved, or if we cannot verify your tenancy with a document you sent. Your dashboard shows every update either way.';
+  'Today that means an email if a review is not approved, if we send a review back to you for an edit, or if we cannot verify your tenancy with a document you sent. Your dashboard shows every update either way.';
 
 /**
  * Admin-facing. An admin opening a document is logged first, and the document is served only

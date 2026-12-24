@@ -1,11 +1,12 @@
 // The review form note (privacy round 1, piece 6): the owner's REVIEW_FORM_NOTE slot, shown
-// first on /review/new and on the edit page, rendering nothing while the slot is empty.
+// first on /review/new and on the edit page, rendering nothing while the slot is empty. The
+// slot holds draft wording on this branch; the empty cases pass an empty note explicitly.
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import ReviewFormNote from '../../components/reviews/ReviewFormNote.astro';
-import { REVIEW_FORM_NOTE, REVIEW_FORM_NOTE_PREVIEW } from '../ownerSlots';
+import { REVIEW_FORM_NOTE, REVIEW_FORM_NOTE_PREVIEW, slotIsEmpty } from '../ownerSlots';
 import { reviewFormNoteText } from '../reviewFormNote';
 
 const url = (query = '') => new URL(`https://ratemyplace.org/review/new${query}`);
@@ -26,8 +27,10 @@ describe('reviewFormNoteText', () => {
     expect(reviewFormNoteText(url(), false, 'Fictional note text.')).toBe('Fictional note text.');
   });
 
-  it('ships empty, so production shows nothing until the owner writes it', () => {
-    expect(REVIEW_FORM_NOTE).toBe('');
+  it('holds written wording, so production shows it with no query string', () => {
+    expect(slotIsEmpty(REVIEW_FORM_NOTE)).toBe(false);
+    expect(reviewFormNoteText(url(), false)).toBe(REVIEW_FORM_NOTE);
+    expect(reviewFormNoteText(url('?slotPreview=1'), true)).toBe(REVIEW_FORM_NOTE);
   });
 });
 
@@ -38,9 +41,16 @@ describe('ReviewFormNote', () => {
   }
 
   it('renders no markup at all while the slot is empty', async () => {
-    const html = await renderNote();
+    const html = await renderNote({ note: '' });
     expect(html).not.toContain('data-review-form-note');
     expect(html.trim()).toBe('');
+  });
+
+  it('renders the slot as written when no note is passed', async () => {
+    const html = await renderNote();
+    expect(html).toContain('data-review-form-note');
+    const escaped = REVIEW_FORM_NOTE.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    expect(html).toContain(escaped);
   });
 
   it('renders the note in its box once there is wording', async () => {

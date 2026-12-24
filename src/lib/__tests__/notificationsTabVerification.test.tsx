@@ -72,11 +72,13 @@ describe('NotificationsTab verification notices', () => {
 });
 
 describe('the email setting says what it covers', () => {
-  it('names both emails it can turn off', () => {
+  it('names every email it can turn off', () => {
     render(<SettingsTab userName={null} userEmail="tenant@example.com" hasPassword={true} isGoogleUser={false} notificationOptIn={true} />);
     expect(screen.getByText(REVIEW_STATUS_EMAIL_HINT)).toBeTruthy();
     expect(REVIEW_STATUS_EMAIL_HINT).toMatch(/not approved/);
     expect(REVIEW_STATUS_EMAIL_HINT).toMatch(/verify your tenancy/);
+    // The sent-back email; ownerSlots.test.ts ties this clause to its slots being written.
+    expect(REVIEW_STATUS_EMAIL_HINT).toMatch(/send a review back/);
   });
 });
 
