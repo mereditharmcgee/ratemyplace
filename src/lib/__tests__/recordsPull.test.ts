@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { pullBuildingRecords } from '../records/pull';
 import type { BuildingRowForIdentity } from '../records/identity';
 import { NO_QUERY, type AssessmentPayload, type FetchLike, type RecordsDb, type RecordsPreparedStatement } from '../records/types';
@@ -480,6 +480,42 @@ suite('pullBuildingRecords', () => {
       .all<{ correction_id: string | null }>();
     expect(pulls.results).toHaveLength(BOSTON_SOURCE_COUNT);
     expect(pulls.results.every((p) => p.correction_id === 'corr-9')).toBe(true);
+  });
+
+  // The correction resolve gate reads one re-pull as the rows that share its latest
+  // retrieved_at. The sources answer one after another, which takes seconds against the
+  // city's feeds, so a time taken as each row was written split one pull across clock
+  // seconds and the gate saw only the last few rows (CI failed on it three times, 2026-10-27).
+  it('stamps every pull row with the second the pull started, even when its sources run past it', async () => {
+    const db = await createDbWithAdmin();
+    const buildingId = await insertBuilding(db, { parcel_id: '2109417000' });
+    const building = await loadBuilding(db, buildingId);
+    const routes = fixtureFetch([
+      { resourceId: FY2026_RESOURCE_ID, records: tarnwick2026 },
+      { resourceId: PERMITS_RESOURCE_ID, errorStatus: 503, errorMessage: 'source unavailable' },
+    ]);
+    // A millisecond before a second turns over, and every answer comes a second after the last.
+    const startedAt = Date.UTC(2027, 0, 4, 12, 0, 0, 999);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(startedAt);
+      const fetchImpl: FetchLike = async (input, init) => {
+        vi.setSystemTime(Date.now() + 1000);
+        return routes(input, init);
+      };
+      await pullBuildingRecords(db, building, { triggeredBy: ADMIN_ID, fetchImpl });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const rows = await db
+      .prepare('SELECT status, retrieved_at FROM record_pulls WHERE building_id = ?')
+      .bind(buildingId)
+      .all<{ status: string; retrieved_at: number }>();
+    expect(rows.results).toHaveLength(BOSTON_SOURCE_COUNT);
+    // Every kind of row the pull writes: a stored result, an empty one and a failed source.
+    expect(new Set(rows.results.map((row) => row.status))).toEqual(new Set(['ok', 'empty', 'error']));
+    expect(new Set(rows.results.map((row) => row.retrieved_at))).toEqual(new Set([Math.floor(startedAt / 1000)]));
   });
 
   it('writes the trigger reason on every pull row and leaves triggered_by null for a non-admin pull', async () => {

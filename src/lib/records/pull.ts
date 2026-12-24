@@ -49,9 +49,14 @@ export interface PullOptions {
   fetchImpl?: FetchLike;
 }
 
+// retrieved_at is bound, not left to the column default. The default stamps each row as it
+// is written, and a pull's sources answer one after another over seconds, so one pull's
+// rows used to straddle clock seconds. Every row of a pull now carries the second the pull
+// started, which is what lets the correction resolve gate (`MAX(retrieved_at)` over a
+// correction's rows) read the latest re-pull as one group.
 const PULL_INSERT_SQL =
-  'INSERT INTO record_pulls (id, building_id, jurisdiction, source_id, source_label, query, status, row_count, error_message, triggered_by, correction_id, trigger_reason) ' +
-  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+  'INSERT INTO record_pulls (id, building_id, jurisdiction, source_id, source_label, query, status, row_count, error_message, triggered_by, correction_id, trigger_reason, retrieved_at) ' +
+  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 
 const RECORD_INSERT_SQL =
   'INSERT INTO building_records (id, building_id, pull_id, kind, source_key, payload, source_url) VALUES (?, ?, ?, ?, ?, ?, ?)';
@@ -68,6 +73,8 @@ interface PullRowValues {
   triggeredBy: string | null;
   correctionId: string | null;
   triggerReason: TriggerReason | null;
+  /** Unix seconds: when the pull started, the same on every row of the pull. */
+  retrievedAt: number;
 }
 
 function pullRowStatement(db: RecordsDb, values: PullRowValues): RecordsPreparedStatement {
@@ -86,6 +93,7 @@ function pullRowStatement(db: RecordsDb, values: PullRowValues): RecordsPrepared
       values.triggeredBy,
       values.correctionId,
       values.triggerReason,
+      values.retrievedAt,
     );
 }
 
@@ -228,6 +236,8 @@ export async function pullBuildingRecords(
     return { buildingId: building.id, jurisdiction: 'none', parcelId: null, condominium: false, sources: [] };
   }
 
+  // Read once, before any source runs: see PULL_INSERT_SQL.
+  const retrievedAt = Math.floor(Date.now() / 1000);
   const fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const correctionId = options.correctionId ?? null;
   const triggeredBy = options.triggeredBy;
@@ -263,7 +273,7 @@ export async function pullBuildingRecords(
 
   for (const source of sources) {
     const pullId = crypto.randomUUID();
-    const base = { pullId, buildingId: building.id, jurisdiction, source, triggeredBy, correctionId, triggerReason };
+    const base = { pullId, buildingId: building.id, jurisdiction, source, triggeredBy, correctionId, triggerReason, retrievedAt };
 
     if (!identity || resolutionError) {
       // Belt and braces: a null identity always comes with a resolutionError set above,
