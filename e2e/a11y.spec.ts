@@ -558,7 +558,7 @@ for (const viewport of VIEWPORTS) {
       await page.goto(`/building/${BUILDING_SLUG}?submitted=true&reviewId=${SEED_REVIEW_ID}`);
       await scan(page, viewport, { ...target, state: 'submitted banner' });
 
-      await page.getByRole('button', { name: 'Verify Now' }).click();
+      await page.getByRole('button', { name: 'Verify now' }).click();
       await page.getByRole('heading', { name: 'Verify Your Tenancy' }).waitFor();
       await scan(page, viewport, { ...target, state: 'verification dialog open' });
     });

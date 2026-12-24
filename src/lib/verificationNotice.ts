@@ -12,7 +12,7 @@ export type VerificationStatus = 'pending' | 'approved' | 'rejected';
 
 export const VERIFICATION_COPY = {
   /** No document yet. The wording the profile had before November 2026. */
-  prompt: 'Verify your tenancy to add a trust badge to this review',
+  prompt: 'Verify your tenancy to add a Residency verified badge to this review',
   verifyButton: 'Verify',
   /** A document is waiting for an admin. Nothing else is shown, and there is no button: a second upload is refused while one is pending. */
   pending: 'Your document is waiting for review.',
