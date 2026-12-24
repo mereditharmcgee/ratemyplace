@@ -12,7 +12,7 @@ export interface ValidationResult<T = string | null> {
 }
 
 /**
- * Validate and normalize a display name.
+ * Validate and normalize the account's name ("Your name" in settings).
  * - Trims whitespace
  * - Empty / whitespace-only string becomes null (clears the name)
  * - Maximum 50 characters (after trim)
@@ -23,7 +23,7 @@ export function validateDisplayName(raw: string): ValidationResult<string | null
     return { valid: true, value: null };
   }
   if (trimmed.length > 50) {
-    return { valid: false, error: 'Display name must be 50 characters or fewer' };
+    return { valid: false, error: 'Your name must be 50 characters or fewer' };
   }
   return { valid: true, value: trimmed };
 }

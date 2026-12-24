@@ -60,7 +60,7 @@ export async function PATCH(context: APIContext): Promise<Response> {
     // Block Google OAuth users from changing email
     if (dbUser.google_id !== null) {
       return new Response(
-        JSON.stringify({ error: 'Email changes are managed through your Google account.' }),
+        JSON.stringify({ error: 'You signed in with Google, so your email address cannot be changed here. Contact us to change it.' }),
         {
           status: 400,
           headers: { 'Content-Type': 'application/json' }

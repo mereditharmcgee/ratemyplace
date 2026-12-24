@@ -46,7 +46,7 @@ describe('post-submit verification prompt', () => {
     await screen.findByText('example-lease.png');
     fireEvent.click(screen.getByRole('button', { name: 'Submit for Verification' }));
 
-    const success = await screen.findByText(/An admin will review your document shortly/);
+    const success = await screen.findByText(/Our moderation team will review your document shortly/);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Verify Now' })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(success));
