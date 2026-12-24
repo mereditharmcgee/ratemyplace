@@ -683,11 +683,22 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
   `looseOwnerKeySql('owner_key')` and `initialOwnerKeySql('owner_key')` on both tables, so the
   expressions must not change without the migration (`ownerPrivacyFlaggedKeys.test.ts` holds
   them together). The SQL mirror
-  (`OWNER_SHOWN_HAVING_SQL`, `BO_OWNER_FLAGGED_SQL`) and the code check must change together. A hidden owner
+  (`OWNER_SHOWN_HAVING_SQL`, `ownerFlaggedSql` in `OWNER_LIST_ROWS_SQL` and `ownerSearchSql`) and the code check must change together. A hidden owner
   shows as `INDIVIDUAL_OWNER_LABEL` in the panel, with no link and no mailing address, and its
   `/owner-of-record` URL answers 404 with `X-Robots-Tag: noindex`. A failed read counts as an
   unknown parcel, so errors fall toward hiding. `ownerPrivacyRender.test.ts` proves it on every
   public surface; `helpers/publicSite.ts` renders them all.
+- **The flag SQL must fit D1's expression depth limit of 100** (node:sqlite allows 1000).
+  SQLite adds a subquery's WHERE to the depth of the expression around it, and
+  `looseOwnerKeySql` alone is about 64 deep. From PR #107 (live 2026-12-23) to the fix, the flag
+  check could not compile on production: the owner list answered 404, landlord search found no owner names,
+  and every building page hid every person's name through the failed-read fallback, while every
+  node:sqlite test passed. So `ownerFlaggedSql` takes only a column or a bind for the loose and
+  initial keys (it throws otherwise) and keeps each indexed comparison in a FROM subquery; a
+  caller with only the key computes those forms first, in a CTE column. D1 also caps a compound
+  SELECT at 5 terms. `__tests__/d1StatementLimits.test.ts` compiles every statement these
+  modules export, and calls every reader, on workerd's own D1 engine through Miniflare
+  (`helpers/realD1.ts`); `ownerPrivacyRealD1.test.ts` checks every public surface there.
 - **`provenance.ts` is the panel's source list and its freshness rule.** `recordsCitations`
   turns the source ids a building has pulls for into resource-level Analyze Boston links
   (`<dataset page>/resource/<id>`), built only from the resource-id constants in
