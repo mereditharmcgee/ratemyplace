@@ -373,8 +373,10 @@ Things that have already cost time. Read before debugging.
   production request; when its reader catches the error and falls back, nothing looks broken
   but the page. That took down the owner of record list and owner search after PR #107.
   `src/lib/__tests__/helpers/realD1.ts` runs statements on workerd's D1 engine through
-  Miniflare, and `d1StatementLimits.test.ts` compiles every records statement there; give a new
-  module that builds long SQL the same check.
+  Miniflare. `d1StatementLimits.test.ts` compiles there every statement the modules behind the
+  public pages export (owner privacy, owner list, owners, records query, coverage, sitemaps) and
+  calls every reader; the records writers are not covered, so give a new module that builds long
+  SQL the same check.
 - **`bg-coral-*` is not a Tailwind class.** Use `bg-red-*`.
 - **Tailwind reads more than `src/`, so a backslash path in Markdown can break the build.**
   Tailwind v4 scans every file git does not ignore for class names, except the paths

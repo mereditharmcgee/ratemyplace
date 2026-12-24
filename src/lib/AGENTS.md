@@ -698,7 +698,8 @@ think of it. Sources live in `records/sources/boston/`, one module per dataset.
   caller with only the key computes those forms first, in a CTE column. D1 also caps a compound
   SELECT at 5 terms. `__tests__/d1StatementLimits.test.ts` compiles every statement these
   modules export, and calls every reader, on workerd's own D1 engine through Miniflare
-  (`helpers/realD1.ts`); `ownerPrivacyRealD1.test.ts` checks every public surface there.
+  (`helpers/realD1.ts`). Every exported function and SQL-like string in them must be classified
+  there, so a new one fails until it is listed; `ownerPrivacyRealD1.test.ts` checks every public surface there.
 - **`provenance.ts` is the panel's source list and its freshness rule.** `recordsCitations`
   turns the source ids a building has pulls for into resource-level Analyze Boston links
   (`<dataset page>/resource/<id>`), built only from the resource-id constants in

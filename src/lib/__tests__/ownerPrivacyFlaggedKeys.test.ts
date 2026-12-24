@@ -161,6 +161,14 @@ suite('a flagged parcel the site holds no building for', () => {
 });
 
 suite('spelling variants of a flagged owner', () => {
+  it('hides a spelling with an initial before the given name, matched by the loose key alone', async () => {
+    // Loose keys agree (QUILLFEATHER MARGO) but initial keys differ (QUILLFEATHER J against
+    // QUILLFEATHER M), and no building sits on the flagged parcel, so only the pl branch can match.
+    const db = await twoShownBuildings('QUILLFEATHER J MARGO');
+    await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: PERSON });
+    await expectHiddenEverywhere(db, 'QUILLFEATHER J MARGO');
+  });
+
   it('hides a site spelling with a middle initial when the flagged key has none', async () => {
     const db = await twoShownBuildings('QUILLFEATHER MARGO J');
     await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: PERSON });

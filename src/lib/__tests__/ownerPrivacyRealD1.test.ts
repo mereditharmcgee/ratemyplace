@@ -179,7 +179,10 @@ describe('on D1, a flagged individual is hidden on every surface', { timeout: 12
   it.each([
     // The exact key, flagged on a parcel the site holds no building for (pk branch).
     ['the exact key', PERSON, [{ parcel: '0900000099', ownerKey: PERSON }]],
-    // Loose matches against a parcel_privacy key (pl branch).
+    // Loose matches against a parcel_privacy key. Only the first reaches the pl branch alone: its
+    // initial key (QUILLFEATHER J) differs from the flagged one (QUILLFEATHER M). The next three
+    // also match through pi.
+    ['an initial before the given name', 'QUILLFEATHER J MARGO', [{ parcel: '0900000099', ownerKey: PERSON }]],
     ['a middle initial', `${PERSON} J`, [{ parcel: '0900000099', ownerKey: PERSON }]],
     ['a hyphenated surname', 'QUILLFEATHER-ASH MARGO', [{ parcel: '0900000099', ownerKey: 'QUILLFEATHER ASH MARGO' }]],
     ['a generational suffix', `${PERSON} JR`, [{ parcel: '0900000099', ownerKey: `${PERSON} III` }]],

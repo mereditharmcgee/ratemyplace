@@ -9,8 +9,12 @@
 // export, every fragment wrapped in the smallest statement that uses it, and every builder's
 // output. The dynamic half calls every exported reader of those modules on a seeded database
 // and fails on any statement D1 refused, including the ones a reader caught and turned into a
-// fallback. A new export in a covered module fails the inventory tests until it is listed
-// here, and a new module that writes the loose-key SQL fails until it is covered.
+// fallback. Every exported function of a covered module must be listed here as a builder, a
+// reader or a helper that touches no database, and every exported string that reads like SQL
+// as a statement or a wrapped fragment, so a new export fails the inventory tests until it is
+// classified. A module outside the list that writes the loose-key or flag SQL fails until it
+// is covered. The covered modules are the ones public pages read owner and records data
+// through; the records writers (pulls, queue, corrections, settings) are not compiled here.
 // Fictional owners and addresses only.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -37,6 +41,9 @@ const MODULES: Record<string, Record<string, unknown>> = {
 
 const STATEMENT = /^\s*(WITH|SELECT|INSERT|UPDATE|DELETE|REPLACE)\b/i;
 const FRAGMENT_NAME = /_(SQL|FROM)$/;
+// Upper-case SQL words, so an exported string that holds SQL counts as a fragment whatever its
+// name. Plain labels and paths export no upper-case SQL words.
+const SQL_WORDS = /\b(SELECT|EXISTS|CASE WHEN|JOIN|WHERE|FROM|HAVING|COALESCE|GROUP BY|ORDER BY)\b/;
 
 /**
  * Exported SQL fragments, each wrapped in the smallest statement that uses it the way its
@@ -110,6 +117,25 @@ const READERS = [
   'sitemapChanges.selectChangedPages',
 ];
 
+/** Exported functions that never touch a database: key and URL helpers, renderers, formatters. */
+const HELPERS = [
+  'records/ownerPrivacy.ownerNameHidden',
+  'records/ownerPrivacy.looseOwnerKey',
+  'records/ownerPrivacy.initialOwnerKey',
+  'records/ownerPrivacy.ownerFlaggedBinds',
+  'records/ownerPrivacy.factsFromRow',
+  'records/ownerList.ownerListHref',
+  'records/ownerList.ownerRecordCounts',
+  'records/query.validatePayload',
+  'records/coverage.isPulledState',
+  'sitemap.toLastmod',
+  'sitemap.renderUrlSet',
+  'sitemap.renderSitemapIndex',
+  'sitemap.siteUrlFrom',
+  'sitemapChanges.changeCounts',
+  'sitemapChanges.changedAtSeconds',
+];
+
 function exportsOf(predicate: (name: string, value: unknown) => boolean): Array<[string, unknown]> {
   const out: Array<[string, unknown]> = [];
   for (const [module, ns] of Object.entries(MODULES)) {
@@ -120,7 +146,7 @@ function exportsOf(predicate: (name: string, value: unknown) => boolean): Array<
 
 const EXPORTED_STATEMENTS = exportsOf((_name, value) => typeof value === 'string' && STATEMENT.test(value)) as Array<[string, string]>;
 const EXPORTED_FRAGMENTS = exportsOf(
-  (name, value) => typeof value === 'string' && FRAGMENT_NAME.test(name) && !STATEMENT.test(value),
+  (name, value) => typeof value === 'string' && !STATEMENT.test(value) && (FRAGMENT_NAME.test(name) || SQL_WORDS.test(value)),
 ) as Array<[string, string]>;
 const ALL_STATEMENTS: Array<[string, string]> = [
   ...EXPORTED_STATEMENTS,
@@ -176,6 +202,13 @@ describe('every records statement compiles on D1', () => {
       ([name]) => name,
     );
     expect(readers.sort()).toEqual([...READERS].sort());
+    // Every exported function is classified, so a reader written as an arrow function, or with
+    // its database argument under another name, cannot slip past the pattern above.
+    const classified = [...Object.keys(BUILDERS), ...READERS, ...HELPERS];
+    expect(new Set(classified).size).toBe(classified.length);
+    const functions = exportsOf((_name, value) => typeof value === 'function').map(([name]) => name);
+    expect(functions.filter((name) => !classified.includes(name))).toEqual([]);
+    expect(classified.filter((name) => !functions.includes(name))).toEqual([]);
   });
 
   it('covers every module that writes the owner-occupant rule in SQL', () => {
