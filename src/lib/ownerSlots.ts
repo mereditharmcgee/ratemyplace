@@ -14,7 +14,11 @@ import type { SendBackReason } from './sendBackReasons';
 // redaction). Shown on building, landlord and property-manager pages in place of the removed
 // words (mid-sentence), in place of a whole removed title or text, and in place of a hidden
 // answer ("[removed]/mo" for rent, "Laundry: [removed]", "Section 8: [removed]", a chip).
-// Draft wording; `[SLOT]` is the placeholder.
+// It also stands in where no moderator acted: when the redactions cannot be read (a D1 error,
+// `loadActiveRedactions` returns WITHHOLD) or a review reaches the card without them
+// (`ensureRedacted`), redaction.ts fails closed and every non-empty title, text and comments
+// field and every redactable answer on that review shows this marker. Wording that names a
+// moderator would be untrue there. Draft wording; `[SLOT]` is the placeholder.
 export const REDACTION_MARKER = '[removed]';
 
 // SLOT(owner): what a reviewer reads about why their review came back, one per reason (piece 5,
