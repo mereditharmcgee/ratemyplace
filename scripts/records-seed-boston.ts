@@ -24,9 +24,9 @@ import { SEED_LAND_USES, isSeedParcelRow, normalizeLandUse } from '../src/lib/re
 import { ASSESSOR_SEED_FIELDS, collapseAssessorRows } from '../src/lib/records/seed/collapse';
 import { seedSlug } from '../src/lib/records/seed/format';
 import { matchExistingBuildings } from '../src/lib/records/seed/match';
-import { SAM_FIELDS, SAM_RESOURCE_ID, indexSamByParcel } from '../src/lib/records/seed/sam';
+import { fetchSamRows, indexSamByParcel } from '../src/lib/records/seed/sam';
 import { seedStatements } from '../src/lib/records/seed/sql';
-import type { AssessorRow, ExistingBuilding, SamRow, SeedBuilding } from '../src/lib/records/seed/types';
+import type { AssessorRow, ExistingBuilding, SeedBuilding } from '../src/lib/records/seed/types';
 import { FY2026_RESOURCE_ID } from '../src/lib/records/sources/boston/assessor';
 import type { FetchLike } from '../src/lib/records/types';
 import { D1_DATABASE, shellArg, wranglerJson } from './lib/wranglerD1';
@@ -191,7 +191,7 @@ async function main(): Promise<void> {
     fetchAllRows<AssessorRow>(FY2026_RESOURCE_ID, { fields: [...ASSESSOR_SEED_FIELDS], filters: { LU: [...SEED_LAND_USES] }, sort: '_id', onPage: (n) => log(`  assessor rows: ${n}`) }, fetchImpl),
   );
   const sam = await cached('sam-addresses', () =>
-    fetchAllRows<SamRow>(SAM_RESOURCE_ID, { fields: [...SAM_FIELDS], sort: '_id', onPage: (n) => log(`  SAM rows: ${n}`) }, fetchImpl),
+    fetchSamRows(fetchImpl, { sort: '_id', onPage: (n) => log(`  SAM rows: ${n}`) }),
   );
   log(`  downloaded ${assessor.length} assessor rows and ${sam.length} SAM rows`);
 
