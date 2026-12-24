@@ -94,8 +94,8 @@ describe('sign-up page example review', () => {
     const out = text(card);
     expect(out).toContain('2 bedrooms');
     expect(out).toContain(`Fall ${YEAR - 2} · ${YEAR - 1}`);
-    expect(out).toContain('$2,250 to $2,500/mo');
-    expect(out).toContain('750 to 1,000 sq ft');
+    expect(out).toContain('$2,250 to $2,499/mo');
+    expect(out).toContain('750 to 999 sq ft');
     const review = exampleReview(YEAR);
     expect(containsExactNumber(card?.outerHTML ?? '', review.rent_amount)).toBe(false);
     expect(containsExactNumber(card?.outerHTML ?? '', review.square_footage)).toBe(false);

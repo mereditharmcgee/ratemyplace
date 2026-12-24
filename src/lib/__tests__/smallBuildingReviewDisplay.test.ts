@@ -155,7 +155,7 @@ suite('review cards on a small building', () => {
     const page = await renderBuilding(await site(), 'small');
     const text = visibleText(page.html);
     expectSmallDisplay(text, '/building/small');
-    // The unit-group rent runs from the lowest band's floor to the highest band's ceiling.
+    // The unit-group rent runs from the lowest band's floor to the highest band's last amount.
     expect(text).toContain(`Rent ${GROUP_RENT}`);
   });
 

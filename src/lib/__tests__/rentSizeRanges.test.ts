@@ -24,19 +24,19 @@ import { containsExactNumber } from './helpers/exactNumbers';
 
 describe('rent bands', () => {
   it('uses $250 bands with the lower bound inclusive', () => {
-    expect(rentRangeLabel(2250)).toBe('$2,250 to $2,500/mo');
-    expect(rentRangeLabel(2400)).toBe('$2,250 to $2,500/mo');
-    expect(rentRangeLabel(2499)).toBe('$2,250 to $2,500/mo');
-    expect(rentRangeLabel(2500)).toBe('$2,500 to $2,750/mo');
-    expect(rentRangeLabel(2249)).toBe('$2,000 to $2,250/mo');
+    expect(rentRangeLabel(2250)).toBe('$2,250 to $2,499/mo');
+    expect(rentRangeLabel(2400)).toBe('$2,250 to $2,499/mo');
+    expect(rentRangeLabel(2499)).toBe('$2,250 to $2,499/mo');
+    expect(rentRangeLabel(2500)).toBe('$2,500 to $2,749/mo');
+    expect(rentRangeLabel(2249)).toBe('$2,000 to $2,249/mo');
   });
 
   it('opens the band at the bottom and the top', () => {
     expect(rentRangeLabel(1)).toBe('Under $1,000/mo');
     expect(rentRangeLabel(450)).toBe('Under $1,000/mo');
     expect(rentRangeLabel(999)).toBe('Under $1,000/mo');
-    expect(rentRangeLabel(1000)).toBe('$1,000 to $1,250/mo');
-    expect(rentRangeLabel(5999)).toBe('$5,750 to $6,000/mo');
+    expect(rentRangeLabel(1000)).toBe('$1,000 to $1,249/mo');
+    expect(rentRangeLabel(5999)).toBe('$5,750 to $5,999/mo');
     expect(rentRangeLabel(6000)).toBe('$6,000+/mo');
     expect(rentRangeLabel(14500)).toBe('$6,000+/mo');
     expect(rentRangeLabel(50000)).toBe('$6,000+/mo');
@@ -52,8 +52,8 @@ describe('rent bands', () => {
   });
 
   it('reads a stored number or a numeric string, and drops a fraction into its band', () => {
-    expect(rentRangeLabel('2400')).toBe('$2,250 to $2,500/mo');
-    expect(rentRangeLabel(2249.99)).toBe('$2,000 to $2,250/mo');
+    expect(rentRangeLabel('2400')).toBe('$2,250 to $2,499/mo');
+    expect(rentRangeLabel(2249.99)).toBe('$2,000 to $2,249/mo');
   });
 
   it('shows nothing for a missing, zero, negative or unreadable rent', () => {
@@ -66,12 +66,12 @@ describe('rent bands', () => {
 
 describe('square footage bands', () => {
   it('uses 250 sq ft bands with the lower bound inclusive', () => {
-    expect(squareFootageRangeLabel(750)).toBe('750 to 1,000 sq ft');
-    expect(squareFootageRangeLabel(817)).toBe('750 to 1,000 sq ft');
-    expect(squareFootageRangeLabel(999)).toBe('750 to 1,000 sq ft');
-    expect(squareFootageRangeLabel(1000)).toBe('1,000 to 1,250 sq ft');
-    expect(squareFootageRangeLabel(500)).toBe('500 to 750 sq ft');
-    expect(squareFootageRangeLabel(1999)).toBe('1,750 to 2,000 sq ft');
+    expect(squareFootageRangeLabel(750)).toBe('750 to 999 sq ft');
+    expect(squareFootageRangeLabel(817)).toBe('750 to 999 sq ft');
+    expect(squareFootageRangeLabel(999)).toBe('750 to 999 sq ft');
+    expect(squareFootageRangeLabel(1000)).toBe('1,000 to 1,249 sq ft');
+    expect(squareFootageRangeLabel(500)).toBe('500 to 749 sq ft');
+    expect(squareFootageRangeLabel(1999)).toBe('1,750 to 1,999 sq ft');
   });
 
   it('opens the band at the bottom and the top', () => {
@@ -93,24 +93,24 @@ describe('square footage bands', () => {
 
 describe('rentRangeAcross (a rent line for several reviews)', () => {
   it('is the review band itself when there is one review', () => {
-    expect(rentRangeAcross([2137])).toBe('$2,000 to $2,250/mo');
+    expect(rentRangeAcross([2137])).toBe('$2,000 to $2,249/mo');
     expect(rentRangeAcross([800])).toBe('Under $1,000/mo');
     expect(rentRangeAcross([9100])).toBe('$6,000+/mo');
   });
 
   it('is one band when every rent falls in the same band', () => {
-    expect(rentRangeAcross([2137, 2001, 2249])).toBe('$2,000 to $2,250/mo');
+    expect(rentRangeAcross([2137, 2001, 2249])).toBe('$2,000 to $2,249/mo');
     expect(rentRangeAcross([7000, 9100])).toBe('$6,000+/mo');
   });
 
   it('runs from the lowest band to the highest band', () => {
-    expect(rentRangeAcross([2611, 2137])).toBe('$2,000 to $2,750/mo');
+    expect(rentRangeAcross([2611, 2137])).toBe('$2,000 to $2,749/mo');
     expect(rentRangeAcross([2611, 9100])).toBe('$2,500 to $6,000+/mo');
   });
 
   it('starts a span that includes the open bottom band with "From under"', () => {
-    // "Under $1,000 to $2,750/mo" could be read as "under ($1,000 to $2,750)".
-    expect(rentRangeAcross([800, 2611])).toBe('From under $1,000 to $2,750/mo');
+    // "Under $1,000 to $2,749/mo" could be read as "under ($1,000 to $2,749)".
+    expect(rentRangeAcross([800, 2611])).toBe('From under $1,000 to $2,749/mo');
     expect(rentRangeAcross([800, 9100])).toBe('From under $1,000 to $6,000+/mo');
     // One open band on its own keeps the plain wording.
     expect(rentRangeAcross([800, 450])).toBe('Under $1,000/mo');
@@ -125,7 +125,7 @@ describe('rentRangeAcross (a rent line for several reviews)', () => {
   });
 
   it('skips missing rents, and shows nothing when none is given', () => {
-    expect(rentRangeAcross([null, 2137, undefined, 0])).toBe('$2,000 to $2,250/mo');
+    expect(rentRangeAcross([null, 2137, undefined, 0])).toBe('$2,000 to $2,249/mo');
     expect(rentRangeAcross([])).toBeNull();
     expect(rentRangeAcross([null, 0, ''])).toBeNull();
   });
@@ -150,7 +150,7 @@ describe('containsExactNumber (the leak detector the page tests use)', () => {
 
   it('does not count a number that is part of a different one', () => {
     expect(containsExactNumber('$12,137/mo', 2137)).toBe(false);
-    expect(containsExactNumber('$2,000 to $2,250/mo', 2137)).toBe(false);
+    expect(containsExactNumber('$2,000 to $2,249/mo', 2137)).toBe(false);
     expect(containsExactNumber('1,817 sq ft', 817)).toBe(false);
     expect(containsExactNumber('2.137', 2137)).toBe(false);
     expect(containsExactNumber('[0,21370]', 2137)).toBe(false);
@@ -191,8 +191,8 @@ function text(html: string): string {
 describe('ReviewCard shows rent and size as ranges', () => {
   it('shows the bands and never the exact numbers', async () => {
     const html = await renderCard({ ...baseReview, rent_amount: 2137, square_footage: 817 });
-    expect(text(html)).toContain('$2,000 to $2,250/mo');
-    expect(text(html)).toContain('750 to 1,000 sq ft');
+    expect(text(html)).toContain('$2,000 to $2,249/mo');
+    expect(text(html)).toContain('750 to 999 sq ft');
     expect(containsExactNumber(html, 2137)).toBe(false);
     expect(containsExactNumber(html, 817)).toBe(false);
   });

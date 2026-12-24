@@ -20,7 +20,7 @@
 export const EXAMPLE_REVIEW_COPY = {
   heading: 'How your review will look',
   label: 'Example, not a real review',
-  shown: 'Readers see your ratings and what you wrote, your unit type, when you lived there by season and year, and your rent and size as ranges.',
+  shown: 'Readers see your ratings and what you wrote, your unit type, when you lived there by year (by season and year in larger buildings), and your rent and size as ranges.',
   hidden: 'They never see your name, your email, your unit number, or your exact rent and size.',
   title: 'Warm in winter, slow on repairs',
   text: 'The heat worked all winter and the kitchen was in good shape. Repairs usually took a week or two. The laundry room was clean and easy to use.',

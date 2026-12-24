@@ -106,10 +106,10 @@ suite('building page rent and size', () => {
   it('a unit group with one review shows its band, not its rent', async () => {
     const { html, root } = await renderBuilding(await seedBuilding([{ rent: 2137, size: 817, bedrooms: '1' }]));
     expectNoExactValues(html);
-    expect(unitRentLines(root)).toEqual({ '1 bedroom': '$2,000 to $2,250/mo' });
+    expect(unitRentLines(root)).toEqual({ '1 bedroom': '$2,000 to $2,249/mo' });
     const card = root.querySelector('.unit-reviews article');
-    expect(text(card)).toContain('$2,000 to $2,250/mo');
-    expect(text(card)).toContain('750 to 1,000 sq ft');
+    expect(text(card)).toContain('$2,000 to $2,249/mo');
+    expect(text(card)).toContain('750 to 999 sq ft');
   });
 
   it('a unit group with several reviews runs from the lowest band to the highest', async () => {
@@ -120,7 +120,7 @@ suite('building page rent and size', () => {
       ]),
     );
     expectNoExactValues(html);
-    expect(unitRentLines(root)).toEqual({ '2 bedrooms': '$2,000 to $2,750/mo' });
+    expect(unitRentLines(root)).toEqual({ '2 bedrooms': '$2,000 to $2,749/mo' });
   });
 
   it('keeps each unit group to its own reviews', async () => {
@@ -133,8 +133,8 @@ suite('building page rent and size', () => {
     );
     expectNoExactValues(html);
     expect(unitRentLines(root)).toEqual({
-      '1 bedroom': '$2,000 to $2,250/mo',
-      '2 bedrooms': '$2,500 to $2,750/mo',
+      '1 bedroom': '$2,000 to $2,249/mo',
+      '2 bedrooms': '$2,500 to $2,749/mo',
     });
   });
 });
@@ -196,10 +196,10 @@ suite.each([
     root.innerHTML = html;
     const cards = Array.from(root.querySelectorAll('article')).map((card) => text(card));
     expect(cards).toHaveLength(2);
-    expect(cards.join(' ')).toContain('$2,000 to $2,250/mo');
-    expect(cards.join(' ')).toContain('$2,500 to $2,750/mo');
-    expect(cards.join(' ')).toContain('750 to 1,000 sq ft');
-    expect(cards.join(' ')).toContain('1,000 to 1,250 sq ft');
+    expect(cards.join(' ')).toContain('$2,000 to $2,249/mo');
+    expect(cards.join(' ')).toContain('$2,500 to $2,749/mo');
+    expect(cards.join(' ')).toContain('750 to 999 sq ft');
+    expect(cards.join(' ')).toContain('1,000 to 1,249 sq ft');
     expectNoExactValues(html);
   });
 });

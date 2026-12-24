@@ -113,7 +113,7 @@ export const SQUARE_FOOTAGE_BANDS: BandScale = { width: 250, openBelow: 500, ope
 /** Every word the range labels use, in one place for the owner to edit. */
 export const RANGE_COPY = {
   under: 'Under',
-  /** Starts a span that includes the open bottom band: "From under $1,000 to $2,750/mo". */
+  /** Starts a span that includes the open bottom band: "From under $1,000 to $2,749/mo". */
   fromUnder: 'From under',
   to: 'to',
   andUp: '+',
@@ -150,14 +150,26 @@ function bandFor(value: unknown, scale: BandScale): DisplayBand | null {
   return { lo, hi: lo + scale.width };
 }
 
-/** "$2,250 to $2,500/mo" for one band, or from the low band's floor to the high band's ceiling. */
+/**
+ * The last whole amount in a closed band, one below where the next band starts. A label ends
+ * there, so no number appears in two labels: "$2,250 to $2,499/mo", then "$2,500 to $2,749/mo"
+ * (owner choice, 2026-12-23, the same ending the small-building band used before it). Rents and
+ * sizes are whole numbers in practice; a fraction such as $2,499.50 still sits in the band below
+ * $2,500. A value at a band's top, such as $2,499, shows a label that ends in that number, but
+ * every value in the band shows the same label, so it says nothing more.
+ */
+function lastInBand(band: DisplayBand): number {
+  return (band.hi as number) - 1;
+}
+
+/** "$2,250 to $2,499/mo" for one band, or from the low band's floor to the high band's last amount. */
 function spanLabel(low: DisplayBand, high: DisplayBand, format: BandFormat): string {
   const { amount, suffix } = format;
   const oneBand = low.lo === high.lo && low.hi === high.hi;
   if (oneBand && low.lo === null) return `${RANGE_COPY.under} ${amount(low.hi as number)}${suffix}`;
   if (oneBand && low.hi === null) return `${amount(low.lo as number)}${RANGE_COPY.andUp}${suffix}`;
   const start = low.lo === null ? `${RANGE_COPY.fromUnder} ${amount(low.hi as number)}` : amount(low.lo);
-  const end = high.hi === null ? `${amount(high.lo as number)}${RANGE_COPY.andUp}` : amount(high.hi);
+  const end = high.hi === null ? `${amount(high.lo as number)}${RANGE_COPY.andUp}` : amount(lastInBand(high));
   return `${start} ${RANGE_COPY.to} ${end}${suffix}`;
 }
 
@@ -171,13 +183,13 @@ export function squareFootageBand(value: unknown): DisplayBand | null {
   return bandFor(value, SQUARE_FOOTAGE_BANDS);
 }
 
-/** "$2,250 to $2,500/mo", "Under $1,000/mo" or "$6,000+/mo"; null when no rent was given. */
+/** "$2,250 to $2,499/mo", "Under $1,000/mo" or "$6,000+/mo"; null when no rent was given. */
 export function rentRangeLabel(value: unknown): string | null {
   const band = rentBand(value);
   return band ? spanLabel(band, band, RENT_FORMAT) : null;
 }
 
-/** "750 to 1,000 sq ft", "Under 500 sq ft" or "2,000+ sq ft"; null when none was given. */
+/** "750 to 999 sq ft", "Under 500 sq ft" or "2,000+ sq ft"; null when none was given. */
 export function squareFootageRangeLabel(value: unknown): string | null {
   const band = squareFootageBand(value);
   return band ? spanLabel(band, band, SQUARE_FOOTAGE_FORMAT) : null;
@@ -186,7 +198,7 @@ export function squareFootageRangeLabel(value: unknown): string | null {
 /**
  * One rent line for several reviews, such as a unit group on a building page. Each rent is
  * banded first and the exact values are not read again, so the line runs from the lowest
- * band's floor to the highest band's ceiling and says nothing the review cards' own bands do
+ * band's floor to the highest band's last amount and says nothing the review cards' own bands do
  * not. A group of one shows that review's band. Null when no review gave a rent.
  */
 export function rentRangeAcross(values: readonly unknown[]): string | null {
