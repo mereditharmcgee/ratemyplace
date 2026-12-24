@@ -136,6 +136,32 @@ describe('fetchSamRows', () => {
     expect(await fetchSamRows(fetchImpl, { sort: '_id' })).toEqual(ROWS);
   });
 
+  it("pages the download with the caller's sort and the city's columns on every page", async () => {
+    const { fetchImpl, urls } = city(SAM_HEADER_2026_11_30);
+    const pages: number[] = [];
+    const rows = await fetchSamRows(fetchImpl, { sort: '_id', pageSize: 1, onPage: (n) => pages.push(n) });
+    expect(rows).toEqual(ROWS);
+    expect(pages).toEqual([1, 2]);
+    const rowRequests = urls.slice(1);
+    expect(rowRequests.map((u) => u.searchParams.get('offset'))).toEqual(['0', '1', '2']);
+    for (const url of rowRequests) {
+      expect(url.searchParams.get('sort')).toBe('_id');
+      expect(url.searchParams.get('fields')).toBe('sam_address_id,relationship_type,parcel_id,mailing_neighborhood,zip_code,POINT_X,POINT_Y,unit');
+    }
+  });
+
+  it("gives the field listing the caller's timeout", async () => {
+    const hung: FetchLike = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const err = new Error('The operation was aborted.');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+    await expect(fetchSamRows(hung, { timeoutMs: 10, sleep: async () => {} })).rejects.toThrow(/listing its fields: timed out after 10ms/);
+  });
+
   it('stops before downloading anything when a column is gone, naming it', async () => {
     const { fetchImpl, urls } = city(SAM_HEADER_2026_11_30.filter((c) => c !== 'mailing_neighborhood'));
     await expect(fetchSamRows(fetchImpl, {})).rejects.toThrow('SAM columns changed: missing MAILING_NEIGHBORHOOD');
