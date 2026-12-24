@@ -3,8 +3,8 @@
 // database rows and no secrets, unlike /review/new, so the owner can see the note in place with
 // only `npm run dev`. A production build answers 404 here: import.meta.env.DEV is false there.
 //
-//   /dev/review-form-note                   exactly what /review/new shows today (nothing while the slot is empty)
-//   /dev/review-form-note?slotPreview=1     the placeholder box, to see where the note sits
+//   /dev/review-form-note                   exactly what /review/new shows today: REVIEW_FORM_NOTE as written, or nothing while it is empty
+//   /dev/review-form-note?slotPreview=1     the placeholder box, only while the slot is empty (a written note shows instead)
 //   /dev/review-form-note?text=Some+words   candidate wording, without editing ownerSlots.ts
 //
 // The heading and intro repeat /review/new's so the note is seen where it will sit; the dashed

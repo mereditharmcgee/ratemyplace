@@ -105,7 +105,9 @@ describe('email payloads (snapshot)', () => {
   });
 
   // The send-back email is the owner's wording (ownerSlots.ts); it sends only once its slots
-  // are written. A wording change shows up here as a diff to read, then accept with `-u`.
+  // are written. The rule above holds for every other email. When the owner changes this
+  // wording, read the diff, then update only these two snapshots:
+  //   npx vitest run src/lib/__tests__/emailPayloads.test.ts -u -t "sendReviewSentBackEmail"
   it.runIf(sendBackEmailWritten())('sendReviewSentBackEmail with a note', async () => {
     expect(
       await payloadOf(() =>

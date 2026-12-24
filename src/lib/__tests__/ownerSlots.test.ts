@@ -16,6 +16,7 @@ import { SEND_BACK_REASONS } from '../sendBackReasons';
 import { sendBackEmailWritten } from '../email';
 import { notificationMessage } from '../notifications';
 import { REVIEW_STATUS_EMAIL_HINT } from '../verificationNotice';
+import { HINT_SENT_BACK } from './helpers/settingsHint';
 
 const SLOTS: Record<string, string> = {
   REDACTION_MARKER,
@@ -71,6 +72,6 @@ describe('the send-back email and notification read whole', () => {
 
 describe('the profile setting hint', () => {
   it('names the sent-back email exactly when its slots are written', () => {
-    expect(/send a review back/.test(REVIEW_STATUS_EMAIL_HINT)).toBe(sendBackEmailWritten());
+    expect(HINT_SENT_BACK.test(REVIEW_STATUS_EMAIL_HINT)).toBe(sendBackEmailWritten());
   });
 });

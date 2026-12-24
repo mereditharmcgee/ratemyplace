@@ -6,6 +6,8 @@ import ProfileDashboard from '../../components/profile/ProfileDashboard';
 import SettingsTab from '../../components/profile/SettingsTab';
 import { EVENT_MESSAGES } from '../notifications';
 import { REVIEW_STATUS_EMAIL_HINT, VERIFICATION_COPY } from '../verificationNotice';
+import { sendBackEmailWritten } from '../email';
+import { HINT_DOCUMENT, HINT_REJECTED, HINT_SENT_BACK } from './helpers/settingsHint';
 
 // The two proof-of-address outcomes show in the notification list with their own icon and a
 // way back to My Reviews, where the Verified badge or the reason and next step are.
@@ -75,10 +77,10 @@ describe('the email setting says what it covers', () => {
   it('names every email it can turn off', () => {
     render(<SettingsTab userName={null} userEmail="tenant@example.com" hasPassword={true} isGoogleUser={false} notificationOptIn={true} />);
     expect(screen.getByText(REVIEW_STATUS_EMAIL_HINT)).toBeTruthy();
-    expect(REVIEW_STATUS_EMAIL_HINT).toMatch(/not approved/);
-    expect(REVIEW_STATUS_EMAIL_HINT).toMatch(/verify your tenancy/);
-    // The sent-back email; ownerSlots.test.ts ties this clause to its slots being written.
-    expect(REVIEW_STATUS_EMAIL_HINT).toMatch(/send a review back/);
+    expect(REVIEW_STATUS_EMAIL_HINT).toMatch(HINT_REJECTED);
+    expect(REVIEW_STATUS_EMAIL_HINT).toMatch(HINT_DOCUMENT);
+    // The sent-back email is named only while its slots are written (helpers/settingsHint.ts).
+    expect(HINT_SENT_BACK.test(REVIEW_STATUS_EMAIL_HINT)).toBe(sendBackEmailWritten());
   });
 });
 

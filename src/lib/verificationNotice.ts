@@ -31,8 +31,9 @@ export const VERIFICATION_COPY = {
  * every email that setting turns off (wantsReviewStatusEmail in notifications.ts), including
  * the sent-back email, which sends only while SEND_BACK_EMAIL_SUBJECT and SEND_BACK_EMAIL_BODY
  * in ownerSlots.ts are written. They are (draft wording), so the hint names it; if either is
- * emptied again, take the "send a review back" clause out too. `ownerSlots.test.ts` checks
- * that the two agree. Draft wording, like the slots.
+ * emptied again, take that clause out too. The tests look for "send" or "sent" followed by
+ * "back" in one sentence, present exactly while the email is written, plus "not approved" and
+ * "verify your tenancy" (`__tests__/helpers/settingsHint.ts`). Draft wording, like the slots.
  */
 export const REVIEW_STATUS_EMAIL_HINT =
   'Today that means an email if a review is not approved, if we send a review back to you for an edit, or if we cannot verify your tenancy with a document you sent. Your dashboard shows every update either way.';

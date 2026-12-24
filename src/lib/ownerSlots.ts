@@ -27,7 +27,7 @@ export const REDACTION_MARKER = '[removed]';
 export const SEND_BACK_REASON_DESCRIPTIONS: Record<SendBackReason, string> = {
   names_person: 'Your review names someone. Please take the name out and refer to them by their role instead, like "the super" or "a neighbor."',
   health_other: "Your review mentions someone else's health. Please take that part out. You can still describe the problem itself, like mold or no heat.",
-  identifies_you: 'Your review has details that could identify you, like your name, a unit number or exact dates. Please take those out so the review cannot be traced back to you.',
+  identifies_you: 'Your title or comments have details that could identify you, like your name, a unit number or exact dates. Please take those out so the review is harder to trace back to you.',
   slurs: 'Your review includes a slur. We do not publish slurs, even in a quote, so please take it out or reword that part.',
   accusation: 'Your review makes a serious claim about one person, which we cannot publish. Please take that claim out and describe what happened and how it affected you instead.',
 };
@@ -40,9 +40,11 @@ export const SEND_BACK_PROFILE_LABEL = 'Sent back for an edit';
 // Notifications tab, which has no button for it, so the text says where to go). `{address}`
 // becomes the building's address, `{reason}` the reason's description above (blank while
 // unwritten) and `{note}` the admin's note (blank when none). `{note}` is last because the
-// admin's note may not end with a full stop. Built each time the notification is read, so
-// changing this later also changes notifications sent before. Draft wording.
-export const SEND_BACK_NOTIFICATION = 'We sent your review of {address} back to you so you can edit it and send it again from My Reviews. {reason} {note}';
+// admin's note may not end with a full stop. A send-back can come from pending or from live,
+// so it says the review is not on the site for now, which is true of both. Built each time the
+// notification is read, so changing this later also changes notifications sent before. Draft
+// wording.
+export const SEND_BACK_NOTIFICATION = 'We sent your review of {address} back to you, so it is not on the site for now. You can edit it and send it again from My Reviews. {reason} {note}';
 
 // SLOT(owner): the send-back email's subject line (piece 5). `{address}` would be replaced with
 // the building's address, but the draft leaves the address out of the subject, which shows on
@@ -54,23 +56,26 @@ export const SEND_BACK_EMAIL_SUBJECT = 'We sent your review back for an edit';
 // SLOT(owner): the send-back email's opening text (piece 5). Plain text; a blank line starts a
 // new paragraph, and `{address}` is replaced with the building's address. After it the email
 // adds the reason's description, the admin's note in a box when there is one, and a bare link
-// to the profile, in that order, so the last paragraph here leads into the reason. While this
-// is empty the email is skipped (see the subject above). Draft wording.
+// to the profile, in that order, so the last paragraph here leads into the reason. A live
+// review can be sent back too (it leaves the site at once), so the text covers both. While
+// this is empty the email is skipped (see the subject above). Draft wording.
 export const SEND_BACK_EMAIL_BODY = [
-  'Thank you for your review of {address}. This is not a rejection. We sent it back to you because one part needs to change before it can appear on the site.',
-  'You can edit it and send it again from your profile, at the link at the end of this email. If you have a question, reply to this email.',
+  'Thank you for your review of {address}. This is not a rejection. One part needs to change, so we sent it back to you and it is not on the site for now.',
+  'You can edit it and send it again from your profile, at the link at the end of this email. We check every review before it goes on the site. If you have a question, reply to this email.',
   'Here is what to change:',
 ].join('\n\n');
 
 // SLOT(owner): the note at the top of the review form, before any input (piece 6), on
 // /review/new and on the edit page a sent-back review is fixed on. It sits above the Privacy
 // Notice; the "Before you submit" checklist on the last step lists the same things to leave
-// out. Renders nothing while empty. To try other wording without editing this file, run
-// `npm run dev` and open /dev/review-form-note?text=... (no sign-in or data needed). While it is
-// empty, `?slotPreview=1` on /review/new, /review/edit/<id> or /dev/review-form-note shows
+// out. Everything it asks is about the public title and comments: the same form asks for the
+// unit number and the landlord's or manager's name privately. Renders nothing while empty. To
+// try other wording without editing this file, run `npm run dev` and open
+// /dev/review-form-note?text=... (no sign-in or data needed). While it is empty,
+// `?slotPreview=1` on /review/new, /review/edit/<id> or /dev/review-form-note shows
 // REVIEW_FORM_NOTE_PREVIEW in its place on the dev server (never a build). Draft wording.
 export const REVIEW_FORM_NOTE =
-  'Your title and comments will be public, so leave out anything that could identify you, like your name, unit number or exact dates. Do not name neighbors, building staff or anyone else. If you need to mention someone, use their role, like "the super" or "a neighbor."';
+  'Your title and comments will be public, so keep two things out of them: anything that could identify you, like your name, unit number or exact dates, and the names of neighbors, building staff or anyone else. If you need to mention someone, use their role, like "the super" or "a neighbor."';
 
 /** What `?slotPreview=1` shows in the review form note on the dev server only. Not public wording. */
 export const REVIEW_FORM_NOTE_PREVIEW = '[SLOT: review form note]';
