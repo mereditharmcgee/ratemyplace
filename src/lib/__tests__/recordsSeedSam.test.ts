@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SAM_FIELDS, SAM_RESOURCE_ID, indexSamByParcel, zip5 } from '../records/seed/sam';
+import type { FetchLike } from '../records/types';
+import { SAM_FIELDS, SAM_RESOURCE_ID, fetchSamRows, indexSamByParcel, matchSamColumns, zip5 } from '../records/seed/sam';
 import type { SamRow } from '../records/seed/types';
+import { SAM_HEADER_2026_11_30, SAM_HEADER_UPPERCASE, samCityResponse } from './helpers/samCity';
 
 const row = (o: Partial<SamRow>): SamRow => ({
   SAM_ADDRESS_ID: '1', RELATIONSHIP_TYPE: '1', PARCEL_ID: '2109417000', MAILING_NEIGHBORHOOD: 'Brighton', ZIP_CODE: '02135',
@@ -80,5 +82,101 @@ describe('zip5', () => {
     expect(zip5('n/a')).toBeNull();
     expect(zip5('123')).toBeNull();
     expect(zip5('021356')).toBeNull();
+  });
+});
+
+describe('matchSamColumns', () => {
+  it("maps the city's Nov 30, 2026 header (lowercase but for POINT_X and POINT_Y) to the site's names", () => {
+    expect(matchSamColumns(SAM_HEADER_2026_11_30)).toEqual({
+      SAM_ADDRESS_ID: 'sam_address_id', RELATIONSHIP_TYPE: 'relationship_type', PARCEL_ID: 'parcel_id',
+      MAILING_NEIGHBORHOOD: 'mailing_neighborhood', ZIP_CODE: 'zip_code', POINT_X: 'POINT_X', POINT_Y: 'POINT_Y', UNIT: 'unit',
+    });
+  });
+  it('still maps the all-capitals header the city used before', () => {
+    const columns = matchSamColumns(SAM_HEADER_UPPERCASE);
+    for (const field of SAM_FIELDS) expect(columns[field]).toBe(field);
+  });
+  it('names every missing column', () => {
+    const header = SAM_HEADER_2026_11_30.filter((c) => c !== 'parcel_id' && c !== 'POINT_Y');
+    expect(() => matchSamColumns(header)).toThrow('SAM columns changed: missing PARCEL_ID, POINT_Y');
+  });
+  it('refuses a column that matches twice rather than guess', () => {
+    expect(() => matchSamColumns([...SAM_HEADER_2026_11_30, 'ZIP_CODE'])).toThrow('SAM columns changed: ZIP_CODE matches zip_code and ZIP_CODE');
+  });
+});
+
+describe('fetchSamRows', () => {
+  const ROWS = [
+    { SAM_ADDRESS_ID: '48562', RELATIONSHIP_TYPE: '1', PARCEL_ID: '1703554000', MAILING_NEIGHBORHOOD: 'Dorchester', ZIP_CODE: '02124', POINT_X: '-71.06714', POINT_Y: '42.27294', UNIT: null },
+    { SAM_ADDRESS_ID: '58344', RELATIONSHIP_TYPE: '1', PARCEL_ID: '2109417000', MAILING_NEIGHBORHOOD: 'Brighton', ZIP_CODE: '02135', POINT_X: '-71.15748', POINT_Y: '42.33318', UNIT: null },
+  ];
+  function city(header: readonly string[]): { fetchImpl: FetchLike; urls: URL[] } {
+    const urls: URL[] = [];
+    const fetchImpl: FetchLike = async (input) => {
+      const url = new URL(String(input));
+      urls.push(url);
+      expect(url.searchParams.get('resource_id')).toBe(SAM_RESOURCE_ID);
+      return samCityResponse(url, ROWS, header);
+    };
+    return { fetchImpl, urls };
+  }
+
+  it("asks for the columns and filters by the city's names and hands back rows under the site's names", async () => {
+    const { fetchImpl, urls } = city(SAM_HEADER_2026_11_30);
+    const rows = await fetchSamRows(fetchImpl, { filters: { PARCEL_ID: '1703554000' } });
+    expect(rows).toEqual([ROWS[0]]);
+    expect(urls).toHaveLength(2);
+    expect(urls[0].searchParams.get('limit')).toBe('0');
+    expect(urls[1].searchParams.get('fields')).toBe('sam_address_id,relationship_type,parcel_id,mailing_neighborhood,zip_code,POINT_X,POINT_Y,unit');
+    expect(urls[1].searchParams.get('filters')).toBe('{"parcel_id":"1703554000"}');
+  });
+
+  it('works the same against the old all-capitals header', async () => {
+    const { fetchImpl } = city(SAM_HEADER_UPPERCASE);
+    expect(await fetchSamRows(fetchImpl, { sort: '_id' })).toEqual(ROWS);
+  });
+
+  it("pages the download with the caller's sort and the city's columns on every page", async () => {
+    const { fetchImpl, urls } = city(SAM_HEADER_2026_11_30);
+    const pages: number[] = [];
+    const rows = await fetchSamRows(fetchImpl, { sort: '_id', pageSize: 1, onPage: (n) => pages.push(n) });
+    expect(rows).toEqual(ROWS);
+    expect(pages).toEqual([1, 2]);
+    const rowRequests = urls.slice(1);
+    expect(rowRequests.map((u) => u.searchParams.get('offset'))).toEqual(['0', '1', '2']);
+    for (const url of rowRequests) {
+      expect(url.searchParams.get('sort')).toBe('_id');
+      expect(url.searchParams.get('fields')).toBe('sam_address_id,relationship_type,parcel_id,mailing_neighborhood,zip_code,POINT_X,POINT_Y,unit');
+    }
+  });
+
+  it("gives the field listing the caller's timeout", async () => {
+    const hung: FetchLike = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const err = new Error('The operation was aborted.');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+    await expect(fetchSamRows(hung, { timeoutMs: 10, sleep: async () => {} })).rejects.toThrow(/listing its fields: timed out after 10ms/);
+  });
+
+  it('stops before downloading anything when a column is gone, naming it', async () => {
+    const { fetchImpl, urls } = city(SAM_HEADER_2026_11_30.filter((c) => c !== 'mailing_neighborhood'));
+    await expect(fetchSamRows(fetchImpl, {})).rejects.toThrow('SAM columns changed: missing MAILING_NEIGHBORHOOD');
+    expect(urls).toHaveLength(1);
+  });
+
+  it('retries a failed field listing like any other page', async () => {
+    let calls = 0;
+    const flaky: FetchLike = async (input) => {
+      calls += 1;
+      if (calls === 1) return new Response('bad gateway', { status: 502 });
+      return samCityResponse(new URL(String(input)), ROWS);
+    };
+    const rows = await fetchSamRows(flaky, { sleep: async () => {} });
+    expect(rows).toHaveLength(2);
+    expect(calls).toBe(3);
   });
 });

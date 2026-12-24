@@ -1,8 +1,10 @@
 // The moderator tools (privacy round 1, piece 5), end to end against every migration: the
 // admin routes under /api/admin/reviews/[id]/, the author's edit route, and every public
 // surface a reader or crawler can reach (publicSite helpers). Fictional names and addresses
-// only. The email-when-filled case is in moderationSendBackEmail.test.ts, because it mocks the
-// slot file for the whole module.
+// only. The send-back cases here read the slots as they are written; the email with fixed test
+// copy is in moderationSendBackEmail.test.ts and the email while its slots are empty in
+// moderationSendBackEmailUnwritten.test.ts, because each mocks the slot file for the whole
+// module.
 import type { APIContext } from 'astro';
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
@@ -31,7 +33,15 @@ import { GET as authorReviewGet, PATCH as authorPatch } from '../../pages/api/re
 import { GET as userReviewsGet } from '../../pages/api/reviews/user';
 import { GET as notificationsGet } from '../../pages/api/notifications/index';
 import ReviewListItem from '../../components/profile/ReviewListItem';
-import { REDACTION_MARKER, SEND_BACK_NOTIFICATION, SEND_BACK_PROFILE_LABEL } from '../ownerSlots';
+import {
+  REDACTION_MARKER,
+  SEND_BACK_EMAIL_SUBJECT,
+  SEND_BACK_NOTIFICATION,
+  SEND_BACK_PROFILE_LABEL,
+  SEND_BACK_REASON_DESCRIPTIONS,
+  slotIsEmpty,
+} from '../ownerSlots';
+import { sendBackEmailWritten } from '../email';
 import { STALE_REDACTION_ERROR } from '../moderation';
 import { redactReview, type RedactionRow } from '../redaction';
 import { rentRangeLabel, squareFootageRangeLabel } from '../reviewDisplay';
@@ -84,6 +94,11 @@ function ctx(db: TestD1Database, path: string, init: Init = {}): APIContext {
       runtime: { env: { DB: db, SITE_URL: ORIGIN, RESEND_API_KEY: 'k', ...init.env } },
     },
   } as unknown as APIContext;
+}
+
+/** Text as email.ts escapes it into the send-back email's HTML. */
+function escapeForEmail(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 async function seedSite(db: TestD1Database): Promise<void> {
@@ -370,13 +385,20 @@ describe.skipIf(!sqliteAvailable)('send back', () => {
     expect(JSON.parse(audit.old_value!)).toMatchObject({ status: 'approved' });
   });
 
-  it('sends no email and logs the skip while the email slots are empty', async () => {
+  // While the email slots are empty the email is skipped and logged instead; that side is
+  // pinned in moderationSendBackEmailUnwritten.test.ts, whatever this branch's slots hold.
+  it.runIf(sendBackEmailWritten())('emails the author with the slots as written', async () => {
     await sendBack();
-    await flushBackground();
-    expect(mockSend).not.toHaveBeenCalled();
-    expect(loggedEvents()).toContain('review_sent_back_email_skipped');
-    const failures = await db.prepare("SELECT COUNT(*) AS n FROM app_settings WHERE key LIKE 'email_%'").first<{ n: number }>();
-    expect(failures?.n ?? 0).toBe(0);
+    await vi.waitFor(() => expect(mockSend).toHaveBeenCalledOnce());
+    const message = mockSend.mock.calls[0][0] as { to: string; subject: string; html: string };
+    expect(message.to).toBe(`${AUTHOR}@example.com`);
+    expect(message.subject).toBe(SEND_BACK_EMAIL_SUBJECT.split('{address}').join('12 Fictional Way'));
+    // Every placeholder is filled, the reason is in, and the admin's note is escaped.
+    expect(`${message.subject} ${message.html}`).not.toMatch(/\{(address|reason|note)\}|\[SLOT/);
+    expect(message.html).toContain(escapeForEmail(SEND_BACK_REASON_DESCRIPTIONS.names_person));
+    expect(message.html).toContain('Please take out the neighbour&#39;s name.');
+    expect(message.html).toContain(`${ORIGIN}/profile`);
+    expect(loggedEvents()).not.toContain('review_sent_back_email_skipped');
   });
 
   it('does not log a skipped email for an author who turned status emails off', async () => {
@@ -606,8 +628,18 @@ describe.skipIf(!sqliteAvailable)('the send-back notification is built when read
     const read = await notificationsGet(ctx(db, '/api/notifications', { user: { id: AUTHOR, emailVerified: true } }));
     const { notifications } = (await read.json()) as { notifications: Array<{ event_type: string; message: string }> };
     expect(notifications).toHaveLength(1);
-    // The slot is still a placeholder here; moderationSendBackEmail.test.ts reads it filled.
-    expect(notifications[0]).toMatchObject({ event_type: 'review_sent_back', message: SEND_BACK_NOTIFICATION });
+    // The slot as written, filled with this building, reason and note; a blank part is tidied.
+    const reason = slotIsEmpty(SEND_BACK_REASON_DESCRIPTIONS.slurs) ? '' : SEND_BACK_REASON_DESCRIPTIONS.slurs;
+    const expected = SEND_BACK_NOTIFICATION.split('{address}')
+      .join('12 Fictional Way')
+      .split('{reason}')
+      .join(reason)
+      .split('{note}')
+      .join('One word to change.')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+    expect(notifications[0]).toMatchObject({ event_type: 'review_sent_back', message: expected });
+    expect(notifications[0].message).not.toMatch(/\{(address|reason|note)\}|\[SLOT/);
   });
 });
 
