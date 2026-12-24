@@ -4,6 +4,7 @@ import ReviewCard from '../../components/reviews/ReviewCard.astro';
 import SignupPage from '../../pages/auth/signup.astro';
 import { EXAMPLE_REVIEW_COPY, exampleReview } from '../exampleReview';
 import { getCurrentYear } from '../privacy';
+import { redactReview } from '../redaction';
 import { containsExactNumber } from './helpers/exactNumbers';
 
 /**
@@ -82,7 +83,9 @@ describe('sign-up page example review', () => {
     const cards = section.querySelectorAll('article');
     expect(cards).toHaveLength(1);
     const container = await AstroContainer.create();
-    const alone = parse(await container.renderToString(ReviewCard, { props: { review: exampleReview(YEAR) } }));
+    // The page passes the example through redactReview with no redactions (the card withholds
+    // any review that skipped it) and shows the fullest display, not the small-building one.
+    const alone = parse(await container.renderToString(ReviewCard, { props: { review: redactReview(exampleReview(YEAR), []), smallBuilding: false } }));
     expect(cards[0].outerHTML).toBe(alone.querySelector('article')?.outerHTML);
   });
 

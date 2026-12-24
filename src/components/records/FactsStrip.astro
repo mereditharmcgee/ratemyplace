@@ -7,9 +7,13 @@
 // an owner that reads as an entity. That gate is a privacy control, not a formatting choice —
 // see the note on it in `display.ts` before changing anything here.
 //
-// The owner of record is a link only when `ownerHref` is given. `ownerOfRecordHref` in
+// The owner of record is a link only when `ownerHref` is given. `ownerOfRecordDisplay` in
 // `lib/records/ownerList.ts` decides that on the server (an entity, or a person with two or more
 // residential parcels here, never a condominium), so this template never decides it.
+//
+// `ownerHidden` is the owner-occupant rule (`lib/records/ownerPrivacy.ts`), also decided on the
+// server: the cell then prints the dashboard's "Individual owner" label instead of the name,
+// with no link and no mailing address. The name is not in the markup at all.
 import { assessmentSeries, sparklinePoints } from '../../lib/records/charts';
 import {
   showMailingAddress,
@@ -18,6 +22,7 @@ import {
   orNotRecorded,
   assessorUnitsText,
 } from '../../lib/records/display';
+import { INDIVIDUAL_OWNER_LABEL } from '../../lib/records/ownerPrivacy';
 import type { AssessmentPayload } from '../../lib/records/types';
 
 interface Props {
@@ -27,9 +32,11 @@ interface Props {
   all: AssessmentPayload[];
   /** The owner of record list for this owner, or null to print the name as plain text. */
   ownerHref?: string | null;
+  /** The owner-occupant rule hides this owner's name: print the label, no link, no mailing address. */
+  ownerHidden?: boolean;
 }
 
-const { current, all, ownerHref = null } = Astro.props;
+const { current, all, ownerHref = null, ownerHidden = false } = Astro.props;
 
 /** Mid-sentence in a sub-line, where the capitalised constant would read as a new sentence. */
 function orNotRecordedInline(value: string | number | null | undefined): string {
@@ -79,13 +86,15 @@ const SUB = 'mt-1 block text-xs text-gray-500';
   <div class={cells[0]}>
     <dt class={LABEL}>Owner of record</dt>
     <dd class={`${VALUE} break-words`}>
-      {ownerHref ? (
+      {ownerHidden ? (
+        INDIVIDUAL_OWNER_LABEL
+      ) : ownerHref ? (
         <a href={ownerHref} class="py-1.5 text-teal-700 underline underline-offset-2 hover:text-teal-800">{current.owner}</a>
       ) : (
         orNotRecorded(current.owner)
       )}
       <span class={SUB}>Assessor {current.fiscalYear} · parcel {orNotRecordedInline(current.parcelId)}</span>
-      {showMailingAddress(current.owner) && (
+      {!ownerHidden && showMailingAddress(current.owner) && (
         <span class={`${SUB} break-words`}>Tax mailing address: {mailingAddressLine(current)}</span>
       )}
     </dd>

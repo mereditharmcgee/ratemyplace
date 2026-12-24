@@ -16,6 +16,10 @@ export interface UserReview {
   updated_at: number | null;
   review_title: string | null;
   moderation_notes: string | null;
+  /** Set while an admin has sent the review back (migration 0044); status is then 'rejected'. */
+  sent_back_at: number | null;
+  sent_back_reason: string | null;
+  sent_back_note: string | null;
   has_open_dispute: number | boolean;
   verification_status: VerificationStatus | null;
   verification_rejection_reason: string | null;
@@ -48,6 +52,9 @@ export async function GET(context: APIContext): Promise<Response> {
         r.updated_at,
         r.review_title,
         r.moderation_notes,
+        r.sent_back_at,
+        r.sent_back_reason,
+        r.sent_back_note,
         CASE WHEN d.id IS NOT NULL THEN 1 ELSE 0 END as has_open_dispute,
         -- The latest proof-of-address document, so the profile can say it is waiting or why
         -- it was not accepted. Latest is the newest upload, the later row on a tie. The reason

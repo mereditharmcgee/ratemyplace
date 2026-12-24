@@ -1,6 +1,6 @@
 # `migrations/` — D1 Schema Changes
 
-Cloudflare D1 (SQLite). 38 migrations, `0001` through `0038`.
+Cloudflare D1 (SQLite). Migrations `0001` through `0038`, then `0040` to `0045` (`0039` belongs to another branch; see the `0040`, `0041` to `0044` and `0045` notes below).
 
 ---
 
@@ -307,6 +307,52 @@ The second should list `idx_audit_action`, `idx_audit_admin`, `idx_audit_created
 `idx_audit_entity`, and not `audit_logs_v5`. `0037` and `0038` are independent and can be
 applied in either order.
 
+**`0040` (parcel privacy) is NOT applied anywhere yet.** `0037` and `0038` came from
+`feat/tenant-protections` (applied to production 2026-11-17) and `0039` is reserved, so the next
+number used was `0040`. It is one `CREATE TABLE IF NOT EXISTS parcel_privacy` and five `CREATE INDEX IF NOT
+EXISTS` (two of them expression indexes on `building_owners`): additive and idempotent, and no
+live code reads them, so it can be applied before the code that uses it deploys. It holds the
+data dashboard's owner-occupant flag and small-building flag per parcel, and, on flagged parcels
+only, the site's owner key of the flagged owner (a CHECK keeps it NULL everywhere else). The
+export CSV and the generated SQL therefore name flagged owners: keep both private. Until the
+table is loaded, the site treats every parcel as unknown: a person's owner of record name is
+hidden and every reviewed building is displayed as small. Fill it in three steps, none of which
+touch production on their own: run `dashboard/pipeline/export_parcel_privacy.py` (writes a
+private CSV outside the repo), then `npx tsx scripts/parcel-privacy-sql.ts --in <csv> --out <sql>`
+(writes the SQL, never runs it), then apply the migration and the SQL by hand with
+`wrangler d1 execute ratemyplace-db --remote --file`. The load ends with a `DELETE` of rows from
+older snapshots, so re-running it with a newer export replaces the table.
+
+**`0041` to `0044` (moderator tools, privacy round 1) are NOT applied anywhere yet.** Apply all
+four with `wrangler d1 execute ratemyplace-db --remote --file`, in order, BEFORE the code that
+uses them is pushed or previewed (previews share the production D1 binding). The live code reads
+and writes none of the new values, so each is safe to apply first. Back up `audit_logs` and
+`notifications` first and compare row counts after.
+
+- `0041` rebuilds `audit_logs` (create `audit_logs_v6`, copy every row with its id, drop, rename,
+  recreate the four indexes). Its CHECK list is `0038`'s (from `feat/tenant-protections`,
+  `verification_viewed` included) plus `review_redacted`, `review_redaction_undone`,
+  `review_sent_back` and `review_landlord_updated`. It runs on `0030`'s table or `0038`'s.
+- `0042` rebuilds `notifications` the same way (`notifications_v3`, two indexes). Its CHECK list
+  is `0037`'s plus `review_sent_back`. It runs on `0021`'s table or `0037`'s.
+- `0043` adds `review_redactions` and `review_revisions`: `CREATE ... IF NOT EXISTS` only,
+  idempotent.
+- `0044` adds four nullable columns to `reviews` (`sent_back_at`, `sent_back_reason` with a
+  CHECK of the five reasons, `sent_back_by`, `sent_back_note`). ALTER TABLE ADD COLUMN, so NOT
+  re-runnable: check `PRAGMA table_info(reviews)` first.
+
+A later rebuild of either table starts from `0041`'s or `0042`'s list.
+
+**`0045` (sitemap lastmod overrides, privacy round 1 piece 7) is NOT applied anywhere yet.** One
+`CREATE TABLE IF NOT EXISTS sitemap_lastmod_overrides`: additive and idempotent, and
+`src/lib/sitemap.ts` falls back to its old dates while the table is missing, so it can be
+applied before or after the code. Its rows come from `scripts/sitemap-lastmod-sql.ts`, which
+reads private `--json` exports of read-only SELECTs (`scripts/sql/sitemap-lastmod/`) and writes
+an `INSERT OR REPLACE` file outside the repo; it never runs anything. Apply that file by hand
+after `0045`. Never bump `buildings.updated_at` for this: it means "an admin edited this".
+`src/lib/__tests__/moderationMigrations.test.ts` holds `0037`'s and `0038`'s lists as fixtures
+and fails if a rebuilt list stops being a superset of them.
+
 **`app_settings` keys in use.** The table is a key/value store for operator switches; the
 records pipeline owns four, defined once in `SETTING_KEYS` in `src/lib/records/settings.ts`:
 
@@ -393,12 +439,15 @@ Dropping a column that deployed code still reads takes the site down.
 | `reviews` | 27 rating columns + tenancy, unit type, rent, free text, status |
 | `verification_images`, `verification_tokens` | Proof-of-address pipeline, email tokens |
 | `disputes` | Landlord dispute submissions and resolutions |
-| `audit_logs` | Destructive admin actions, old value → new value, and every admin view of a proof-of-address document (`verification_viewed`, 0038) |
-| `notifications` | In-app tenant notifications. `event_type` is CHECKed: the four review and dispute events, plus `verification_approved` and `verification_rejected` (0037) |
+| `audit_logs` | Destructive admin actions, old value → new value, every admin view of a proof-of-address document (`verification_viewed`, 0038), and the moderator tools' actions (0041) |
+| `notifications` | In-app tenant notifications. `event_type` is CHECKed: the four review and dispute events, plus `verification_approved` and `verification_rejected` (0037) and `review_sent_back` (0042) |
+| `review_redactions` | Moderator redactions of a review: the hidden text kept privately, its position and hash, who, when, a note, and the undo. Applied at render time; the review row is never changed (0043) |
+| `review_revisions` | The previous version of a review, as JSON, saved before each author edit (0043) |
 | `saved_buildings` | Bookmarks |
 | `record_pulls`, `building_records` | Public building records from city open data. `record_pulls` is insert-only provenance, one row per source run; `building_records` holds the typed JSON payloads, unique on `(building_id, kind, source_key)` |
 | `record_corrections` | Public "report a record error" claims and their resolutions. Stores the claim and an optional email, nothing else about the filer |
 | `building_owners` | The assessor's owner of record, one row per building (newest fiscal year), with its normalized key and entity/residential flags; read by the owner of record list and landlord search (0034) |
+| `parcel_privacy` | The data dashboard's per-parcel `owner_hidden` and `small_building` flags, loaded from its export; decides whether an owner of record name shows and how reviews on small buildings display (0040) |
 | `records_queue` | Pending record pulls, one pending row per building, with reason and priority; drained by the records-scheduler Worker (sub-project C) |
 | `app_settings` | Operator switches, e.g. `records_fill_paused` |
 | `rate_limits` | Fail-closed rate limiting, keyed and windowed |

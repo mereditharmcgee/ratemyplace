@@ -12,6 +12,7 @@ import {
   squareFootageBand,
   squareFootageRangeLabel,
 } from '../reviewDisplay';
+import { redactReview } from '../redaction';
 import { containsExactNumber } from './helpers/exactNumbers';
 
 /**
@@ -174,9 +175,11 @@ const baseReview = {
   landlord_maintenance: 3,
 };
 
+// The card withholds any review that has not been through redactReview, so each one goes
+// through it with no redactions, as a page's redactReviews would hand it over.
 async function renderCard(review: Record<string, unknown>): Promise<string> {
   const container = await AstroContainer.create();
-  return container.renderToString(ReviewCard, { props: { review } });
+  return container.renderToString(ReviewCard, { props: { review: redactReview(review, []) } });
 }
 
 function text(html: string): string {
@@ -227,6 +230,8 @@ const RENT_SIZE_READERS: Record<string, string> = {
   'src/lib/reviewEdit.ts': 'edit write rules',
   'src/lib/reviewDisplay.ts': 'the range helpers',
   'src/lib/exampleReview.ts': 'made-up example data that ReviewCard turns into ranges (signupExampleReview.test.ts)',
+  'src/lib/redactionFields.ts': 'names the fields a moderator can hide; never formats a value for a public page',
+  'src/lib/reviewRevisions.ts': 'admin-only snapshots of the edited columns',
   'src/components/reviews/ReviewCard.astro': 'public: ranges only',
   'src/pages/building/[slug].astro': 'public: ranges only',
 };

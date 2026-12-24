@@ -1,5 +1,6 @@
 import type { APIContext } from 'astro';
 import { getDB } from '../../../lib/db';
+import { notificationMessage } from '../../../lib/notifications';
 
 interface Notification {
   id: number;
@@ -25,14 +26,26 @@ export async function GET(context: APIContext): Promise<Response> {
   try {
     const db = getDB(context);
 
+    // The building's address comes along for messages built at read time (a send-back's is
+    // the owner's slot, see notificationMessage); every other message is the stored one.
     const { results } = await db
       .prepare(
-        'SELECT id, event_type, review_id, message, read_at, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50'
+        `SELECT n.id, n.event_type, n.review_id, n.message, n.read_at, n.created_at, b.address AS building_address
+         FROM notifications n
+         LEFT JOIN reviews r ON r.id = n.review_id
+         LEFT JOIN buildings b ON b.id = r.building_id
+         WHERE n.user_id = ?
+         ORDER BY n.created_at DESC LIMIT 50`
       )
       .bind(context.locals.user.id)
-      .all<Notification>();
+      .all<Notification & { building_address: string | null }>();
 
-    return new Response(JSON.stringify({ notifications: results }), {
+    const notifications: Notification[] = (results ?? []).map(({ building_address, ...row }) => ({
+      ...row,
+      message: notificationMessage({ ...row, building_address }),
+    }));
+
+    return new Response(JSON.stringify({ notifications }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });

@@ -1,5 +1,7 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import reactRenderer from '@astrojs/react/server.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import BuildingPage from '../../pages/building/[slug].astro';
 import LandlordPage from '../../pages/landlord/[slug].astro';
@@ -172,6 +174,9 @@ function namedPartyDb(): TestD1Database {
       ('r-r1', 'b-r1', 'approved', 4.0, 4.0, 'yes', 0, 'current', 1, '1br', '1', 'One', 2137, 817),
       ('r-r2', 'b-r2', 'approved', 3.6, 3.6, 'yes', 0, 'current', 2, '2br', '2', 'Two', 2611, 1133);
   `);
+  // The pages withhold every card when review_redactions cannot be read (lib/redaction.ts), so
+  // the table comes from its migration, empty: no redactions, every card shown.
+  database.exec(readFileSync(join(process.cwd(), 'migrations', '0043_review_redactions_and_revisions.sql'), 'utf8'));
   return new TestD1Database(database);
 }
 

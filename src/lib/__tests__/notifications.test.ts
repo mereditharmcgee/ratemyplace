@@ -44,6 +44,8 @@ describe('createNotification', () => {
       dispute_resolved: `The dispute on your review of ${address} has been resolved.`,
       verification_approved: `We verified your tenancy at ${address}. Your review now has a Verified badge.`,
       verification_rejected: `We could not verify your tenancy at ${address} with the document you sent. See My Reviews for what to do next.`,
+      // Stores only the reason code and note; the sentence is built when read (notificationMessage).
+      review_sent_back: JSON.stringify({ reason: null, note: null }),
     };
 
     for (const [eventType, expectedMessage] of Object.entries(expectedMessages)) {
@@ -80,7 +82,7 @@ describe('createNotification', () => {
 
   it('EVENT_MESSAGES maps each NotificationEventType to a function returning a string containing the address', () => {
     const address = 'Test Building, 1 Park St';
-    const eventTypes: NotificationEventType[] = [
+    const eventTypes: Array<keyof typeof EVENT_MESSAGES> = [
       'review_approved',
       'review_rejected',
       'review_disputed',

@@ -2,6 +2,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
 import ReviewCard from '../../components/reviews/ReviewCard.astro';
 import { getCurrentYear } from '../privacy';
+import { redactReview } from '../redaction'; // a page hands ReviewCard its rows after redactReviews (no redactions here)
 
 /** The season chip on a review card shows a tenancy range that runs forward in time. */
 
@@ -20,7 +21,7 @@ const baseReview = {
 
 async function render(review: Record<string, unknown>): Promise<string> {
   const container = await AstroContainer.create();
-  return container.renderToString(ReviewCard, { props: { review } });
+  return container.renderToString(ReviewCard, { props: { review: redactReview(review, []), smallBuilding: false } });
 }
 
 function text(html: string): string {

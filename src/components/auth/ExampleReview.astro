@@ -6,13 +6,19 @@
 import ReviewCard from '../reviews/ReviewCard.astro';
 import { EXAMPLE_REVIEW_COPY, exampleReview } from '../../lib/exampleReview';
 import { getCurrentYear } from '../../lib/privacy';
+import { redactReview } from '../../lib/redaction';
 
 interface Props {
   class?: string;
 }
 
 const { class: className } = Astro.props;
-const review = exampleReview(getCurrentYear());
+// The card withholds any review that has not been through redactReview (lib/redaction.ts). The
+// example has no row, so no moderator redaction can apply to it: an empty list shows it whole.
+const review = redactReview(exampleReview(getCurrentYear()), []);
+// The fullest card a reader can see, matching EXAMPLE_REVIEW_COPY.shown ("by season and year").
+// A small building shows less: years only, and no tenant-status line (lib/reviewPrivacy.ts).
+const smallBuilding = false;
 ---
 
 <section class:list={['w-full', className]} aria-labelledby="example-review-heading" data-example-review>
@@ -24,5 +30,5 @@ const review = exampleReview(getCurrentYear());
       {EXAMPLE_REVIEW_COPY.label}
     </span>
   </p>
-  <ReviewCard review={review} />
+  <ReviewCard review={review} smallBuilding={smallBuilding} />
 </section>

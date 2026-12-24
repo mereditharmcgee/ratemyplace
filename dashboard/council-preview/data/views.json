@@ -1,0 +1,1507 @@
+{
+ "provenance": {
+  "engine_commit": "447a56079f5d6e2cf6f3cf670007ccbff391094b",
+  "snapshot_manifest_sha256": "88da0cf92decafc72c2dada1f137f7cc1a23556a6cb0a584229f54d0a55d7b46",
+  "ward_layer_manifest_sha256": "bccb43e89e5775952f0f97a61bddddab8745d8d5b0545975d9ecd50f0068263a",
+  "input_files_sha256": {
+   "results.csv": "c154904cc21be85d01b756982675fe63de8f465947ec2bd5aa3223160795e3a5",
+   "views_aggregates.json": "6142e62c0ec7e780341a8727237438c76ae6ccb680d441e5f26358c117d5c18a",
+   "ward_boundaries.geojson": "af85a4f2e33e22210065806c4bb130f80f8fca9eb18576b892989d7606e8e23a",
+   "council_districts.geojson": "ef7fbe241cb8d764c7821e5809773aa841df365147912443e3261fa490993306"
+  }
+ },
+ "wards": [
+  {
+   "ward": 1,
+   "split": false,
+   "complaints": {
+    "n": 178,
+    "units": 9789,
+    "rate": 18.18367555419348
+   },
+   "citations": {
+    "n": 263,
+    "units": 9789,
+    "rate": 26.86689140872408
+   },
+   "pieces": [],
+   "district": 1
+  },
+  {
+   "ward": 2,
+   "split": false,
+   "complaints": {
+    "n": 34,
+    "units": 2427,
+    "rate": 14.009064688916357
+   },
+   "citations": {
+    "n": 23,
+    "units": 2427,
+    "rate": 9.476720230737536
+   },
+   "pieces": [],
+   "district": 1
+  },
+  {
+   "ward": 3,
+   "split": true,
+   "complaints": {
+    "n": 108,
+    "units": 9419,
+    "rate": 11.466185369996815
+   },
+   "citations": {
+    "n": 59,
+    "units": 9419,
+    "rate": 6.263934600276038
+   },
+   "pieces": [
+    {
+     "district": 1,
+     "complaints": {
+      "n": 72,
+      "units": 5075,
+      "rate": 14.187192118226601
+     },
+     "citations": {
+      "n": 15,
+      "units": 5075,
+      "rate": 2.955665024630542
+     }
+    },
+    {
+     "district": 2,
+     "complaints": {
+      "n": 15,
+      "units": 2285,
+      "rate": 6.564551422319475
+     },
+     "citations": {
+      "n": 29,
+      "units": 2285,
+      "rate": 12.691466083150985
+     }
+    },
+    {
+     "district": 3,
+     "complaints": {
+      "n": 6,
+      "units": 642,
+      "rate": 9.345794392523365
+     },
+     "citations": {
+      "n": 8,
+      "units": 642,
+      "rate": 12.461059190031152
+     }
+    },
+    {
+     "district": 8,
+     "complaints": {
+      "n": 15,
+      "units": 1417,
+      "rate": 10.585744530698658
+     },
+     "citations": {
+      "n": 7,
+      "units": 1417,
+      "rate": 4.940014114326041
+     }
+    }
+   ]
+  },
+  {
+   "ward": 4,
+   "split": true,
+   "complaints": {
+    "n": 75,
+    "units": 4920,
+    "rate": 15.24390243902439
+   },
+   "citations": {
+    "n": 44,
+    "units": 4920,
+    "rate": 8.94308943089431
+   },
+   "pieces": [
+    {
+     "district": 2,
+     "complaints": {
+      "n": 16,
+      "units": 1521,
+      "rate": 10.51939513477975
+     },
+     "citations": {
+      "n": 10,
+      "units": 1521,
+      "rate": 6.574621959237344
+     }
+    },
+    {
+     "district": 7,
+     "complaints": {
+      "n": 50,
+      "units": 2528,
+      "rate": 19.77848101265823
+     },
+     "citations": {
+      "n": 24,
+      "units": 2528,
+      "rate": 9.49367088607595
+     }
+    },
+    {
+     "district": 8,
+     "complaints": {
+      "n": 9,
+      "units": 871,
+      "rate": 10.332950631458095
+     },
+     "citations": {
+      "n": 10,
+      "units": 871,
+      "rate": 11.481056257175661
+     }
+    }
+   ]
+  },
+  {
+   "ward": 5,
+   "split": true,
+   "complaints": {
+    "n": 182,
+    "units": 11448,
+    "rate": 15.897973445143256
+   },
+   "citations": {
+    "n": 107,
+    "units": 11448,
+    "rate": 9.3466107617051
+   },
+   "pieces": [
+    {
+     "district": 2,
+     "complaints": {
+      "n": 19,
+      "units": 1235,
+      "rate": 15.384615384615385
+     },
+     "citations": {
+      "n": 5,
+      "units": 1235,
+      "rate": 4.048582995951417
+     }
+    },
+    {
+     "district": 8,
+     "complaints": {
+      "n": 163,
+      "units": 10213,
+      "rate": 15.960050915499853
+     },
+     "citations": {
+      "n": 102,
+      "units": 10213,
+      "rate": 9.987271125036719
+     }
+    }
+   ]
+  },
+  {
+   "ward": 6,
+   "split": false,
+   "complaints": {
+    "n": 96,
+    "units": 5995,
+    "rate": 16.013344453711426
+   },
+   "citations": {
+    "n": 49,
+    "units": 5995,
+    "rate": 8.17347789824854
+   },
+   "pieces": [],
+   "district": 2
+  },
+  {
+   "ward": 7,
+   "split": true,
+   "complaints": {
+    "n": 123,
+    "units": 4993,
+    "rate": 24.634488283597037
+   },
+   "citations": {
+    "n": 127,
+    "units": 4993,
+    "rate": 25.435609853795313
+   },
+   "pieces": [
+    {
+     "district": 2,
+     "complaints": {
+      "n": 82,
+      "units": 3429,
+      "rate": 23.913677456984544
+     },
+     "citations": {
+      "n": 65,
+      "units": 3429,
+      "rate": 18.955963837853602
+     }
+    },
+    {
+     "district": 3,
+     "complaints": {
+      "n": 41,
+      "units": 1564,
+      "rate": 26.214833759590793
+     },
+     "citations": {
+      "n": 62,
+      "units": 1564,
+      "rate": 39.64194373401534
+     }
+    }
+   ]
+  },
+  {
+   "ward": 8,
+   "split": true,
+   "complaints": {
+    "n": 67,
+    "units": 1973,
+    "rate": 33.95843892549417
+   },
+   "citations": {
+    "n": 67,
+    "units": 1973,
+    "rate": 33.95843892549417
+   },
+   "pieces": [
+    {
+     "district": 2,
+     "complaints": {
+      "n": 5,
+      "units": 161,
+      "rate": 31.055900621118013
+     },
+     "citations": {
+      "n": 1,
+      "units": 161,
+      "rate": 6.211180124223603
+     }
+    },
+    {
+     "district": 3,
+     "complaints": {
+      "n": 25,
+      "units": 643,
+      "rate": 38.88024883359253
+     },
+     "citations": {
+      "n": 32,
+      "units": 643,
+      "rate": 49.766718506998444
+     }
+    },
+    {
+     "district": 7,
+     "complaints": {
+      "n": 37,
+      "units": 1169,
+      "rate": 31.65098374679213
+     },
+     "citations": {
+      "n": 34,
+      "units": 1169,
+      "rate": 29.0846877673225
+     }
+    }
+   ]
+  },
+  {
+   "ward": 9,
+   "split": true,
+   "complaints": {
+    "n": 61,
+    "units": 1952,
+    "rate": 31.25
+   },
+   "citations": {
+    "n": 25,
+    "units": 1952,
+    "rate": 12.807377049180328
+   },
+   "pieces": [
+    {
+     "district": 2,
+     "complaints": {
+      "n": 6,
+      "units": 276,
+      "rate": 21.73913043478261
+     },
+     "citations": {
+      "n": 0,
+      "units": 276,
+      "rate": 0.0
+     }
+    },
+    {
+     "district": 7,
+     "complaints": {
+      "n": 55,
+      "units": 1676,
+      "rate": 32.81622911694511
+     },
+     "citations": {
+      "n": 25,
+      "units": 1676,
+      "rate": 14.916467780429594
+     }
+    }
+   ]
+  },
+  {
+   "ward": 10,
+   "split": true,
+   "complaints": {
+    "n": 156,
+    "units": 3767,
+    "rate": 41.41226440138041
+   },
+   "citations": {
+    "n": 149,
+    "units": 3767,
+    "rate": 39.554021767985134
+   },
+   "pieces": [
+    {
+     "district": 6,
+     "complaints": {
+      "n": 76,
+      "units": 1837,
+      "rate": 41.37180185084377
+     },
+     "citations": {
+      "n": 74,
+      "units": 1837,
+      "rate": 40.28307022318998
+     }
+    },
+    {
+     "district": 8,
+     "complaints": {
+      "n": 80,
+      "units": 1930,
+      "rate": 41.45077720207254
+     },
+     "citations": {
+      "n": 75,
+      "units": 1930,
+      "rate": 38.86010362694301
+     }
+    }
+   ]
+  },
+  {
+   "ward": 11,
+   "split": true,
+   "complaints": {
+    "n": 106,
+    "units": 3501,
+    "rate": 30.27706369608683
+   },
+   "citations": {
+    "n": 187,
+    "units": 3501,
+    "rate": 53.413310482719226
+   },
+   "pieces": [
+    {
+     "district": 6,
+     "complaints": {
+      "n": 68,
+      "units": 2641,
+      "rate": 25.74782279439606
+     },
+     "citations": {
+      "n": 121,
+      "units": 2641,
+      "rate": 45.81597879591064
+     }
+    },
+    {
+     "district": 7,
+     "complaints": {
+      "n": 38,
+      "units": 860,
+      "rate": 44.18604651162791
+     },
+     "citations": {
+      "n": 66,
+      "units": 860,
+      "rate": 76.74418604651163
+     }
+    }
+   ]
+  },
+  {
+   "ward": 12,
+   "split": false,
+   "complaints": {
+    "n": 120,
+    "units": 3042,
+    "rate": 39.447731755424066
+   },
+   "citations": {
+    "n": 157,
+    "units": 3042,
+    "rate": 51.61078238001315
+   },
+   "pieces": [],
+   "district": 7
+  },
+  {
+   "ward": 13,
+   "split": true,
+   "complaints": {
+    "n": 115,
+    "units": 3915,
+    "rate": 29.374201787994892
+   },
+   "citations": {
+    "n": 112,
+    "units": 3915,
+    "rate": 28.607918263090678
+   },
+   "pieces": [
+    {
+     "district": 3,
+     "complaints": {
+      "n": 79,
+      "units": 2928,
+      "rate": 26.98087431693989
+     },
+     "citations": {
+      "n": 66,
+      "units": 2928,
+      "rate": 22.540983606557376
+     }
+    },
+    {
+     "district": 7,
+     "complaints": {
+      "n": 36,
+      "units": 987,
+      "rate": 36.474164133738604
+     },
+     "citations": {
+      "n": 46,
+      "units": 987,
+      "rate": 46.605876393110435
+     }
+    }
+   ]
+  },
+  {
+   "ward": 14,
+   "split": true,
+   "complaints": {
+    "n": 310,
+    "units": 6408,
+    "rate": 48.37702871410737
+   },
+   "citations": {
+    "n": 444,
+    "units": 6408,
+    "rate": 69.28838951310861
+   },
+   "pieces": [
+    {
+     "district": 4,
+     "complaints": {
+      "n": 264,
+      "units": 5879,
+      "rate": 44.9055961898282
+     },
+     "citations": {
+      "n": 411,
+      "units": 5879,
+      "rate": 69.90984861370981
+     }
+    },
+    {
+     "district": 5,
+     "complaints": {
+      "n": 46,
+      "units": 529,
+      "rate": 86.95652173913044
+     },
+     "citations": {
+      "n": 33,
+      "units": 529,
+      "rate": 62.38185255198488
+     }
+    }
+   ]
+  },
+  {
+   "ward": 15,
+   "split": true,
+   "complaints": {
+    "n": 144,
+    "units": 4228,
+    "rate": 34.058656575212865
+   },
+   "citations": {
+    "n": 241,
+    "units": 4228,
+    "rate": 57.000946073793756
+   },
+   "pieces": [
+    {
+     "district": 3,
+     "complaints": {
+      "n": 76,
+      "units": 2697,
+      "rate": 28.17945865776789
+     },
+     "citations": {
+      "n": 142,
+      "units": 2697,
+      "rate": 52.65109380793474
+     }
+    },
+    {
+     "district": 4,
+     "complaints": {
+      "n": 68,
+      "units": 1531,
+      "rate": 44.41541476159373
+     },
+     "citations": {
+      "n": 99,
+      "units": 1531,
+      "rate": 64.66361854996734
+     }
+    }
+   ]
+  },
+  {
+   "ward": 16,
+   "split": false,
+   "complaints": {
+    "n": 184,
+    "units": 5143,
+    "rate": 35.776783978222824
+   },
+   "citations": {
+    "n": 222,
+    "units": 5143,
+    "rate": 43.16546762589928
+   },
+   "pieces": [],
+   "district": 3
+  },
+  {
+   "ward": 17,
+   "split": true,
+   "complaints": {
+    "n": 207,
+    "units": 5151,
+    "rate": 40.1863715783343
+   },
+   "citations": {
+    "n": 313,
+    "units": 5151,
+    "rate": 60.76490001941371
+   },
+   "pieces": [
+    {
+     "district": 3,
+     "complaints": {
+      "n": 8,
+      "units": 274,
+      "rate": 29.197080291970803
+     },
+     "citations": {
+      "n": 5,
+      "units": 274,
+      "rate": 18.248175182481752
+     }
+    },
+    {
+     "district": 4,
+     "complaints": {
+      "n": 199,
+      "units": 4877,
+      "rate": 40.803772811154396
+     },
+     "citations": {
+      "n": 308,
+      "units": 4877,
+      "rate": 63.15357801927414
+     }
+    }
+   ]
+  },
+  {
+   "ward": 18,
+   "split": true,
+   "complaints": {
+    "n": 254,
+    "units": 8331,
+    "rate": 30.488536790301286
+   },
+   "citations": {
+    "n": 341,
+    "units": 8331,
+    "rate": 40.931460809026525
+   },
+   "pieces": [
+    {
+     "district": 4,
+     "complaints": {
+      "n": 17,
+      "units": 811,
+      "rate": 20.96177558569667
+     },
+     "citations": {
+      "n": 13,
+      "units": 811,
+      "rate": 16.029593094944513
+     }
+    },
+    {
+     "district": 5,
+     "complaints": {
+      "n": 237,
+      "units": 7520,
+      "rate": 31.51595744680851
+     },
+     "citations": {
+      "n": 328,
+      "units": 7520,
+      "rate": 43.61702127659574
+     }
+    }
+   ]
+  },
+  {
+   "ward": 19,
+   "split": true,
+   "complaints": {
+    "n": 97,
+    "units": 4148,
+    "rate": 23.3847637415622
+   },
+   "citations": {
+    "n": 158,
+    "units": 4148,
+    "rate": 38.09064609450338
+   },
+   "pieces": [
+    {
+     "district": 4,
+     "complaints": {
+      "n": 5,
+      "units": 206,
+      "rate": 24.271844660194176
+     },
+     "citations": {
+      "n": 0,
+      "units": 206,
+      "rate": 0.0
+     }
+    },
+    {
+     "district": 5,
+     "complaints": {
+      "n": 21,
+      "units": 1115,
+      "rate": 18.83408071748879
+     },
+     "citations": {
+      "n": 36,
+      "units": 1115,
+      "rate": 32.28699551569507
+     }
+    },
+    {
+     "district": 6,
+     "complaints": {
+      "n": 71,
+      "units": 2827,
+      "rate": 25.11496285815352
+     },
+     "citations": {
+      "n": 122,
+      "units": 2827,
+      "rate": 43.15528829147506
+     }
+    }
+   ]
+  },
+  {
+   "ward": 20,
+   "split": true,
+   "complaints": {
+    "n": 83,
+    "units": 5458,
+    "rate": 15.207035544155369
+   },
+   "citations": {
+    "n": 76,
+    "units": 5458,
+    "rate": 13.924514474166362
+   },
+   "pieces": [
+    {
+     "district": 5,
+     "complaints": {
+      "n": 20,
+      "units": 1779,
+      "rate": 11.242270938729623
+     },
+     "citations": {
+      "n": 17,
+      "units": 1779,
+      "rate": 9.55593029792018
+     }
+    },
+    {
+     "district": 6,
+     "complaints": {
+      "n": 63,
+      "units": 3679,
+      "rate": 17.1242185376461
+     },
+     "citations": {
+      "n": 59,
+      "units": 3679,
+      "rate": 16.0369665670019
+     }
+    }
+   ]
+  },
+  {
+   "ward": 21,
+   "split": true,
+   "complaints": {
+    "n": 349,
+    "units": 11603,
+    "rate": 30.078427992760492
+   },
+   "citations": {
+    "n": 309,
+    "units": 11603,
+    "rate": 26.631043695595967
+   },
+   "pieces": [
+    {
+     "district": 8,
+     "complaints": {
+      "n": 25,
+      "units": 1022,
+      "rate": 24.461839530332682
+     },
+     "citations": {
+      "n": 15,
+      "units": 1022,
+      "rate": 14.677103718199609
+     }
+    },
+    {
+     "district": 9,
+     "complaints": {
+      "n": 324,
+      "units": 10581,
+      "rate": 30.620924298270484
+     },
+     "citations": {
+      "n": 294,
+      "units": 10581,
+      "rate": 27.785653529912107
+     }
+    }
+   ]
+  },
+  {
+   "ward": 22,
+   "split": false,
+   "complaints": {
+    "n": 241,
+    "units": 7801,
+    "rate": 30.893475195487756
+   },
+   "citations": {
+    "n": 173,
+    "units": 7801,
+    "rate": 22.176644019997436
+   },
+   "pieces": [],
+   "district": 9
+  }
+ ],
+ "boston": {
+  "complaints": {
+   "n": 3290,
+   "units": 125776,
+   "rate": 26.157613535173642
+  },
+  "citations": {
+   "n": 3646,
+   "units": 125776,
+   "rate": 28.988042233812493
+  }
+ },
+ "types_2025": {
+  "buckets": [
+   "heat",
+   "pests_interior",
+   "utilities",
+   "mold_ventilation",
+   "living_conditions",
+   "maintenance",
+   "unsafe_dangerous",
+   "other_living"
+  ],
+  "areas": {
+   "1": {
+    "heat": 14,
+    "pests_interior": 106,
+    "utilities": 17,
+    "mold_ventilation": 9,
+    "living_conditions": 88,
+    "maintenance": 20,
+    "unsafe_dangerous": 30,
+    "other_living": 0
+   },
+   "2": {
+    "heat": 10,
+    "pests_interior": 130,
+    "utilities": 12,
+    "mold_ventilation": 4,
+    "living_conditions": 55,
+    "maintenance": 15,
+    "unsafe_dangerous": 11,
+    "other_living": 2
+   },
+   "3": {
+    "heat": 40,
+    "pests_interior": 164,
+    "utilities": 27,
+    "mold_ventilation": 13,
+    "living_conditions": 124,
+    "maintenance": 30,
+    "unsafe_dangerous": 21,
+    "other_living": 0
+   },
+   "4": {
+    "heat": 77,
+    "pests_interior": 113,
+    "utilities": 55,
+    "mold_ventilation": 12,
+    "living_conditions": 236,
+    "maintenance": 41,
+    "unsafe_dangerous": 17,
+    "other_living": 2
+   },
+   "5": {
+    "heat": 50,
+    "pests_interior": 62,
+    "utilities": 34,
+    "mold_ventilation": 13,
+    "living_conditions": 125,
+    "maintenance": 30,
+    "unsafe_dangerous": 10,
+    "other_living": 0
+   },
+   "6": {
+    "heat": 33,
+    "pests_interior": 82,
+    "utilities": 24,
+    "mold_ventilation": 9,
+    "living_conditions": 95,
+    "maintenance": 20,
+    "unsafe_dangerous": 14,
+    "other_living": 1
+   },
+   "7": {
+    "heat": 55,
+    "pests_interior": 85,
+    "utilities": 16,
+    "mold_ventilation": 11,
+    "living_conditions": 118,
+    "maintenance": 32,
+    "unsafe_dangerous": 19,
+    "other_living": 0
+   },
+   "8": {
+    "heat": 37,
+    "pests_interior": 116,
+    "utilities": 9,
+    "mold_ventilation": 11,
+    "living_conditions": 79,
+    "maintenance": 25,
+    "unsafe_dangerous": 12,
+    "other_living": 3
+   },
+   "9": {
+    "heat": 92,
+    "pests_interior": 242,
+    "utilities": 34,
+    "mold_ventilation": 7,
+    "living_conditions": 139,
+    "maintenance": 34,
+    "unsafe_dangerous": 14,
+    "other_living": 3
+   },
+   "boston": {
+    "heat": 408,
+    "pests_interior": 1100,
+    "utilities": 228,
+    "mold_ventilation": 89,
+    "living_conditions": 1059,
+    "maintenance": 247,
+    "unsafe_dangerous": 148,
+    "other_living": 11
+   }
+  }
+ },
+ "heat": {
+  "months": [
+   "2023-01",
+   "2023-02",
+   "2023-03",
+   "2023-04",
+   "2023-05",
+   "2023-06",
+   "2023-07",
+   "2023-08",
+   "2023-09",
+   "2023-10",
+   "2023-11",
+   "2023-12",
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12",
+   "2025-01",
+   "2025-02",
+   "2025-03",
+   "2025-04",
+   "2025-05",
+   "2025-06",
+   "2025-07",
+   "2025-08",
+   "2025-09",
+   "2025-10",
+   "2025-11",
+   "2025-12",
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10"
+  ],
+  "last_complete_month": "2026-10",
+  "areas": {
+   "1": [
+    6,
+    5,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    5,
+    0,
+    3,
+    2,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    0,
+    2,
+    3,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    3,
+    3,
+    9,
+    6,
+    8,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "2": [
+    1,
+    2,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    3,
+    3,
+    9,
+    3,
+    2,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    4,
+    2,
+    2,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    1,
+    1,
+    16,
+    5,
+    3,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "3": [
+    9,
+    8,
+    5,
+    0,
+    2,
+    1,
+    1,
+    0,
+    2,
+    6,
+    4,
+    4,
+    11,
+    8,
+    1,
+    2,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    2,
+    14,
+    4,
+    6,
+    2,
+    2,
+    0,
+    3,
+    0,
+    0,
+    1,
+    6,
+    5,
+    11,
+    15,
+    16,
+    2,
+    5,
+    1,
+    0,
+    1,
+    0,
+    1,
+    3
+   ],
+   "4": [
+    15,
+    34,
+    7,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    3,
+    19,
+    4,
+    24,
+    10,
+    3,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    5,
+    4,
+    18,
+    20,
+    12,
+    6,
+    2,
+    0,
+    1,
+    0,
+    1,
+    1,
+    9,
+    8,
+    17,
+    34,
+    17,
+    2,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    13
+   ],
+   "5": [
+    10,
+    25,
+    1,
+    6,
+    1,
+    0,
+    0,
+    0,
+    0,
+    4,
+    13,
+    6,
+    12,
+    7,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    2,
+    3,
+    2,
+    9,
+    11,
+    5,
+    2,
+    3,
+    1,
+    3,
+    0,
+    0,
+    1,
+    9,
+    5,
+    10,
+    15,
+    11,
+    4,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1
+   ],
+   "6": [
+    5,
+    13,
+    4,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    2,
+    0,
+    2,
+    5,
+    1,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    1,
+    1,
+    4,
+    6,
+    4,
+    1,
+    4,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    6,
+    5,
+    9,
+    4,
+    9,
+    0,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2
+   ],
+   "7": [
+    3,
+    13,
+    5,
+    0,
+    1,
+    2,
+    1,
+    0,
+    1,
+    3,
+    9,
+    5,
+    14,
+    4,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    4,
+    8,
+    7,
+    18,
+    3,
+    5,
+    2,
+    2,
+    0,
+    0,
+    2,
+    0,
+    4,
+    8,
+    11,
+    27,
+    13,
+    3,
+    2,
+    2,
+    0,
+    0,
+    0,
+    0,
+    2
+   ],
+   "8": [
+    11,
+    18,
+    5,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    8,
+    9,
+    8,
+    5,
+    8,
+    2,
+    2,
+    1,
+    4,
+    0,
+    0,
+    0,
+    6,
+    3,
+    7,
+    11,
+    5,
+    6,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    11,
+    19,
+    16,
+    1,
+    3,
+    3,
+    0,
+    0,
+    0,
+    0,
+    4
+   ],
+   "9": [
+    5,
+    21,
+    4,
+    5,
+    0,
+    0,
+    0,
+    0,
+    3,
+    4,
+    14,
+    14,
+    15,
+    6,
+    3,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    14,
+    5,
+    6,
+    27,
+    12,
+    5,
+    4,
+    2,
+    1,
+    0,
+    0,
+    0,
+    13,
+    9,
+    19,
+    20,
+    15,
+    12,
+    11,
+    0,
+    0,
+    0,
+    0,
+    7,
+    16
+   ],
+   "boston": [
+    65,
+    139,
+    32,
+    16,
+    5,
+    5,
+    2,
+    0,
+    8,
+    31,
+    76,
+    46,
+    98,
+    49,
+    14,
+    10,
+    6,
+    5,
+    1,
+    1,
+    4,
+    35,
+    31,
+    71,
+    99,
+    49,
+    31,
+    15,
+    8,
+    11,
+    1,
+    3,
+    3,
+    51,
+    45,
+    92,
+    159,
+    108,
+    35,
+    31,
+    6,
+    1,
+    2,
+    0,
+    8,
+    42
+   ]
+  }
+ }
+}

@@ -272,6 +272,10 @@ export default function DisputeForm({ siteUrl }: Props) {
           <label htmlFor="reviewDates" className="block text-sm font-medium text-gray-700 mb-2">
             Dates shown on the review
           </label>
+          {/* SLOT(owner): on a small building the card shows years only and never "Current"
+              (lib/reviewPrivacy.ts), and the route matches that ("2023", "2021 · 2024"). The
+              placeholder below is still the large-building example; new wording for it, or a
+              note under this field, is the owner's call. Renders nothing. */}
           <input
             type="text"
             id="reviewDates"

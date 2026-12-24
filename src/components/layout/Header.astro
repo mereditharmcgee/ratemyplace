@@ -21,12 +21,19 @@ if (user) {
         </a>
       </div>
 
-      <div class="hidden md:flex items-center space-x-8">
+      <!-- The row shows from lg (1024px) up and the menu button below it: with "Council districts" in it, the row does
+           not fit on one line for signed-in users between 768 and 1023px, so those widths get the menu (T17 fix F1). -->
+      <div class="hidden lg:flex items-center space-x-8">
         <a href="/search" class="text-slate-600 hover:text-teal-700 transition-colors">
           Search
         </a>
         <a href="/map" class="text-slate-600 hover:text-teal-700 transition-colors">
           Map
+        </a>
+        <!-- The council district pages (static files under public/districts/, served at /districts/ without a
+             redirect). Shown wherever the row is; below lg the menu has it. -->
+        <a href="/districts/" class="text-slate-600 hover:text-teal-700 transition-colors">
+          Council districts
         </a>
         <!-- The housing records dashboard is its own site. Shown from xl up so the row never crowds for signed-in users. -->
         <a href="https://data.ratemyplace.org" class="hidden xl:inline text-slate-600 hover:text-teal-700 transition-colors">
@@ -86,7 +93,7 @@ if (user) {
       </div>
 
       <!-- Mobile menu button -->
-      <div class="md:hidden flex items-center">
+      <div class="lg:hidden flex items-center">
         <button
           type="button"
           class="h-10 w-10 -mr-2 flex items-center justify-center text-slate-600 hover:text-teal-700"
@@ -103,13 +110,16 @@ if (user) {
     </div>
 
     <!-- Mobile menu -->
-    <div class="md:hidden hidden" id="mobile-menu">
+    <div class="lg:hidden hidden" id="mobile-menu">
       <div class="pt-2 pb-3 space-y-1">
         <a href="/search" class="block px-3 py-2 text-slate-600 hover:bg-slate-100 rounded-md">
           Search
         </a>
         <a href="/map" class="block px-3 py-2 text-slate-600 hover:bg-slate-100 rounded-md">
           Map
+        </a>
+        <a href="/districts/" class="block px-3 py-2 text-slate-600 hover:bg-slate-100 rounded-md">
+          Council districts
         </a>
         <a href="https://data.ratemyplace.org" class="block px-3 py-2 text-slate-600 hover:bg-slate-100 rounded-md">
           Boston housing records

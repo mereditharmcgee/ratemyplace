@@ -13,7 +13,7 @@ import { OWNER_LIST_INTRO, OWNER_LIST_NOT_PULLED_COPY, OWNER_OF_RECORD_LABEL, OW
 import { FY2026_RESOURCE_ID } from '../records/sources/boston/assessor';
 import type { AssessmentPayload } from '../records/types';
 import { sqliteAvailable, type TestD1Database } from './helpers/sqliteD1';
-import { createRecordsTestDb, insertBuilding } from './helpers/recordsDb';
+import { createRecordsTestDb, insertBuilding, insertParcelPrivacy } from './helpers/recordsDb';
 import { fixtureFetch } from './helpers/records/fixtureFetch';
 
 const suite = sqliteAvailable ? describe : describe.skip;
@@ -37,8 +37,13 @@ async function container() {
   return c;
 }
 
-/** A pulled building whose FY2026 assessor row names `owner`. */
+/**
+ * A pulled building whose FY2026 assessor row names `owner`. Its parcel has a `parcel_privacy`
+ * row saying the owner is not hidden, so these tests exercise the linking rules on their own;
+ * `ownerPrivacyRender.test.ts` covers the owner-occupant rule.
+ */
 async function pulledBuilding(db: TestD1Database, id: string, address: string, parcel: string, owner: string): Promise<void> {
+  await insertParcelPrivacy(db, parcel);
   await insertBuilding(db, { id, address: `${address}, Boston, MA 02134`, zip_code: '02134', parcel_id: parcel });
   const building = await db
     .prepare('SELECT id, address, city, state, zip_code, parcel_id, sam_id FROM buildings WHERE id = ?')
@@ -50,8 +55,9 @@ async function pulledBuilding(db: TestD1Database, id: string, address: string, p
   });
 }
 
-/** A building and its owner row only, as the backfill leaves an unpulled seeded building. */
+/** A building and its owner row only, as the backfill leaves an unpulled seeded building. Parcel not hidden, as above. */
 async function ownedBuilding(db: TestD1Database, id: string, address: string, parcel: string, owner: string): Promise<void> {
+  await insertParcelPrivacy(db, parcel);
   await insertBuilding(db, { id, address, parcel_id: parcel, zip_code: '02134', neighborhood: 'Allston' });
   const assessment: AssessmentPayload = {
     fiscalYear: 'FY2026', parcelId: parcel, owner, mailAddressee: null, mailStreet: null, mailCity: null, mailState: null, mailZip: null,
