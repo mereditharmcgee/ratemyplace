@@ -31,8 +31,13 @@ const AUTHOR_PREFIX = 'author-';
 
 export async function publicSiteDb(): Promise<TestD1Database> {
   const db = schemaDb();
-  await db.prepare('INSERT INTO users (id, email, is_admin) VALUES (?, ?, 1)').bind(ADMIN_ID, 'admin@example.com').run();
+  await addPublicSiteAdmin(db);
   return db;
+}
+
+/** The admin every seeded pull is triggered by. `publicSiteDb` adds it; a database built elsewhere (`realD1.ts`) needs it too. */
+export async function addPublicSiteAdmin(db: TestD1Database): Promise<void> {
+  await db.prepare('INSERT INTO users (id, email, is_admin) VALUES (?, ?, 1)').bind(ADMIN_ID, 'admin@example.com').run();
 }
 
 export interface BuildingSeed {

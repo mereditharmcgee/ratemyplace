@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  BO_OWNER_FLAGGED_SQL,
   INDIVIDUAL_OWNER_LABEL,
   OWNER_FLAGGED_SQL,
   initialOwnerKey,
@@ -14,7 +13,7 @@ import {
   looseOwnerKeySql,
   ownerPrivacyFacts,
 } from '../records/ownerPrivacy';
-import { loadOwnerList, ownerOfRecordDisplay, searchOwnerNames } from '../records/ownerList';
+import { OWNER_LIST_ROWS_SQL, loadOwnerList, ownerOfRecordDisplay, searchOwnerNames } from '../records/ownerList';
 import { isEntityOwner, ownerKey } from '../records/ownerOfRecord';
 import { allSitemaps, publicJson, publicSiteDb, renderBuilding, renderOwnerList, renderSearch, seedBuilding, seedParcelPrivacy, seedReview, visibleText } from './helpers/publicSite';
 import { sqliteAvailable, type TestD1Database } from './helpers/sqliteD1';
@@ -162,6 +161,14 @@ suite('a flagged parcel the site holds no building for', () => {
 });
 
 suite('spelling variants of a flagged owner', () => {
+  it('hides a spelling with an initial before the given name, matched by the loose key alone', async () => {
+    // Loose keys agree (QUILLFEATHER MARGO) but initial keys differ (QUILLFEATHER J against
+    // QUILLFEATHER M), and no building sits on the flagged parcel, so only the pl branch can match.
+    const db = await twoShownBuildings('QUILLFEATHER J MARGO');
+    await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: PERSON });
+    await expectHiddenEverywhere(db, 'QUILLFEATHER J MARGO');
+  });
+
   it('hides a site spelling with a middle initial when the flagged key has none', async () => {
     const db = await twoShownBuildings('QUILLFEATHER MARGO J');
     await seedParcelPrivacy(db, '0900000099', { ownerHidden: 1, smallBuilding: 1, ownerKey: PERSON });
@@ -219,12 +226,11 @@ suite('spelling variants of a flagged owner', () => {
 });
 
 suite('a business near a flagged person', () => {
+  /** 1 when the list's per-row SQL check (by the row's stored is_entity) drops the building, else 0. */
   async function storedFlag(db: TestD1Database, buildingId: string): Promise<number> {
-    const row = await db
-      .prepare(`SELECT ${BO_OWNER_FLAGGED_SQL} AS flagged FROM building_owners bo WHERE bo.building_id = ?`)
-      .bind(buildingId)
-      .first<{ flagged: number }>();
-    return Number(row!.flagged);
+    const owner = await db.prepare('SELECT owner_key FROM building_owners WHERE building_id = ?').bind(buildingId).first<{ owner_key: string }>();
+    const rows = await db.prepare(OWNER_LIST_ROWS_SQL).bind(owner!.owner_key, 100, 0).all<{ building_id: string }>();
+    return rows.results.some((row) => row.building_id === buildingId) ? 0 : 1;
   }
 
   it.each([
