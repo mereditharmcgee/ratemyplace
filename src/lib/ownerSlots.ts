@@ -1,8 +1,8 @@
 /**
  * Every reviewer- or public-facing sentence that privacy round 1 needs and the owner writes, in
- * one file. Each constant marked `SLOT(owner)` is the owner's to fill or rewrite. On this branch
- * each holds draft wording (option A in the draft PR "wording for the redaction, send-back and
- * review form slots"); the comment says where it shows and what an empty or `[SLOT]` value does.
+ * one file. Each constant marked `SLOT(owner)` is the owner's to rewrite. The owner approved the
+ * wording below on 2026-12-23 (option A in PR #111, "wording for the redaction, send-back and
+ * review form slots"); the comment says where each shows and what an empty or `[SLOT]` value does.
  * Filled values must not contain an em dash or an exclamation point (`ownerSlots.test.ts`).
  *
  * Client leaf: the profile and admin islands import it, so it has no runtime imports
@@ -18,7 +18,7 @@ import type { SendBackReason } from './sendBackReasons';
 // `loadActiveRedactions` returns WITHHOLD) or a review reaches the card without them
 // (`ensureRedacted`), redaction.ts fails closed and every non-empty title, text and comments
 // field and every redactable answer on that review shows this marker. Wording that names a
-// moderator would be untrue there. Draft wording; `[SLOT]` is the placeholder.
+// moderator would be untrue there. `[SLOT]` is the placeholder.
 export const REDACTION_MARKER = '[removed]';
 
 // SLOT(owner): what a reviewer reads about why their review came back, one per reason (piece 5,
@@ -26,7 +26,7 @@ export const REDACTION_MARKER = '[removed]';
 // Resubmit" link), as `{reason}` in the in-app notification, and as its own paragraph in the
 // send-back email. The admin picks the reason by its admin label
 // (SEND_BACK_REASON_ADMIN_LABELS); these are the reviewer's words. Each ends with a full stop
-// so the admin's note can follow it. Draft wording; a description still `[SLOT]` is left out of
+// so the admin's note can follow it. A description still `[SLOT]` is left out of
 // the email and the notification.
 export const SEND_BACK_REASON_DESCRIPTIONS: Record<SendBackReason, string> = {
   names_person: 'Your review names someone. Please take the name out and refer to them by their role instead, like "the super" or "a neighbor."',
@@ -37,7 +37,7 @@ export const SEND_BACK_REASON_DESCRIPTIONS: Record<SendBackReason, string> = {
 };
 
 // SLOT(owner): the label on a sent-back review in the reviewer's profile, where a rejected
-// review says "Rejected" (piece 5). Draft wording; `[SLOT]` is the placeholder.
+// review says "Rejected" (piece 5). `[SLOT]` is the placeholder.
 export const SEND_BACK_PROFILE_LABEL = 'Sent back for an edit';
 
 // SLOT(owner): the in-app notification a send-back writes (header badge and the profile's
@@ -46,15 +46,14 @@ export const SEND_BACK_PROFILE_LABEL = 'Sent back for an edit';
 // unwritten) and `{note}` the admin's note (blank when none). `{note}` is last because the
 // admin's note may not end with a full stop. A send-back can come from pending or from live,
 // so it says the review is not on the site for now, which is true of both. Built each time the
-// notification is read, so changing this later also changes notifications sent before. Draft
-// wording.
+// notification is read, so changing this later also changes notifications sent before.
 export const SEND_BACK_NOTIFICATION = 'We sent your review of {address} back to you, so it is not on the site for now. You can edit it and send it again from My Reviews. {reason} {note}';
 
 // SLOT(owner): the send-back email's subject line (piece 5). `{address}` would be replaced with
-// the building's address, but the draft leaves the address out of the subject, which shows on
+// the building's address, but it is left out of the subject, which shows on
 // lock screens. While this or the body below is empty, the send-back and the in-app
 // notification still happen and the email is skipped (logged as
-// `review_sent_back_email_skipped`). Draft wording.
+// `review_sent_back_email_skipped`).
 export const SEND_BACK_EMAIL_SUBJECT = 'We sent your review back for an edit';
 
 // SLOT(owner): the send-back email's opening text (piece 5). Plain text; a blank line starts a
@@ -62,7 +61,7 @@ export const SEND_BACK_EMAIL_SUBJECT = 'We sent your review back for an edit';
 // adds the reason's description, the admin's note in a box when there is one, and a bare link
 // to the profile, in that order, so the last paragraph here leads into the reason. A live
 // review can be sent back too (it leaves the site at once), so the text covers both. While
-// this is empty the email is skipped (see the subject above). Draft wording.
+// this is empty the email is skipped (see the subject above).
 export const SEND_BACK_EMAIL_BODY = [
   'Thank you for your review of {address}. This is not a rejection. One part needs to change, so we sent it back to you and it is not on the site for now.',
   'You can edit it and send it again from your profile, at the link at the end of this email. We check every review before it goes on the site. If you have a question, reply to this email.',
@@ -77,7 +76,7 @@ export const SEND_BACK_EMAIL_BODY = [
 // try other wording without editing this file, run `npm run dev` and open
 // /dev/review-form-note?text=... (no sign-in or data needed). While it is empty,
 // `?slotPreview=1` on /review/new, /review/edit/<id> or /dev/review-form-note shows
-// REVIEW_FORM_NOTE_PREVIEW in its place on the dev server (never a build). Draft wording.
+// REVIEW_FORM_NOTE_PREVIEW in its place on the dev server (never a build).
 export const REVIEW_FORM_NOTE =
   'Your title and comments will be public, so keep two things out of them: anything that could identify you, like your name, unit number or exact dates, and the names of neighbors, building staff or anyone else. If you need to mention someone, use their role, like "the super" or "a neighbor."';
 
