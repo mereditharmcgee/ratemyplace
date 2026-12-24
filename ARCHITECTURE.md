@@ -400,8 +400,8 @@ Component rules (Astro or React, islands, brand tokens) are in [`src/components/
 
 ### ReviewCard (`src/components/reviews/ReviewCard.astro`)
 Displays one review. It never shows a unit number. Two rules shape every card:
-- On a small building (`isSmallBuilding` in `src/lib/reviewPrivacy.ts`, also the default when a page passes nothing) the card shows the tenancy as years only, with no "Current tenant" or "Past tenant" label and no voucher answer. Rent and size are ranges either way.
-- A page runs `redactReviews` (`src/lib/redaction.ts`) before rendering cards. A redacted answer or passage shows `REDACTION_MARKER`, and a card that skipped the step is withheld whole.
+- On a small building (`isSmallBuilding` in `src/lib/reviewPrivacy.ts`, also the default when a page passes nothing) the card shows the tenancy as years only, with no recency label (`formatRecency`, so no "Current tenant", "Past tenant" or years-ago line) and no voucher answer. Rent and size are ranges either way.
+- A page runs `redactReviews` (`src/lib/redaction.ts`) before rendering cards; the sign-up example calls `redactReview` with no redactions. A redacted passage or answer shows `REDACTION_MARKER`. A review that skipped the step shows every redactable field withheld (text as the marker, answers left out), while its scores, issue flags and recommend badge still show.
 
 Otherwise it shows:
 - The overall score and stars, the review title, and a Verified badge for verified reviews (which also get a blue left border).
