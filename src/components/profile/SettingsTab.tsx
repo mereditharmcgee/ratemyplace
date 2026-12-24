@@ -161,7 +161,7 @@ export default function SettingsTab({
     <div className="space-y-6">
       {/* Section 1: Display Name */}
       <div className={sectionClass}>
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Display Name</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Your name</h3>
         <form onSubmit={handleNameSave}>
           <label htmlFor="displayName" className="block text-sm font-medium text-gray-700 mb-1">
             Your name (never shown on your reviews)
@@ -175,7 +175,7 @@ export default function SettingsTab({
             placeholder="Your name (optional)"
             className="w-full max-w-sm px-3 py-2 border border-gray-300 rounded-[4px] text-sm focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-500"
           />
-          <p className="mt-1 text-xs text-gray-500">Leave blank to remain anonymous on your reviews.</p>
+          <p className="mt-1 text-xs text-gray-500">Your reviews stay anonymous either way. You can leave this blank.</p>
           <button
             type="submit"
             disabled={nameLoading}
@@ -285,7 +285,7 @@ export default function SettingsTab({
               Current email: <span className="font-medium">{userEmail}</span>
             </p>
             <p className="text-sm text-gray-500">
-              Email is managed through your Google account and cannot be changed here.
+              You signed in with Google, so your email address cannot be changed here. Contact us to change it.
             </p>
           </div>
         ) : (

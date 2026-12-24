@@ -2,51 +2,53 @@
 import BaseLayout from '../components/layout/BaseLayout.astro';
 ---
 
-<BaseLayout title="Privacy Policy" description="Learn how RateMyPlace protects your privacy and handles your personal information.">
+<BaseLayout title="Privacy policy" description="Learn how RateMyPlace protects your privacy and handles your personal information.">
   <div class="max-w-3xl mx-auto px-4 py-12">
-    <h1 class="text-3xl font-bold text-gray-900 mb-8">Privacy Policy</h1>
+    <h1 class="text-3xl font-bold text-gray-900 mb-8">Privacy policy</h1>
 
     <div class="space-y-6 text-gray-700">
       <p class="text-sm text-gray-600">Last updated: December 2026</p>
 
       <section>
-        <h2 class="text-xl font-semibold text-gray-900 mb-3">Information We Collect</h2>
-        <p class="mb-3">We keep what the site needs to work. Here is what we store.</p>
+        <h2 class="text-xl font-semibold text-gray-900 mb-3">Information we collect</h2>
+        <p class="mb-3">We keep what the site needs to work. Here are the main things we store.</p>
         <ul class="list-disc pl-6 space-y-2">
-          <li><strong>Your account:</strong> Your email address and password. We store your password only as a hash, never the password itself. We also store whether you have confirmed your email address, your choice for the "Email me when my review status changes" setting, and a display name if you add one. When we email you a link to confirm your address or reset your password, we store the one-time code in that link so we can check it when you use it.</li>
+          <li><strong>Your account:</strong> Your email address and password. We store your password only as a hash, never the password itself. We also store whether you have confirmed your email address, your choice for the "Email me when my review status changes" setting, and a display name if you add one. When we email you a link to confirm your email address or reset your password, we store the one-time code in that link so we can check it when you use it.</li>
+          <li><strong>Signing in:</strong> A session record with your account and when it expires, so you stay signed in.</li>
           <li><strong>Signing in with Google:</strong> If you sign in with Google, we store the email address, name and profile photo link that Google shares with us, along with your Google account ID. You can change your name in your account settings.</li>
           <li><strong>Your reviews:</strong> Your ratings, your written comments and the details you give about your home, such as when you moved in and out, how long you lived there, rent, unit size, amenities, and the landlord or manager you name. We also store when you submitted the review. Reviews are public, but never with your name or email address. The landlord or manager name you type is not shown on your review. We store your rent and unit size as you give them, but reviews show them only as ranges.</li>
+          <li><strong>Yes or no answers:</strong> Whether you had problems with pests, heat, water or your security deposit, whether you faced eviction threats or retaliation, which pets were allowed, whether the property accepts housing vouchers, and whether it was safely lit at night. Reviews show all of these except the eviction answer, which only you and our moderation team see. On small buildings, reviews leave out the voucher answer too.</li>
           <li><strong>Unit number:</strong> Adding your unit number is optional. We never show it publicly. Only you and our moderation team can see it.</li>
           <li><strong>Earlier versions of a review:</strong> Each time you edit a review, we keep a copy of the review as it was before your edit. Only our moderation team can see these copies. They are deleted if the review is deleted.</li>
-          <li><strong>Proof of address:</strong> If you upload a document to verify a review, we keep the file in private storage until a moderator makes a decision. We delete the file once they do. We keep a record of the decision, with the file's type and size, but not its name or the file itself. Each time someone on our team opens the file, our audit log records who opened it and when. If that record cannot be written, the file does not open.</li>
+          <li><strong>Proof of tenancy:</strong> If you upload a document to verify your tenancy, such as a lease or utility bill, we keep the file in private storage until a moderator makes a decision. We delete the file once they do. If that delete fails, the file stays in private storage until the review is deleted. We keep a record of the decision, with the file's type and size, but not its name or the file itself. If we accept the document, your review shows a Verified badge to readers. Each time someone on our team opens the file on the site, our audit log records who opened it and when. If that record cannot be written, the file does not open.</li>
           <li><strong>Saved buildings:</strong> The buildings you save, so they show on your profile.</li>
-          <li><strong>Notices about your reviews:</strong> The notices on your profile. We add one when a review is approved, not published or sent back to you to edit. We also add one when a landlord disputes a review, when the dispute is resolved, and when a moderator decides on a proof-of-address document.</li>
-          <li><strong>Reviews sent back to you:</strong> A moderator can send a review back to you to edit, with a reason and sometimes a note. The review comes off the site until you edit it and send it again. We store the reason and the note, and show them to you on your profile.</li>
+          <li><strong>Notifications:</strong> The notifications on your profile's Notifications tab. We add one when a review is approved, when it is not approved, and when it is sent back to you to edit. We also add one when a landlord disputes a review, when the dispute is resolved, and when a moderator decides on a proof-of-tenancy document.</li>
+          <li><strong>Reviews sent back to you:</strong> A moderator can send a review back to you to edit, with a reason and sometimes a note. The review comes off the site. If you edit it and send it again, it goes back on the site once a moderator approves it. We store the reason and the note, and show them to you on your profile. We keep a copy in your notifications and in our audit log after you send the review again.</li>
           <li><strong>Contact form:</strong> Your name, email address, the topic you pick and your message.</li>
           <li><strong>Landlord disputes:</strong> The name, email address and phone number of the person filing, the reasons they pick and any details they add. Only our moderation team sees these. The review's author is told that the review was disputed, but not who filed it.</li>
-          <li><strong>Bug reports:</strong> Your description, the kind of problem, the page link if you give one, and an email address only if you give one. If you are signed in, the report is linked to your account.</li>
-          <li><strong>Public records:</strong> Reporting a record error and requesting a building's city records are covered under Public Records below.</li>
-          <li><strong>Your location:</strong> The map asks your browser for your location. If you allow it and you are inside the area the map covers, the map centers on you. Google Maps then loads that area, and our site asks our server for the buildings in it. We do not store your location.</li>
-          <li><strong>Admin audit log:</strong> When someone on our team approves, rejects or sends back a review, hides part of a review, resolves a dispute or makes another admin change, our audit log records who did it, when, what changed and the IP address they used. When part of a review is hidden, the log records which part, but not the hidden words. If a review is deleted, the log keeps its title, its score and the account it came from. The log also records each time someone on our team opens a proof-of-address document.</li>
+          <li><strong>Bug reports:</strong> Your description, the kind of problem, the page link if you give one, and an email address only if you give one. If you are signed in, the report is linked to your account, and our team can see your account's email address with it.</li>
+          <li><strong>Public records:</strong> Reporting a record error and requesting a building's city records are covered under Public records below.</li>
+          <li><strong>Your location:</strong> When the map opens, it asks your browser for your location. If you allow it and you are inside the area the map covers, the map centers on you. Google Maps then loads that area. Our site sends the edges of the area on screen to our server to find the buildings in it. We do not store your location or the area you looked at.</li>
+          <li><strong>Admin audit log:</strong> When someone on our team approves, does not approve or sends back a review, hides part of a review, resolves a dispute or makes most other admin changes, our audit log records who did it, when, what changed and the IP address they used. When part of a review is hidden, the log entry for that change records which part, but not the hidden words. If a review is deleted, the log keeps its title as written, including any hidden words in it, its score, its building and the account it came from. Earlier log entries about the review, such as moderator notes and any change a moderator made to the landlord or manager name you typed, also stay. The log also records each time someone on our team opens a proof-of-tenancy document on the site.</li>
         </ul>
       </section>
 
       <section>
-        <h2 class="text-xl font-semibold text-gray-900 mb-3">How We Protect Your Privacy</h2>
+        <h2 class="text-xl font-semibold text-gray-900 mb-3">How we protect your privacy</h2>
         <ul class="list-disc pl-6 space-y-2">
-          <li><strong>Fuzzy dates:</strong> Reviews show the season and year you moved in and the year you moved out, such as "Fall 2024 · 2025". They never show an exact date or the date you wrote the review. On larger buildings, a review also says whether you still live there, or about how long ago you moved out.</li>
-          <li><strong>Small buildings:</strong> On a building with six or fewer units, or one where we do not have a reliable unit count, reviews show years only, with no season. They do not say whether you still live there or how long ago you moved out, and they leave out your answer about housing vouchers. We get unit counts from the City of Boston's property records.</li>
-          <li><strong>Rent and size ranges:</strong> Reviews show rent in $250 ranges, such as $2,250 to $2,499 a month, and unit size in 250 square foot ranges, such as 750 to 999 square feet. A building's rent summary uses the same ranges. Only you, on your own edit form, and our moderation team see the exact numbers.</li>
+          <li><strong>Fuzzy dates:</strong> On larger buildings, reviews show the season and year you moved in and the year you moved out, such as "Fall 2024 · 2025". They also say whether you still live there, or about how long ago you moved out. No review shows an exact date or the date you wrote it.</li>
+          <li><strong>Small buildings:</strong> On a building with six or fewer units, or one where we do not have a reliable unit count, reviews show years only, with no season. They do not label you a current or past tenant or say how long ago you moved out, but the year you moved out still shows if you gave one. They also leave out your answer about housing vouchers. We get unit counts from the City of Boston's property records.</li>
+          <li><strong>Rent and size ranges:</strong> Reviews show rent in ranges, such as $2,250 to $2,499 a month. Between $1,000 and $5,999 each range is $250 wide. Every rent under $1,000 shows as one range, and so does every rent of $6,000 or more. Unit size works the same way, in 250 square foot ranges such as 750 to 999 square feet, with one range under 500 square feet and one from 2,000 up. A building's rent summary uses the same ranges. Only you, on your own edit form, and our moderation team see the exact numbers.</li>
           <li><strong>Hidden details:</strong> If a review includes something that should not be public, such as a person's name or details that could identify you, a moderator can hide those words, or a whole answer, from the public version. Readers see a marker in its place. The review stays stored as you wrote it, so the change can be undone.</li>
-          <li><strong>Before you submit:</strong> The review form lists details to leave out, such as names of people, unit numbers and exact dates. You tick two boxes before you can submit. The boxes are not sent to us.</li>
-          <li><strong>Anonymous reviews:</strong> Your email and identity are never displayed publicly with your reviews.</li>
-          <li><strong>Secure storage:</strong> Your credentials and all data are stored securely.</li>
+          <li><strong>Before you submit:</strong> The review form lists details to leave out, such as names of people, unit numbers and exact dates. You check two boxes before you can submit or save a review. The boxes are not sent to us.</li>
+          <li><strong>Anonymous reviews:</strong> Your name and email address are never shown with your reviews. What you write can still point to you, so leave out the details the review form lists.</li>
+          <li><strong>Security:</strong> We take steps to protect your data. For example, we store passwords only as hashes and limit private details to our moderation team. No online service can promise perfect security.</li>
           <li><strong>No selling data:</strong> We never sell your personal information to third parties.</li>
         </ul>
       </section>
 
       <section>
-        <h2 class="text-xl font-semibold text-gray-900 mb-3">How We Use Your Information</h2>
+        <h2 class="text-xl font-semibold text-gray-900 mb-3">How we use your information</h2>
         <ul class="list-disc pl-6 space-y-2">
           <li>To display anonymous reviews to help other tenants</li>
           <li>To calculate aggregate ratings for buildings and landlords</li>
@@ -56,17 +58,17 @@ import BaseLayout from '../components/layout/BaseLayout.astro';
       </section>
 
       <section>
-        <h2 class="text-xl font-semibold text-gray-900 mb-3">IP Addresses</h2>
-        <p>Our rate limits stop anyone from flooding the site's forms and searches. To count requests, they keep only a scrambled form of your IP address (a keyed hash), never the address itself. Each entry expires within an hour, and we delete expired entries as new requests come in. We do not store your IP address with your account, your reviews or anything you send through our forms. The one place we keep a full IP address is our admin audit log, which records the IP address of the team member who made each change. Cloudflare's bot check, Turnstile, runs on our public forms and sees your IP address.</p>
+        <h2 class="text-xl font-semibold text-gray-900 mb-3">IP addresses</h2>
+        <p>Our rate limits protect the site's public forms, sign-in and search suggestions from floods, along with a few signed-in actions, such as submitting a review. To count requests, they keep only a scrambled form of your IP address (a keyed hash), never the address itself. For signed-in actions, they count a scrambled form of your account ID instead. Each entry made from your IP address or account expires within an hour, and we delete expired entries as new requests come in. The caps on our own team alert emails last a day, but those entries hold nothing about you. We do not store your IP address with your account, your reviews or anything you send through our forms. The one place we keep a full IP address is our admin audit log, which records the IP address of the team member who made each change. Cloudflare, which runs the site, sees your IP address on every visit. Its bot check, Turnstile, also sees it on our public forms and on the form for writing a review. Google sees it when your browser loads our map or fonts.</p>
       </section>
 
       <section>
-        <h2 class="text-xl font-semibold text-gray-900 mb-3">Services That Receive Data</h2>
+        <h2 class="text-xl font-semibold text-gray-900 mb-3">Services that receive data</h2>
         <p class="mb-3">A few outside services help run the site. Here is what each one receives.</p>
         <ul class="list-disc pl-6 space-y-2">
-          <li><strong>Cloudflare:</strong> Hosts the site, our database and the private storage for proof-of-address files, so what you send us is stored with Cloudflare. Every visit to the site passes through Cloudflare. Its bot check, Turnstile, runs on our public forms and sees your IP address. Email sent to an @ratemyplace.org address passes through Cloudflare, which forwards it to our inbox.</li>
-          <li><strong>Resend:</strong> Sends our email, so it receives the email address each message goes to and what the message says. That includes account emails, such as confirming your address or resetting your password, a note if your review is not published or is sent back to you to edit, a note if we cannot verify your tenancy with the document you sent, receipts for contact messages and disputes, dispute decisions, updates on record error reports, and the start of each new contact message, which comes to us by email. If an email cannot be sent, we keep only a short scrambled code made from the address, so we can spot repeated failures.</li>
-          <li><strong>Google:</strong> Runs Sign in with Google. If you use it, Google shares your email address, name and profile photo link with us. The text you type into an address search, and the address you pick, go to Google to find and confirm the address. Our map is Google Maps, and our fonts load from Google Fonts, so your browser contacts Google when it loads them. Our team inbox is Gmail, so email you send us, and the contact form alerts we receive, are stored with Google.</li>
+          <li><strong>Cloudflare:</strong> Hosts the site, our database and the private storage for proof-of-tenancy files, so what you send us is stored with Cloudflare. Every visit to the site passes through Cloudflare. Its bot check, Turnstile, runs on our public forms and on the form for writing a review, and sees your IP address. Email sent to an @ratemyplace.org address passes through Cloudflare, which forwards it to our inbox.</li>
+          <li><strong>Resend:</strong> Sends our email, so it receives the email address each message goes to and what the message says. That includes account emails, such as confirming your email address or resetting your password. It includes confirmations of contact messages and disputes, dispute decisions, and updates on record error reports. It also includes a note if your review is not approved or is sent back to you to edit, and a note if we cannot verify your tenancy with the document you sent. We send those notes only if you have not turned off "Email me when my review status changes". When you use the contact form, we also email ourselves your name, email address, topic and the first 200 characters of your message. Each new or edited review, dispute, proof-of-tenancy upload, record error report and bug report also sends our team an email alert. The alert gives the building's address, when there is one, and the time it arrived. If an email cannot be sent, we keep a short code made from the email address instead of the address itself, so we can spot repeated failures.</li>
+          <li><strong>Google:</strong> Runs Sign in with Google. If you use it, Google shares your email address, name, profile photo link and Google account ID with us. The text you type into an address search, and the address you pick, go to Google to find and confirm the address. Our map is Google Maps, and our fonts load from Google Fonts, so your browser contacts Google when it loads them. Our team inbox is Gmail, so email you send us, the contact form alerts and the team alert emails are kept with Google.</li>
           <li><strong>City open data:</strong> To show public records, we ask public open data sites, such as the City of Boston's, about a building's address or parcel. We send nothing about you.</li>
         </ul>
       </section>
@@ -77,19 +79,30 @@ import BaseLayout from '../components/layout/BaseLayout.astro';
       </section>
 
       <section>
-        <h2 class="text-xl font-semibold text-gray-900 mb-3">Public Records</h2>
-        <p>Some building pages show public government records, such as property assessment, building permit, violation, code enforcement, and 311 data published by the City of Boston. We show these records as they were recorded, with the date we retrieved them and a link to the source dataset.</p>
+        <h2 class="text-xl font-semibold text-gray-900 mb-3">Public records</h2>
+        <p>Some building pages show public government records, such as property assessment, building permit, violation, code enforcement, and 311 data published by the City of Boston. We show these records as the city recorded them, except as described below, with the date we last checked them and a link to the source dataset.</p>
         <ul class="list-disc pl-6 space-y-2">
-          <li><strong>Owner of record:</strong> shown as the city publishes it, with one exception. When the city's records show that the owner lives in the building, the building has six or fewer units or no reliable unit count, and the owner is a person or a family trust, we show "Individual owner" instead of the name, with no mailing address. We then hide that name everywhere on the site. When the city's records do not tell us, we hide any name that does not read as a business.</li>
-          <li><strong>Mailing addresses:</strong> When the owner of record is an individual we do not show the mailing address. When an entity's mailing address names a person, including a care-of line, we omit that name and show only the street and city.</li>
-          <li><strong>Reporting a record error:</strong> Reporting a record error stores your description and, only if you give one, an email address. The rate limiter that protects the form keeps only a scrambled form of your IP address, which expires within an hour, as on every public form on the site. Nothing else about you is kept.</li>
-          <li><strong>Requesting a building's records:</strong> Pressing "Get this building's city records" or "Ask for newer records" stores the building and the time of the request, not who pressed it. The rate limiter that protects the button keeps only a scrambled form of your IP address, which expires within an hour, as on every public form on the site.</li>
+          <li><strong>Owner of record:</strong> Shown as the city publishes it, with the exceptions below. When the city's records show that the owner lives in the building, the building has six or fewer units or no reliable unit count, and the owner is a person or a family trust, we show "Individual owner" instead of the name, with no mailing address. We then hide that name, and names that closely match it, wherever the site shows owners of record. Some parcels are missing from the city data we use for this rule. For those, we hide any owner name that does not read as a business. A condominium building shows no single owner.</li>
+          <li><strong>Mailing addresses:</strong> When the owner's name reads as a person's, we do not show the tax mailing address. We do show it for a business or a trust, including a family trust, unless the owner-occupant rule above hides the owner. When the addressee line of a mailing address does not read as a business name, such as a care-of line naming a person, we leave that line out and show the street, city, state and ZIP.</li>
+          <li><strong>Reporting a record error:</strong> Reporting a record error stores your description and, only if you give one, an email address. The rate limiter that protects the form keeps only a scrambled form of your IP address, which expires within an hour, as on the other forms you can use without an account. Nothing else about you is kept. If we resolve a report and the city's record has not changed, the building page can show a dated note that a correction was filed, with our note about it.</li>
+          <li><strong>Requesting a building's records:</strong> Pressing "Get this building's city records" or "Ask for newer records" stores the building and the time of the request, not who pressed it. The rate limiter that protects the button keeps only a scrambled form of your IP address, which expires within an hour, as on the other forms you can use without an account.</li>
         </ul>
       </section>
 
       <section>
-        <h2 class="text-xl font-semibold text-gray-900 mb-3">Your Rights</h2>
-        <p>You can request to delete your account and all associated reviews at any time by contacting us. You can also ask us for a copy of the data we hold about you. You can change your name in your account settings. You can change your email address there too, unless you have signed in with Google. Then contact us to change it.</p>
+        <h2 class="text-xl font-semibold text-gray-900 mb-3">How long we keep things</h2>
+        <ul class="list-disc pl-6 space-y-2">
+          <li>Rate-limit entries made from your IP address or account expire within an hour.</li>
+          <li>Proof-of-tenancy files are deleted after the moderator's decision. If that delete fails, the file stays in private storage until the review is deleted.</li>
+          <li>Everything else stays until it is deleted, or until your account is deleted.</li>
+          <li>Our admin audit log is kept permanently.</li>
+          <li>Our database backups can hold deleted data for a limited time.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 class="text-xl font-semibold text-gray-900 mb-3">Your rights</h2>
+        <p>You can ask us to delete your account and your reviews at any time by contacting us. We do this by hand, and our audit log keeps a short record of each deleted review, as described above. You can also ask us for a copy of the data we hold about you. You can change your name in your account settings. You can change your email address there too. If you have signed in with Google, contact us to change it.</p>
       </section>
 
       <section>
